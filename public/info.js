@@ -36,12 +36,12 @@ function about(r) {
 
 function posting(r) {
   return [
-    p("There are two ways to post. Adding a workout yourself takes a minute or two and costs nothing. Syncing is automatic once it’s set up, but needs a paid iPhone app."),
+    p("There are two ways to post. Syncing is recommended: it takes a few steps to set up and costs about $5 for 3 months, then it posts your workouts for you. Adding a workout yourself is free and takes a minute or two each time."),
     el("h3", {}, "Before anything else"),
     steps("Record every workout on your Apple Watch or Garmin. A chest strap is fine if it’s paired to one of them. Without heart rate, only weight training can score.", "Start the recording when you start and stop it when you stop.", "Pick the right activity on your watch, especially for weight training, which is scored differently."),
     el("h3", {}, "Sync with RunGap"),
     p("RunGap is a paid iPhone app that reads your workouts from Apple Health or Garmin and sends them here."),
-    steps("Install RunGap and start its Swag Bag subscription, which sending needs. It renews until you cancel it.",
+    steps("Install RunGap and start its Quarterly Swag Bag, which sending needs. It’s $4.99 in the US and renews every 3 months until you cancel it.",
       "In Accounts & Settings, connect Apple Health for an Apple Watch or Garmin Connect for a Garmin. Connect only one, or you’ll send everything twice.",
       "Turn on Update Activities and Use As Source for it.",
       ["Open the Webhook service, choose the FIT format, and paste in the URL and passkey from Sync automatically on your ", link("/add", "Add"), " page."],

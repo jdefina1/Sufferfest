@@ -175,3 +175,5 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 .pick span { display: block; text-align: center; padding: .85rem .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raise); }
 .pick input:checked + span { border-color: var(--hot); box-shadow: 0 0 0 1px var(--hot); } .pick input:focus-visible + span { outline: 2px solid var(--hot); outline-offset: 2px; }
 #manual .steps { margin-top: 1.25rem; } #manual textarea { background: var(--bg); } #hi:focus { outline: 0; }
+.how { margin: .3rem 0; font-size: .95rem; } ul.how { padding-left: 1.2rem; margin-bottom: .6rem; } ul.how li { margin: .3rem 0; } #form h3 { margin: 1.5rem 0 .3rem; }
+.deal { display: block; margin-top: .35rem; font-weight: 400; font-size: .95rem; color: var(--dim); } #rec { color: var(--hot); }

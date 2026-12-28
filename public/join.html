@@ -24,21 +24,27 @@
     <label for="name">Name</label><input id="name" required maxlength="24" autocomplete="nickname">
     <fieldset class="pick"><legend>Your watch <small>You need one of these to play</small></legend>
       <label><input type="radio" name="watch" value="apple" required><span>Apple Watch</span></label><label><input type="radio" name="watch" value="garmin"><span>Garmin</span></label></fieldset>
-    <fieldset class="bare" id="guess">
+    <h3>Your heart rate</h3>
+    <p class="quiet" id="pickfirst">Pick your watch to see where to find these.</p>
+    <div data-watch="apple" hidden><p class="how">In the <strong>Health</strong> app on your iPhone, search for <strong>Heart</strong>.</p>
+      <ul class="how"><li><strong>Resting:</strong> tap Resting Heart Rate and use the average for the month.</li>
+      <li><strong>Max:</strong> tap Heart Rate, switch to the year, and use the highest number from a hard workout.</li></ul></div>
+    <div data-watch="garmin" hidden><p class="how">On your watch, hold the <strong>Menu</strong> button (<strong>Up</strong> on newer ones). Open Settings if you see it, then <strong>User Profile</strong>, then <strong>Heart Rate</strong>.</p>
+      <ul class="how"><li><strong>Resting:</strong> Resting HR</li><li><strong>Max:</strong> Max. HR, or the highest number from a hard workout in Garmin Connect if that’s higher.</li></ul></div>
+    <div class="pair">
+      <div><label for="hr_rest">Resting</label><input id="hr_rest" required inputmode="numeric" type="number" min="30" max="100"></div>
+      <div><label for="hr_max">Max</label><input id="hr_max" required inputmode="numeric" type="number" min="120" max="230"></div>
+    </div>
+    <button type="button" class="textbtn" id="dunno" aria-expanded="false" aria-controls="calc">I don’t know it</button>
+    <div class="panel" id="calc" hidden>
+      <p>Answer these and we’ll estimate it.</p>
       <div class="pair">
-        <div><label for="age">Age</label><input id="age" required inputmode="numeric" type="number" min="13" max="99"></div>
-        <div><label for="sex">Sex</label><select id="sex" required><option value="">Pick one</option><option value="female">Female</option><option value="male">Male</option><option value="other">Prefer not to say</option></select></div>
+        <div><label for="age">Age</label><input id="age" inputmode="numeric" type="number" min="13" max="99"></div>
+        <div><label for="sex">Sex</label><select id="sex"><option value="">Pick one</option><option value="female">Female</option><option value="male">Male</option><option value="other">Prefer not to say</option></select></div>
       </div>
-      <label for="fitness">How often do you work out?</label><select id="fitness" required><option value="">Pick one</option><option value="low">Rarely</option><option value="some">One to three times a week</option><option value="most">Most days</option><option value="athlete">I train hard for endurance sports</option></select>
-    </fieldset>
-    <fieldset class="bare" id="real" hidden disabled>
-      <div class="pair">
-        <div><label for="hr_max">Max heart rate</label><input id="hr_max" required inputmode="numeric" type="number" min="120" max="230"></div>
-        <div><label for="hr_rest">Resting heart rate</label><input id="hr_rest" required inputmode="numeric" type="number" min="30" max="100"></div>
-      </div>
-      <p class="quiet"><a href="/info#heart" target="_blank">Where to find these</a></p>
-    </fieldset>
-    <button type="button" class="textbtn" id="swap">I know my heart rates</button>
+      <label for="fitness">How often do you work out?</label><select id="fitness"><option value="">Pick one</option><option value="low">Rarely</option><option value="some">One to three times a week</option><option value="most">Most days</option><option value="athlete">I train hard for endurance sports</option></select>
+      <p class="state" id="guess" role="status"></p>
+    </div>
     <p class="quiet" id="zones" role="status"></p>
     <label class="check"><input type="checkbox" id="accept" required><span>I accept the <a href="/info#terms" target="_blank">terms and conditions</a></span></label>
     <button class="btn" id="go">Join</button>

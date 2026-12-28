@@ -17,6 +17,10 @@ function draw() {
   const last = d.rungap.log[0], at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   $("#syncstate").textContent = !last ? "" : last.ok ? `Last synced ${at(last)}` : `Failed ${at(last)}. ${last.note}`;
   $("#syncstate").classList.toggle("bad", !!last && !last.ok);
+  // Recommended and first until it works, then out of the way
+  const synced = d.rungap.log.some((l) => l.ok);
+  $("#rec").hidden = $("#deal").hidden = $("#byhand").hidden = synced;
+  if (synced && $("#syncbox").nextElementSibling === $("#manual")) $("#manual").after($("#syncbox"));
   $("#syncdetail").hidden = !last || !!last.ok;
 
   if (!$("#mkind").options.length) $("#mkind").append(el("option", { value: "" }, "Pick one"), ...Object.entries(r.kinds).map(([k, v]) => el("option", { value: k }, v)));

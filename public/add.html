@@ -17,33 +17,13 @@
 <nav class="tabs" aria-label="Pages"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Leaderboard</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/add" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Add</span></a><a href="/info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4h3.2v3.2h-3.2zM10.4 9.6h3.2V20h-3.2z"/></svg><span>Info</span></a></nav>
 <main><p id="problem" class="msg bad" role="alert" hidden></p><div id="app" hidden>
   <h2>Add</h2>
-  <form id="manual" class="panel">
-    <label for="mkind">What did you do?</label><select id="mkind" required></select>
-    <div id="chart" hidden>
-      <ol class="steps">
-        <li data-watch="apple">On your iPhone, open <strong>Fitness</strong>, tap <strong>Sessions</strong> and pick the workout. Tap <strong>Show More</strong> next to Heart Rate and take a screenshot.</li>
-        <li data-watch="garmin">In <strong>Garmin Connect</strong>, open the activity and find its heart rate graph. Take a screenshot.</li>
-        <li>Copy this prompt. Send it with the screenshot to ChatGPT, Claude or Gemini.<br><button type="button" class="btn" id="copyprompt">Copy prompt</button></li>
-        <li>Copy the whole answer and paste it here.<label for="paste" class="sr">The AI’s answer</label><textarea id="paste" rows="2"></textarea><p class="msg" id="pastemsg" role="status"></p></li>
-      </ol>
-      <button type="button" class="textbtn" id="typeit">Type it in instead</button>
-    </div>
-    <fieldset class="bare" id="fields" hidden disabled>
-      <div class="pair"><div><label for="mdate">Date</label><input type="date" id="mdate" required></div><div><label for="mstart">Start time</label><input type="time" id="mstart" required></div></div>
-      <label for="mmin">Minutes</label><input id="mmin" type="number" min="1" max="1440" inputmode="numeric" required>
-      <div id="zonebox"><div class="pair"><div><label for="m2">Moderate minutes <small>Zone 2, <span id="r2"></span></small></label><input id="m2" type="number" min="0" max="1440" inputmode="numeric"></div><div><label for="m3">Hard minutes <small>Zone 3+, <span id="r3"></span></small></label><input id="m3" type="number" min="0" max="1440" inputmode="numeric"></div></div></div>
-      <label for="mproof">Screenshot <small>Optional, visible to everyone</small></label><input type="file" id="mproof" accept="image/*">
-      <p id="worth" class="state" role="status"></p>
-      <button class="btn" id="addbtn">Add</button>
-    </fieldset>
-    <p class="msg" id="manmsg" role="status"></p></form>
-
+  <section id="syncbox">
   <p id="syncstate" class="state" role="status"></p>
   <p id="syncdetail" hidden><button class="textbtn" id="copydetail">Copy error details</button></p>
-  <details class="fold help" id="sync"><summary><strong>Sync automatically</strong></summary><div>
-    <p>Uses RunGap, a paid iPhone app. Set it up once and workouts add themselves.</p>
+  <details class="fold help" id="sync"><summary><span><strong>Sync automatically <span id="rec">(recommended)</span></strong><span class="deal" id="deal">Costs $5 for 3 months, and you can cancel any time. It takes a few steps to set up. After that it does everything for you and posts your workouts here automatically.</span></span></summary><div>
+    <p class="quiet">Uses RunGap, an iPhone app.</p>
     <ol class="steps">
-      <li>Install <a href="https://apps.apple.com/us/app/rungap-workout-data-manager/id534460198" rel="noopener">RunGap</a> and subscribe to Swag Bag. It auto-renews.</li>
+      <li>Install <a href="https://apps.apple.com/us/app/rungap-workout-data-manager/id534460198" rel="noopener">RunGap</a> and start the Quarterly Swag Bag ($4.99). It renews every 3 months until you cancel it.</li>
       <li>In Accounts &amp; Settings, connect <strong data-watch="apple">Apple Health</strong><strong data-watch="garmin">Garmin Connect</strong>. Turn on Update Activities and Use As Source.</li>
       <li>Open <strong>Webhook</strong>, choose <strong>FIT</strong>, and paste these.
         <label for="rg-url">URL <small>Keep this private</small></label><div class="copyrow"><input id="rg-url" readonly><button class="btn copy" data-from="rg-url">Copy</button></div>
@@ -67,6 +47,29 @@
       </div>
     </div></details>
   </div></details>
+  </section>
+
+  <form id="manual" class="panel">
+    <h3 id="byhand">Or add one yourself</h3>
+    <label for="mkind">What did you do?</label><select id="mkind" required></select>
+    <div id="chart" hidden>
+      <ol class="steps">
+        <li data-watch="apple">On your iPhone, open <strong>Fitness</strong>, tap <strong>Sessions</strong> and pick the workout. Tap <strong>Show More</strong> next to Heart Rate and take a screenshot.</li>
+        <li data-watch="garmin">In <strong>Garmin Connect</strong>, open the activity and find its heart rate graph. Take a screenshot.</li>
+        <li>Copy this prompt. Send it with the screenshot to ChatGPT, Claude or Gemini.<br><button type="button" class="btn" id="copyprompt">Copy prompt</button></li>
+        <li>Copy the whole answer and paste it here.<label for="paste" class="sr">The AI’s answer</label><textarea id="paste" rows="2"></textarea><p class="msg" id="pastemsg" role="status"></p></li>
+      </ol>
+      <button type="button" class="textbtn" id="typeit">Type it in instead</button>
+    </div>
+    <fieldset class="bare" id="fields" hidden disabled>
+      <div class="pair"><div><label for="mdate">Date</label><input type="date" id="mdate" required></div><div><label for="mstart">Start time</label><input type="time" id="mstart" required></div></div>
+      <label for="mmin">Minutes</label><input id="mmin" type="number" min="1" max="1440" inputmode="numeric" required>
+      <div id="zonebox"><div class="pair"><div><label for="m2">Moderate minutes <small>Zone 2, <span id="r2"></span></small></label><input id="m2" type="number" min="0" max="1440" inputmode="numeric"></div><div><label for="m3">Hard minutes <small>Zone 3+, <span id="r3"></span></small></label><input id="m3" type="number" min="0" max="1440" inputmode="numeric"></div></div></div>
+      <label for="mproof">Screenshot <small>Optional, visible to everyone</small></label><input type="file" id="mproof" accept="image/*">
+      <p id="worth" class="state" role="status"></p>
+      <button class="btn" id="addbtn">Add</button>
+    </fieldset>
+    <p class="msg" id="manmsg" role="status"></p></form>
 
   <h2>My workouts</h2><ul class="log" id="log"></ul>
   <h2>My heart rate</h2><p id="zones"></p>
