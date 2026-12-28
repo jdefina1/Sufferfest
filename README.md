@@ -1,6 +1,6 @@
 # SUFFERFEST 2027
 
-A live leaderboard for a month of working out with friends. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
+A live leaderboard for a month of working out with friends. Everyone needs an Apple Watch or a Garmin. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
 
 The site has four pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; and **Add** (`/add`), where each friend syncs or enters workouts; and **Info** (`/info`), with how it works and the full terms.
 
@@ -46,7 +46,7 @@ The terms live in `public/terms.js` and take their numbers from `src/rules.js`. 
 |---|---|---|
 | RunGap | Yes | iPhone, paid. Apple Watch and Garmin. `src/rungap.js` |
 | Manual | No | Marked everywhere. The page has a prompt that lets any AI app read a heart rate screenshot. `public/ai.js` |
-| .fit upload | No | Garmin, Wahoo, Coros and others |
+| .fit upload | No | Garmin |
 | Garmin script | If scheduled | Each person uses their own Garmin key on their own computer. `public/garmin_sync.py` |
 | Health Auto Export | Yes | Backup for Apple Watch |
 

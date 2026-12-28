@@ -1,36 +1,26 @@
-import { $, api, el, logOut, niceDate, plural, say, token, workoutItem } from "./common.js";
+import { $, api, copy, el, fmt, logOut, niceDate, say, sendLink, token, workoutItem, zoneText } from "./common.js";
 import { buildPrompt, parsePasted } from "./ai.js";
 const auth = token();
-const link = `${location.origin}/add#${auth}`;
-let data, chosen = false, fromAI = null;
-
-async function copy(text, button) {
-  const label = (button.dataset.label ||= button.textContent);
-  try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; setTimeout(() => (button.textContent = label), 2000); }
-  catch { prompt("Copy this:", text); }
-}
-function tab(name) {
-  for (const t of ["sync", "manual"]) { $("#p-" + t).hidden = t !== name; $("#t-" + t).setAttribute("aria-selected", String(t === name)); }
-}
-for (const t of ["sync", "manual"]) $("#t-" + t).onclick = () => { chosen = true; tab(t); };
+let data, typing = false, fromAI = null;
 
 function draw() {
   const d = data, r = d.rules;
-  $("#hello").textContent = `${d.player.name}, ${plural(d.total, "point")}`;
-  $("#zones").textContent = `Zone 2: ${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm. Zone 3+: ${d.thresholds.zone3}+ bpm. ${d.canEditHeartRates ? `Locks ${niceDate(r.start, { month: "long", day: "numeric" })}.` : ""}`;
+  $("#hello").textContent = `${d.player.name}, ${fmt(d.total)} points`;
+  $("#zones").textContent = `${zoneText(d.thresholds.zone2, d.thresholds.zone3)} ${d.canEditHeartRates ? `Locks ${niceDate(r.start, { month: "long", day: "numeric" })}.` : ""}`;
   $("#hr").hidden = !d.canEditHeartRates;
   if (!$("#hr").contains(document.activeElement)) { $("#hr_max").value = d.player.hr_max; $("#hr_rest").value = d.player.hr_rest; }
-  $("#linkpanel").hidden = d.workouts.length > 0; $("#linkfoot").hidden = !d.workouts.length;
+  for (const n of document.querySelectorAll("[data-watch]")) n.hidden = n.dataset.watch !== d.player.watch;
+  $("#watch").value = d.player.watch;
+  $("#r2").textContent = `${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm`; $("#r3").textContent = `${d.thresholds.zone3}+ bpm`;
 
   $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey;
-  const last = d.rungap.log[0], good = d.rungap.log.find((l) => l.ok), at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const last = d.rungap.log[0], at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   $("#syncstate").textContent = !last ? "" : last.ok ? `Last synced ${at(last)}` : `Failed ${at(last)}. ${last.note}`;
   $("#syncstate").classList.toggle("bad", !!last && !last.ok);
   $("#syncdetail").hidden = !last || !!last.ok;
-  if (!chosen) tab(good ? "manual" : "sync");
 
   if (!$("#mkind").options.length) $("#mkind").append(el("option", { value: "" }, "Pick one"), ...Object.entries(r.kinds).map(([k, v]) => el("option", { value: k }, v)));
-  $("#mdate").max = r.today; $("#mdate").value ||= r.today;
+  $("#mdate").max = r.today; if (!fromAI) $("#mdate").value ||= r.today;
   worth();
 
   $("#log").replaceChildren(...(!d.workouts.length ? [el("li", { class: "quiet" }, "Nothing yet")] : []), ...d.workouts.map((w) => workoutItem(w, r, { extra: el("span", {},
@@ -56,22 +46,27 @@ const isFlat = () => data?.rules.flatStrength && $("#mkind").value === "strength
 function worth() {
   if (!data) return;
   const r = data.rules, n = (id) => Math.max(0, +$(id).value || 0);
+  const picked = !!$("#mkind").value, show = picked && (isFlat() || typing || !!fromAI);
+  $("#chart").hidden = !picked || isFlat() || typing;
+  $("#typeit").hidden = !!fromAI;
+  $("#fields").hidden = $("#fields").disabled = !show; // disabled, so a hidden box can't block the button
   $("#zonebox").hidden = !!isFlat();
   const pts = isFlat() ? Math.min(n("#mmin"), r.flatStrengthMinutes) : n("#m2") * r.pointsPerMinute.zone2 + n("#m3") * r.pointsPerMinute.zone3;
-  $("#worth").textContent = pts ? plural(pts, "point") : "";
+  $("#worth").textContent = pts ? `${fmt(pts)} points` : "";
 }
-$("#manual").oninput = (e) => { if (fromAI && e.target.id !== "mproof") fromAI.edited = true; worth(); };
+$("#manual").oninput = (e) => { if (e.target.id === "mkind") say($("#manmsg"), ""); if (e.target.id === "paste") return; if (fromAI && !["mproof", "mkind"].includes(e.target.id)) fromAI.edited = true; worth(); };
+$("#typeit").onclick = () => { typing = true; worth(); $("#mstart").focus(); };
 $("#copyprompt").onclick = (e) => copy(buildPrompt(data), e.target);
 $("#paste").oninput = () => {
   const text = $("#paste").value.trim();
-  if (!text) { fromAI = null; return say($("#pastemsg"), ""); }
+  if (!text) { fromAI = null; worth(); return say($("#pastemsg"), ""); }
   const got = parsePasted(text, data.rules.kinds);
-  if (!got) { fromAI = null; return say($("#pastemsg"), "Couldn’t read that. Paste the AI’s whole answer.", true); }
-  const map = { kind: "#mkind", date: "#mdate", start: "#mstart", minutes: "#mmin", z2: "#m2", z3: "#m3" };
+  if (!got) { fromAI = null; worth(); return say($("#pastemsg"), "Couldn’t read that. Paste the AI’s whole answer.", true); }
+  const map = { date: "#mdate", start: "#mstart", minutes: "#mmin", z2: "#m2", z3: "#m3" };
   const missing = [];
   for (const [k, sel] of Object.entries(map)) {
     $(sel).value = got[k] ?? "";
-    if (got[k] == null && !(got.kind === "strength" && /z\d/.test(k))) missing.push($(`label[for="${sel.slice(1)}"]`).firstChild.textContent.trim().toLowerCase());
+    if (got[k] == null) missing.push($(`label[for="${sel.slice(1)}"]`).firstChild.textContent.trim().toLowerCase());
   }
   fromAI = { confidence: got.confidence, edited: false };
   worth();
@@ -94,28 +89,41 @@ $("#manual").onsubmit = async (e) => {
   $("#addbtn").disabled = true; say($("#manmsg"), "Adding");
   try {
     const date = $("#mdate").value, start = $("#mstart").value, file = $("#mproof").files[0];
-    await api("manual", { method: "POST", auth, body: {
+    const { id } = await api("manual", { method: "POST", auth, body: {
       kind: $("#mkind").value, date, start, start_ts: new Date(`${date}T${start}`).getTime() / 1000,
       minutes: $("#mmin").value, z2: isFlat() ? 0 : $("#m2").value, z3: isFlat() ? 0 : $("#m3").value,
       ai: !!fromAI, confidence: fromAI?.confidence, edited: fromAI?.edited, proof: file ? await shrink(file) : null,
     } });
-    e.target.reset(); $("#paste").value = ""; say($("#pastemsg"), ""); fromAI = null;
-    await load(); say($("#manmsg"), "Added");
+    e.target.reset(); say($("#pastemsg"), ""); fromAI = null; typing = false;
+    await load(); await celebrate(id);
   } catch (err) { say($("#manmsg"), err.message, true); }
   $("#addbtn").disabled = false;
 };
+
+const nth = (n) => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+/** What they just earned and where it puts them. */
+async function celebrate(id) {
+  const w = data.workouts.find((x) => x.id === id), r = data.rules, points = `+${fmt(w?.points || 0)} points`;
+  const go = (href, text) => el("a", { href }, text);
+  say($("#manmsg"), "");
+  if (!w || w.duplicate) return $("#manmsg").append("Already synced, so it only counts once.");
+  if (!w.counted) return $("#manmsg").append(w.date < r.start ? `${points}, just for practice. Scoring starts ${niceDate(r.start, { month: "long", day: "numeric" })}. ` : "Added, but the contest is over. ", go("/feed", "See it in the feed"));
+  const board = await api("board").catch(() => null), place = board && 1 + board.players.filter((p) => p.total > data.total).length;
+  $("#manmsg").append(`${points}${place ? `, you’re ${nth(place)}` : ""}. `, go("/", "See the leaderboard"));
+}
 
 $("#logout").onclick = () => confirm("Log out? You’ll need your link to get back in.") && logOut();
 
 // Sync
 $("#copydetail").onclick = (e) => copy(`RunGap uploads for ${data.player.name}\n${data.rungap.log.map((l) => `${new Date(l.at * 1000).toISOString()} ${l.ok ? "OK" : "FAILED"}: ${l.note}`).join("\n")}\nLast delivery: ${JSON.stringify(data.rungap.detail)}`, e.target);
 for (const b of document.querySelectorAll(".copy")) b.onclick = () => copy($("#" + b.dataset.from).value, b);
-for (const b of document.querySelectorAll(".copylink")) b.onclick = () => copy(link, b);
+$("#send").onclick = (e) => sendLink(auth, e.target);
+$("#watch").onchange = (e) => change("watch", { watch: e.target.value });
 $("#file").onchange = async (e) => {
   const done = [], failed = [];
   for (const f of [...e.target.files]) {
     say($("#filemsg"), `Reading ${f.name}`);
-    try { const r = await api("ingest/file", { method: "POST", auth, raw: f }); done.push(`${r.type} on ${niceDate(r.date)}: ${r.z2} min zone 2, ${r.z3} min zone 3+.`); }
+    try { const r = await api("ingest/file", { method: "POST", auth, raw: f }); done.push(`${r.type} on ${niceDate(r.date)}: ${r.z3} min hard, ${r.z2} min moderate.`); }
     catch (err) { failed.push(`${f.name}: ${err.message}`); }
   }
   say($("#filemsg"), [...done, ...failed].join(" "), failed.length > 0);

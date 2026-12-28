@@ -35,7 +35,7 @@ export function termsText(r) {
 - "Workout" means one recording of Eligible Activity with a start and an end, or one Manual Entry.
 - "Synced Workout" means a Workout that reaches the Site as data from a device or app, by any route other than a Manual Entry.
 - "Manual Entry" means a Workout added by filling in the form on the Add page, whether the numbers came from an AI, a screenshot, or a Participant's own reading.
-- "Zone 2" and "Zone 3+" have the meanings given in {{zones}}. "Zone 3+" includes every intensity above Zone 3. There is no bonus for Zone 4, Zone 5, or seeing stars.
+- "Zone 2" and "Zone 3+" have the meanings given in {{zones}}. The Site also calls Zone 2 "Moderate" and Zone 3+ "Hard". They are the same thing. "Zone 3+" includes every intensity above Zone 3. There is no bonus for Zone 4, Zone 5, or seeing stars.
 - "Zone Minutes" means minutes in Zone 2 or Zone 3+.
 - "Weight Training" has the meaning given in {{lifting}}.
 - "Daily Cap" means the limit in {{cap}}. "Weekend Cap" means the Daily Cap for a Weekend Day.
@@ -49,6 +49,7 @@ export function termsText(r) {
 - The Challenge is by invitation. An invite code may not be passed on without the Organizer's agreement.
 - One person, one entry. Nobody may hold two entries, share an entry, or compete as a team, a couple, or a dog.
 - A Participant must be an adult, or have a parent or guardian's permission and the Organizer's agreement.
+- [watch] Each Participant needs an Apple Watch or a Garmin that measures heart rate. No other device qualifies, and borrowing one for the month is fine.
 - Each Participant needs a name on the Leaderboard by which the others can recognize them. The Organizer may require a different name if it is misleading, offensive, or impersonates another Participant.
 - [late] A person may join after the Contest Period starts. Workouts from earlier in the Contest Period count if they are Eligible Activity and can be synced or evidenced like anyone else's. There is no head start, handicap, prorating or sympathy adjustment for joining late.
 - Nobody may join after the entry deadline in {{deadline}}.
@@ -108,8 +109,8 @@ export function termsText(r) {
 - A warm-up and cooldown are part of the Workout. They count for whatever zone they are in, which is often none.
 
 # Recording
-- Workouts must be recorded with a device that measures heart rate continuously. Any brand is allowed. Chest straps, arm bands and wrist sensors are all allowed.
-- [nohr] Outside Weight Training, no heart rate means no Points. Pace, distance, power, calories, step count, perceived effort, sweat and witnesses are not substitutes. Neither is an estimate based on a similar Workout.
+- Workouts must be recorded on the Participant's Apple Watch or Garmin, as required by {{watch}}. A chest strap or arm band of any brand is allowed if it is paired to that Apple Watch or Garmin. Workouts recorded only on another device do not count.
+- [nohr] Outside Weight Training, no heart rate means no Points. Pace, distance, power, calories, step count, perceived effort, how hard it felt, whether the Participant could hold a conversation, sweat and witnesses are not substitutes. Neither is an estimate based on a similar Workout.
 - If a device dies or loses signal partway, the part it recorded counts. The missing part does not, unless another device recorded it. This is sad, and it is also the rule.
 - A Participant who forgets to start a workout may use heart rate their device recorded in the background, as a Manual Entry with a screenshot showing the readings for that time.
 - A Participant who forgets to stop a workout must not benefit. If the extra time earned Points, the Participant must ask the Organizer to Void the Workout and may add the real portion as a Manual Entry.

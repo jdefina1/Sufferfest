@@ -1,4 +1,4 @@
-import { $, api, capFor, dateRange, daysBetween, el, fmt, niceDate, plural, workoutItem } from "./common.js";
+import { $, api, capFor, dateRange, daysBetween, el, fmt, niceDate, plural, workoutItem, zoneText } from "./common.js";
 
 let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
@@ -37,11 +37,11 @@ async function loadWorkouts(id) {
 
 function detail(p, r) {
   const list = loaded.get(p.id);
-  const parts = [`${fmt(p.z2)} min zone 2`, `${fmt(p.z3)} zone 3+`];
+  const parts = [`${fmt(p.z3)} min hard`, `${fmt(p.z2)} moderate`];
   if (r.flatStrength) parts.push(`${fmt(p.strength)} lifting`);
   return el("div", { class: "detail", id: "d" + p.id },
     el("p", {}, parts.join(", ")),
-    el("p", { class: "quiet" }, `Zone 2 from ${p.thresholds.zone2} bpm, zone 3 from ${p.thresholds.zone3}. ${ago(p.updated)}`),
+    el("p", { class: "quiet" }, `${zoneText(p.thresholds.zone2, p.thresholds.zone3)} ${ago(p.updated)}`),
     typeof list === "string" ? el("p", { class: "msg bad" }, list)
       : !list ? el("p", { class: "quiet" }, "")
       : list.length ? el("ul", { class: "log" }, list.map((w) => workoutItem(w, r))) : null);

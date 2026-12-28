@@ -48,6 +48,8 @@ const TABLES = [
     player_id INTEGER PRIMARY KEY, rev INTEGER NOT NULL DEFAULT 1,
     scored_rev INTEGER, rules_key TEXT, data TEXT
   )`,
+  // apple | garmin: which steps to show them
+  `CREATE TABLE IF NOT EXISTS watches (player_id INTEGER PRIMARY KEY, watch TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 

@@ -73,6 +73,7 @@ async function readJson(req) {
   return body;
 }
 
+const isWatch = (w) => w === "apple" || w === "garmin";
 function heartRates(body) {
   const hr_max = Math.round(Number(body.hr_max)), hr_rest = Math.round(Number(body.hr_rest));
   if (!(hr_max >= 120 && hr_max <= 230)) throw new Problem(400, "Max heart rate should be between 120 and 230.");
@@ -176,9 +177,9 @@ async function saveManual(req, env) {
   if (!(minutes >= 1 && minutes <= 1440)) throw new Problem(400, "Enter how many minutes the workout lasted.");
   const flat = RULES.flatStrength && b.kind === "strength";
   const z2 = Math.round(Number(b.z2 || 0)), z3 = Math.round(Number(b.z3 || 0));
-  if (!(z2 >= 0 && z3 >= 0)) throw new Problem(400, "Zone minutes can't be negative.");
-  if (!flat && z2 + z3 === 0) throw new Problem(400, "Enter your minutes in zone 2 or zone 3 and up.");
-  if (z2 + z3 > minutes) throw new Problem(400, "Zone minutes can't add up to more than the workout.");
+  if (!(z2 >= 0 && z3 >= 0)) throw new Problem(400, "Minutes can't be negative.");
+  if (!flat && z2 + z3 === 0) throw new Problem(400, "Enter your moderate or hard minutes.");
+  if (z2 + z3 > minutes) throw new Problem(400, "Moderate and hard minutes can't add up to more than the workout.");
 
   // The browser sends the exact start; it must agree with the date and time on the form.
   const wall = Date.parse(`${b.date}T${b.start}:00Z`) / 1000;
@@ -200,11 +201,12 @@ async function saveManual(req, env) {
   const note = b.ai
     ? `Read from a screenshot by AI${confidence ? `, ${confidence} confidence` : ""}${b.edited ? ", then edited by hand" : ""}`
     : "Typed in by hand";
+  const ext_id = "manual:" + crypto.randomUUID();
   await env.DB.batch([saveWorkout(env, player, {
-    ext_id: "manual:" + crypto.randomUUID(), source: "manual", kind: b.kind, title: text(b.title, 60),
+    ext_id, source: "manual", kind: b.kind, title: text(b.title, 60),
     local_date: b.date, start_ts, end_ts: start_ts + minutes * 60, manual_z2: z2, manual_z3: z3, note, proof_id,
   }), touch(env, player.id)]);
-  return json({ ok: true });
+  return json({ ok: true, id: ext_id });
 }
 
 /** Rows from several people, each scored with their own zones, newest first. */
@@ -277,6 +279,7 @@ const routes = {
     if (body.accept !== RULES.termsVersion) throw new Problem(400, "Read and accept the terms to join.");
     const name = text(body.name, 24);
     if (!name) throw new Problem(400, "Enter the name you want on the leaderboard.");
+    if (!isWatch(body.watch)) throw new Problem(400, "Pick your watch. You need an Apple Watch or a Garmin to play.");
     const hr = heartRates(body);
     const token = random(20);
     try {
@@ -286,6 +289,7 @@ const routes = {
           .bind(name, hash, hr.hr_max, hr.hr_rest, now()),
         env.DB.prepare("INSERT OR REPLACE INTO acceptances (player_id, version, at) SELECT id, ?, ? FROM players WHERE token_hash = ?")
           .bind(RULES.termsVersion, now(), hash),
+        env.DB.prepare("INSERT OR REPLACE INTO watches (player_id, watch) SELECT id, ? FROM players WHERE token_hash = ?").bind(body.watch, hash),
       ]);
     } catch (e) {
       if (/UNIQUE/.test(e.message)) throw new Problem(409, "Someone already joined with that name.");
@@ -296,15 +300,16 @@ const routes = {
 
   "GET /api/me": async (req, env, url) => {
     const player = await requirePlayer(req, env);
-    const [s, log, c, detail] = await Promise.all([
+    const [s, log, c, detail, watch] = await Promise.all([
       workoutsOf(env, player, false),
       env.DB.prepare("SELECT at, ok, note FROM sync_log WHERE player_id=? ORDER BY at DESC, rowid DESC").bind(player.id).all(),
       serverSecret(env).then((k) => credentials(k, player)),
       env.DB.prepare("SELECT detail FROM sync_detail WHERE player_id=?").bind(player.id).first(),
+      env.DB.prepare("SELECT watch FROM watches WHERE player_id=?").bind(player.id).first(),
     ]);
     return json({
       rules: publicRules(),
-      player: { id: player.id, name: player.name, hr_max: player.hr_max, hr_rest: player.hr_rest },
+      player: { id: player.id, name: player.name, hr_max: player.hr_max, hr_rest: player.hr_rest, watch: watch?.watch ?? "apple" },
       thresholds: s.thresholds, total: s.total, days: s.days,
       canEditHeartRates: today() < RULES.start,
       rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results, detail: detail && JSON.parse(detail.detail) },
@@ -319,6 +324,13 @@ const routes = {
     await env.DB.batch([
       env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, player.id), touch(env, player.id)]);
     return json({ thresholds: thresholds(hr) });
+  },
+
+  "POST /api/watch": async (req, env) => {
+    const player = await requirePlayer(req, env), { watch } = await readJson(req);
+    if (!isWatch(watch)) throw new Problem(400, "Pick Apple Watch or Garmin.");
+    await env.DB.prepare("INSERT OR REPLACE INTO watches (player_id, watch) VALUES (?,?)").bind(player.id, watch).run();
+    return json({ ok: true });
   },
 
   // Fix an activity type the watch got wrong. The original stays on record and is shown.
@@ -382,7 +394,7 @@ const routes = {
                    AND l.at >= COALESCE((SELECT MAX(at) FROM sync_log g WHERE g.player_id = p.id AND g.ok = 1), 0)
                  ORDER BY at DESC LIMIT 1) AS problem
          FROM players p LEFT JOIN workouts w ON w.player_id = p.id GROUP BY p.id ORDER BY p.name`).all();
-      return json({ players: results });
+      return json({ players: results, invite: env.JOIN_CODE?.trim() || null });
     }
     if (b.action === "heart") {
       const hr = heartRates(b);
@@ -411,7 +423,7 @@ const routes = {
       return json({ rows });
     }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }

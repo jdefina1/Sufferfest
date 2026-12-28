@@ -18,7 +18,7 @@ const steps = (...items) => el("ol", { class: "steps" }, items.map((i) => el("li
 const p = (...t) => el("p", {}, ...t);
 const ask = (q, ...a) => el("details", { class: "ask", name: "heart-help" }, el("summary", {}, q), el("div", {}, a));
 
-function calculator(onUse) {
+function calculator() {
   const pick = (id, label, options) => {
     const s = el("select", { id }, el("option", { value: "" }, "Pick one"), options.map(([v, t]) => el("option", { value: v }, t)));
     return [s, el("div", {}, el("label", { for: id }, label), s)];
@@ -27,24 +27,20 @@ function calculator(onUse) {
   const [sex, sexBox] = pick("h-sex", "Sex", [["female", "Female"], ["male", "Male"], ["other", "Prefer not to say"]]);
   const [fit, fitBox] = pick("h-fit", "How much do you work out?", [["low", "Rarely"], ["some", "One to three times a week"], ["most", "Most days"], ["athlete", "I train hard for endurance sports"]]);
   const out = el("p", { class: "state", role: "status" });
-  const use = onUse && el("button", { type: "button", class: "btn plain", hidden: true, onclick: () => onUse(result) }, "Use these numbers");
-  let result = null;
   const update = () => {
     const a = +age.value;
-    result = a >= 13 && a <= 99 && sex.value && fit.value ? estimate({ age: a, sex: sex.value, fitness: fit.value }) : null;
+    const result = a >= 13 && a <= 99 && sex.value && fit.value ? estimate({ age: a, sex: sex.value, fitness: fit.value }) : null;
     out.textContent = result ? `Max about ${result.hr_max}, resting about ${result.hr_rest}.` : "";
-    if (use) use.hidden = !result;
   };
   for (const n of [age, sex, fit]) n.addEventListener("input", update);
   return el("div", { class: "example" },
-    el("div", { class: "pair" }, el("div", {}, el("label", { for: "h-age" }, "Age"), age), sexBox), fitBox, out, use,
+    el("div", { class: "pair" }, el("div", {}, el("label", { for: "h-age" }, "Age"), age), sexBox), fitBox, out,
     el("p", { class: "quiet" }, "Your answers stay on this page and aren’t saved."));
 }
 
-/** onUse, if given, receives {hr_max, hr_rest} when someone taps the button. */
-export function heartHelp(onUse) {
+export function heartHelp() {
   return el("div", {},
-    !onUse && p("Real numbers from your watch beat any formula. Use the first one of these that works for you."),
+    p("Real numbers from your watch beat any formula. Use the first one of these that works for you."),
     ask("Apple Watch",
       p(el("strong", {}, "Resting")),
       steps("Open the Health app on your iPhone.", "Tap Browse or Search, then Heart, then Resting Heart Rate.", "Switch to the month view and use the average."),
@@ -65,7 +61,7 @@ export function heartHelp(onUse) {
       steps("Do it soon after waking, before coffee, sitting or lying still for five minutes.", "Put two fingers on your wrist or the side of your neck.", "Count beats for 30 seconds and double it.", "Do it two or three days in a row and use the average."),
       p("This takes a minute and beats the calculator for resting heart rate.")),
     ask("Estimate both from age, sex and fitness",
-      !onUse && p("A starting point if you have nothing else. Max is based on age and sex, because fitness barely changes it. Resting is based mostly on fitness."),
-      calculator(onUse),
+      p("A starting point if you have nothing else. Max is based on age and sex, because fitness barely changes it. Resting is based mostly on fitness."),
+      calculator(),
       p("Anyone’s real max can be 10 or even 20 beats away from the estimate. If a workout later shows a higher max, tell the organizer, who can correct it.")));
 }

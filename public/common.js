@@ -19,6 +19,9 @@ export const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
 export function dateRange(a, b) {
   return Array.from({ length: daysBetween(a, b) + 1 }, (_, i) => new Date(+utc(a) + i * 864e5).toISOString().slice(0, 10));
 }
+/** Plain words first, the exact zone in parentheses. */
+export const MODERATE = "Moderate (zone\u00a02)", HARD = "Hard (zone\u00a03+)";
+export const zoneText = (z2, z3) => `${MODERATE}: ${z2} to ${z3 - 1} bpm. ${HARD}: ${z3}+ bpm.`;
 export const isWeekend = (d, r) => [0, 6].includes(utc(d).getUTCDay()) || r.extraWeekendDays.includes(d);
 export const capFor = (d, r) => (isWeekend(d, r) ? r.capMinutes.weekend : r.capMinutes.weekday);
 
@@ -32,6 +35,18 @@ export function token() {
   const fromLink = location.hash.slice(1);
   if (/^[0-9a-f]{40}$/.test(fromLink)) { store.set(fromLink); return fromLink; }
   return store.get();
+}
+export async function copy(text, button) {
+  const label = (button.dataset.label ||= button.textContent);
+  try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; setTimeout(() => (button.textContent = label), 2000); }
+  catch { prompt("Copy this:", text); }
+}
+/** Opens the phone's share sheet, so they can text or email it to themselves. Copies where there isn't one. */
+export async function sendLink(key, button) {
+  const url = `${location.origin}/add#${key}`;
+  if (!navigator.share) return copy(url, button);
+  try { await navigator.share({ title: "My SUFFERFEST 2027 login", url }); }
+  catch (e) { if (e.name !== "AbortError") copy(url, button); }
 }
 let viewer = null;
 /** The organizer page looks around with its own key instead of a personal login. */
@@ -77,10 +92,10 @@ function math(w, r) {
     el("td", {}, label), el("td", {}, `${counted < had ? `${counted} of ${had}` : had} min × ${rate}`), el("td", {}, fmt(counted * rate))));
   if (w.strength) line("Weight training", w.countStrength, w.minutes, 1);
   else {
-    line(`Zone 3+, ${w.zones.zone3}+ bpm`, w.count3, w.z3, p.zone3);
-    line(`Zone 2, ${w.zones.zone2} to ${w.zones.zone3 - 1} bpm`, w.count2, w.z2, p.zone2);
+    line(`${HARD}, ${w.zones.zone3}+ bpm`, w.count3, w.z3, p.zone3);
+    line(`${MODERATE}, ${w.zones.zone2} to ${w.zones.zone3 - 1} bpm`, w.count2, w.z2, p.zone2);
     const easy = w.minutes - w.z2 - w.z3;
-    if (easy > 0) line("Below zone 2", easy, easy, 0);
+    if (easy > 0) line("Easy (below zone 2)", easy, easy, 0);
   }
   const lost = w.strength ? w.minutes - w.countStrength : w.z2 + w.z3 - w.count2 - w.count3;
   if (lost && w.strength && !w.dayCapped) why.push(`${r.flatStrengthMinutes}-minute daily limit for lifting.`);

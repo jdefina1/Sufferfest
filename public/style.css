@@ -166,3 +166,12 @@ summary::-webkit-details-marker { display: none; }
 .proof { display: block; max-width: 100%; max-height: 32rem; margin-top: .6rem; border-radius: 10px; }
 .welcome #form { margin-top: 1.5rem; } .status:empty, .state:empty { display: none; } .welcome .msg:empty { min-height: 0; margin: 0; } .day .log { margin-top: .6rem; } .why > .quiet:last-child { margin-top: .4rem; }
 #manual .msg:empty { min-height: 0; margin: 0; }
+
+/* Joining and adding */
+.pitch { color: var(--dim); margin: .25rem 0 1rem; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: 1rem; } .pick legend { font-weight: 550; margin-bottom: .4rem; } .pick legend small { display: block; font-weight: 400; color: var(--dim); }
+.pick label { margin: 0; position: relative; cursor: pointer; } .pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.pick span { display: block; text-align: center; padding: .85rem .5rem; border: 1px solid var(--line); border-radius: 10px; background: var(--raise); }
+.pick input:checked + span { border-color: var(--hot); box-shadow: 0 0 0 1px var(--hot); } .pick input:focus-visible + span { outline: 2px solid var(--hot); outline-offset: 2px; }
+#manual .steps { margin-top: 1.25rem; } #manual textarea { background: var(--bg); } #hi:focus { outline: 0; }

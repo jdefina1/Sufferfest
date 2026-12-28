@@ -1,4 +1,4 @@
-import { $, api, el, fmt, niceDate, plural } from "./common.js";
+import { $, api, el, fmt, niceDate, plural, zoneText } from "./common.js";
 import { heartHelp } from "./heart.js";
 import { parseTerms, termsText } from "./terms.js";
 
@@ -20,9 +20,9 @@ function about(r) {
     p("Most points at the end wins."),
     el("h3", {}, "The short version"),
     el("ol", { class: "steps" },
-      el("li", {}, link("/join", "Join"), " with the invite code and your heart rates."),
-      el("li", {}, "Connect your watch on the ", link("/add", "Add"), " page, or add workouts yourself."),
-      el("li", {}, "Work out. Record it with heart rate."),
+      el("li", {}, link("/join", "Join"), ". You need an Apple Watch or a Garmin."),
+      el("li", {}, "Work out. Record it on your watch."),
+      el("li", {}, "Add it on the ", link("/add", "Add"), " page, or set up syncing so it adds itself."),
       el("li", {}, "Watch the ", link("/", "Leaderboard"), " and check up on everyone in the ", link("/feed", "Feed"), ".")),
     el("h3", {}, "Dates that matter"),
     table(null, [
@@ -36,21 +36,21 @@ function about(r) {
 
 function posting(r) {
   return [
-    p("There are two ways to post. Syncing is automatic once it’s set up. Adding manually takes a minute per workout and works with any watch."),
+    p("There are two ways to post. Adding a workout yourself takes a minute or two and costs nothing. Syncing is automatic once it’s set up, but needs a paid iPhone app."),
     el("h3", {}, "Before anything else"),
-    steps("Record every workout on your watch or with a strap. Without heart rate, only weight training can score.", "Start the recording when you start and stop it when you stop.", "Pick the right activity on your watch, especially for weight training, which is scored differently."),
+    steps("Record every workout on your Apple Watch or Garmin. A chest strap is fine if it’s paired to one of them. Without heart rate, only weight training can score.", "Start the recording when you start and stop it when you stop.", "Pick the right activity on your watch, especially for weight training, which is scored differently."),
     el("h3", {}, "Sync with RunGap"),
     p("RunGap is a paid iPhone app that reads your workouts from Apple Health or Garmin and sends them here."),
     steps("Install RunGap and start its Swag Bag subscription, which sending needs. It renews until you cancel it.",
       "In Accounts & Settings, connect Apple Health for an Apple Watch or Garmin Connect for a Garmin. Connect only one, or you’ll send everything twice.",
       "Turn on Update Activities and Use As Source for it.",
-      ["Open the Webhook service, choose the FIT format, and paste in the URL and passkey from your ", link("/add", "Add"), " page."],
+      ["Open the Webhook service, choose the FIT format, and paste in the URL and passkey from Sync automatically on your ", link("/add", "Add"), " page."],
       "Turn on Use As Destination for Webhook, and turn on Background Refresh.",
       "Share one recent workout to Webhook, then look for it on your Add page. Workouts from before the start date go under Pre-period in the feed and never count, so test as much as you like."),
-    el("h3", {}, "Add one manually, with help from AI"),
+    el("h3", {}, "Add one yourself, with help from AI"),
     p("Your own AI app can read a heart rate chart and count the minutes for you."),
     steps("Screenshot the workout’s heart rate chart in your watch’s app. Show the numbers on both axes, the date and the start time.",
-      ["On the ", link("/add", "Add"), " page, choose Manual and copy the prompt. It already has your zones in it."],
+      ["On the ", link("/add", "Add"), " page, pick what you did and copy the prompt. It already has your zones in it."],
       "In your AI app, attach the screenshot, paste the prompt and send it.",
       "Copy the whole answer and paste it into the box on the Add page. The form fills itself in.",
       "Compare the numbers with your chart. AI misreads charts sometimes, and the numbers are yours once you add them.",
@@ -61,9 +61,9 @@ function posting(r) {
     ask("It came through with no heart rate", p("Check that RunGap is allowed to read heart rate in the Health app’s settings, then share it again. If your watch has the chart, add the workout manually from a screenshot.")),
     ask("It has the wrong activity type", p("Fix it from the list on your Add page. Everyone can see that it was changed and what it was before.")),
     ask("I made a mistake in a manual workout", p("Remove it on your Add page and add it again.")),
-    ask("I don’t have an iPhone", p("Add workouts manually, or upload the .fit file. There’s an upload button on the Add page under Other ways to sync.")),
+    ask("I don’t have an iPhone", p("Add workouts manually, or upload the .fit file. Garmin users will find an upload button on the Add page, under Sync automatically, then Other ways to sync.")),
     ask("I forgot to post for a few days", p(`That’s fine. You can add anything from the contest until the end of ${day(r.entriesClose)}. After that the site won’t take it.`)),
-    ask("How do I log in on another device?", p("Open your personal link there, or paste it on the login screen. You can copy it from the bottom of your Add page.")),
+    ask("How do I log in on another device?", p("Open your personal link there, or paste it on the login screen. You can send it to yourself from the bottom of your Add page.")),
     ask("I lost my personal link", p("Ask the organizer for a new one. You’ll need to paste the new URL and passkey into RunGap.")),
   ];
 }
@@ -75,14 +75,14 @@ function points(r) {
     const a = +max.value, b = +rest.value;
     if (!(a >= 120 && a <= 230 && b >= 30 && b <= 100)) { out.textContent = "Enter a max from 120 to 230 and a resting rate from 30 to 100."; return; }
     const at = (x) => Math.round(b + (a - b) * x);
-    out.textContent = `Zone 2 is ${at(r.zone2From)} to ${at(r.zone3From) - 1} bpm. Zone 3+ starts at ${at(r.zone3From)}.`;
+    out.textContent = zoneText(at(r.zone2From), at(r.zone3From));
   };
   max.oninput = rest.oninput = calc; calc();
   // Two worked days, using whatever the rules currently say
   const a3 = 29, a2 = 10, run3 = 60, ride2 = 90, room = Math.max(0, wd - run3), got2 = Math.min(ride2, room);
   return [
     table(["Each minute in", "Earns"], [
-      ["Easier than zone 2", "0"], ["Zone 2, steady effort", plural(z.zone2, "point")], ["Zone 3+, hard effort", plural(z.zone3, "point")],
+      ["Easy (below zone 2)", "0"], ["Moderate (zone 2)", plural(z.zone2, "point")], ["Hard (zone 3+)", plural(z.zone3, "point")],
       [`Weight training, any heart rate, first ${lift} minutes a day`, "1 point"]]),
     el("h3", {}, "Your zones"),
     p(`Zones come from the gap between your resting and max heart rate. Zone 2 starts ${pct(r.zone2From)} of the way up, and zone 3 starts ${pct(r.zone3From)} of the way up. Your watch’s own zones may be different, and they don’t count here.`),
@@ -90,12 +90,12 @@ function points(r) {
     el("details", { class: "ask", id: "heart" }, el("summary", {}, "How do I find my heart rates?"), el("div", {}, heartHelp())),
     el("h3", {}, "One workout"),
     p("Each minute gets the average heart rate for that minute, which puts it in a zone. Pauses don’t count. Then the workout is rounded to whole minutes and added up."),
-    example(p("A 45-minute run"), table(null, [["Zone 3+", `${a3} min × ${z.zone3}`, fmt(a3 * z.zone3)], ["Zone 2", `${a2} min × ${z.zone2}`, fmt(a2 * z.zone2)], ["Easier than zone 2", `${45 - a3 - a2} min × 0`, "0"]], ["Points", "", fmt(a3 * z.zone3 + a2 * z.zone2)])),
+    example(p("A 45-minute run"), table(null, [["Hard (zone 3+)", `${a3} min × ${z.zone3}`, fmt(a3 * z.zone3)], ["Moderate (zone 2)", `${a2} min × ${z.zone2}`, fmt(a2 * z.zone2)], ["Easy (below zone 2)", `${45 - a3 - a2} min × 0`, "0"]], ["Points", "", fmt(a3 * z.zone3 + a2 * z.zone2)])),
     el("h3", {}, "The daily cap"),
     p(`Up to ${wd / 60} hours a day count on weekdays, and ${we / 60} hours on Saturdays and Sundays${r.extraWeekendDays.length ? `, plus ${r.extraWeekendDays.map(day).join(" and ")}` : ". Holidays on a weekday get the weekday cap"}. It covers the whole day, with all your workouts pooled together. Minutes easier than zone 2 don’t use any of it up.`),
     p("If you go over, your best minutes are kept: zone 3+ first, then zone 2, then weight training. It doesn’t matter what order you did them in."),
     example(p("A weekday with an easy ride in the morning and a hard run at night"),
-      table(["", "In zone", "Counts", "Points"], [["Ride, zone 2", `${ride2} min`, `${got2} min`, fmt(got2 * z.zone2)], ["Run, zone 3+", `${run3} min`, `${run3} min`, fmt(run3 * z.zone3)]], ["Day", `${ride2 + run3} min`, `${run3 + got2} min`, fmt(run3 * z.zone3 + got2 * z.zone2)]),
+      table(["", "In zone", "Counts", "Points"], [["Ride, moderate (zone 2)", `${ride2} min`, `${got2} min`, fmt(got2 * z.zone2)], ["Run, hard (zone 3+)", `${run3} min`, `${run3} min`, fmt(run3 * z.zone3)]], ["Day", `${ride2 + run3} min`, `${run3 + got2} min`, fmt(run3 * z.zone3 + got2 * z.zone2)]),
       p(`Before the run, the ride was worth ${ride2 * z.zone2}. The run pushed some of it out, but the day still went up.`)),
     el("h3", {}, "Weight training"),
     p(`Lifting earns 1 point a minute at any heart rate, for up to ${lift} minutes a day, rest between sets included. Those minutes also count toward the daily cap. Two lifts in a day share the ${lift} minutes.`),

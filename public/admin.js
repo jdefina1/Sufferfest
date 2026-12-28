@@ -1,13 +1,13 @@
-import { $, api, el, plural, say, viewAs, workoutItem } from "./common.js";
+import { $, api, copy, el, plural, say, viewAs, workoutItem } from "./common.js";
 let auth, open = null;
 const act = (body) => api("admin", { method: "POST", auth, body });
 const run = (f) => async () => { try { await f(); } catch (e) { say($("#msg"), e.message, true); } };
 const button = (label, f) => el("button", { class: "textbtn", onclick: run(f) }, label);
 
 async function load() {
-  const { players } = await act({ action: "list" });
+  const { players, invite } = await act({ action: "list" });
   const { workouts: list, rules } = open ? await api("player?id=" + open).catch(() => ({ workouts: [] })) : {};
-  $("#login").hidden = true; $("#tools").hidden = false; say($("#msg"), plural(players.length, "player"));
+  $("#login").hidden = true; $("#tools").hidden = false; $("#invite").hidden = !invite; $("#invite").onclick = (e) => copy(`${location.origin}/join?code=${encodeURIComponent(invite)}`, e.target); say($("#msg"), plural(players.length, "player"));
   $("#list").replaceChildren(...players.map((p) => el("li", {},
     el("strong", {}, p.name), el("span", { class: "num" }, `max ${p.hr_max}, resting ${p.hr_rest}`),
     el("span", { class: "quiet" }, `${plural(p.workouts, "workout")}, ${p.manual} manual. ${p.updated ? "Updated " + new Date(p.updated * 1000).toLocaleString() : "No workouts"}. ${p.termsAt ? `Accepted terms ${p.termsVersion}, ${new Date(p.termsAt * 1000).toLocaleString()}` : "Terms not accepted"}. ${p.problem ? `RunGap problem: ${p.problem}` : ""}`),
