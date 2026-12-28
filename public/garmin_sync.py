@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send your recent Garmin workouts to the Suffer Fest leaderboard.
+"""Send your recent Garmin workouts to the SUFFERFEST 2027 leaderboard.
 
 You run this yourself, with your own Garmin key. The key goes to Garmin and nowhere else;
 the leaderboard only receives the workout files. Needs Python 3.9+, nothing to install.
@@ -86,7 +86,7 @@ def sync(cfg, days):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description="Send Garmin workouts to Suffer Fest")
+    p = argparse.ArgumentParser(description="Send Garmin workouts to SUFFERFEST 2027")
     p.add_argument("--setup", action="store_true")
     p.add_argument("--days", type=int, default=7, help="how far back to look (default 7)")
     args = p.parse_args()

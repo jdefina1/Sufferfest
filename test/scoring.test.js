@@ -158,7 +158,7 @@ test("RunGap address changes when a personal link is replaced", async () => {
 
 test("AI answers paste in, however the AI dresses them up", () => {
   const kinds = { run: "Run", strength: "Weight training" };
-  const clean = parsePasted("Here you go!\nSUFFER FEST ENTRY\ndate: 2027-01-04\nstart: 07:10\nactivity: run\nduration: 45\nzone2: 10\nzone3: 29\nconfidence: medium\nEND", kinds);
+  const clean = parsePasted("Here you go!\nSUFFERFEST ENTRY\ndate: 2027-01-04\nstart: 07:10\nactivity: run\nduration: 45\nzone2: 10\nzone3: 29\nconfidence: medium\nEND", kinds);
   assert.deepEqual(clean, { date: "2027-01-04", start: "07:10", kind: "run", minutes: 45, z2: 10, z3: 29, confidence: "medium" });
   const messy = parsePasted("**date:** 2027-01-04\n- **Start:** 6:05 PM\n* `activity`: Weight training\n**duration**: 50 minutes\nzone2: unknown\nzone3: 0", kinds);
   assert.deepEqual(messy, { date: "2027-01-04", start: "18:05", kind: "strength", minutes: 50, z3: 0 });

@@ -1,7 +1,7 @@
 // Everything you might want to argue about in the group chat lives here.
 // Change a number, run `npm run deploy`, and the whole month re-scores.
 export const RULES = {
-  title: "Suffer Fest",
+  title: "SUFFERFEST 2027",
   start: "2027-01-01",
   end: "2027-01-31",
   timezone: "America/Los_Angeles",

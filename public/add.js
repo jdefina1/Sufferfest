@@ -124,7 +124,7 @@ $("#file").onchange = async (e) => {
   e.target.value = ""; load();
 };
 $("#hae").href = "com.HealthExport://automation?" + Object.entries({
-  url: location.origin + "/api/ingest/health", name: "Suffer Fest", datatype: "workouts", format: "json", exportversion: "v2",
+  url: location.origin + "/api/ingest/health", name: "SUFFERFEST 2027", datatype: "workouts", format: "json", exportversion: "v2",
   includeroutes: "false", includeworkoutmetadata: "true", workoutsmetadatainterval: "minutes",
   period: "previous7days", syncinterval: "hours", syncquantity: "1", enabled: "true",
   notifyonupdate: "false", notifywhenrun: "false", headers: `Authorization,Bearer ${auth}`,

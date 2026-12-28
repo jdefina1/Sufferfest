@@ -1,4 +1,4 @@
-# Sufferfest
+# SUFFERFEST 2027
 
 A live leaderboard for a month of working out with friends. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
 

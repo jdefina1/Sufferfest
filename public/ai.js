@@ -25,7 +25,7 @@ Today is ${r.today}. My friends can audit this, so accuracy matters more than a 
 
 First, tell me in two or three sentences how you read the chart. Then end with exactly this block, filled in:
 
-SUFFER FEST ENTRY
+SUFFERFEST ENTRY
 date: YYYY-MM-DD
 start: HH:MM (24-hour)
 activity: one of ${Object.values(r.kinds).join(", ")}
