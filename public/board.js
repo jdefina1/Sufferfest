@@ -1,4 +1,4 @@
-import { $, api, capFor, dateRange, daysBetween, el, fmt, isWeekend, niceDate, plural, token, workoutItem } from "./common.js";
+import { $, api, capFor, dateRange, daysBetween, el, fmt, niceDate, plural, token, workoutItem } from "./common.js";
 
 let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
@@ -67,7 +67,7 @@ function drawBoard() {
     const strip = el("span", { class: "strip", style: `--days:${dates.length}`, "aria-hidden": "true" }, dates.map((d) => {
       const pts = p.days[d]?.points || 0;
       const manual = p.days[d]?.manual;
-      return el("i", { class: [manual && "hand", d > r.today ? "future" : pts ? "l" + level(pts) : "", isWeekend(d, r) && "we"].filter(Boolean).join(" ") || null, title: d > r.today ? null : `${niceDate(d)}: ${plural(pts, "point")}${manual ? ", includes a manual entry" : ""}` });
+      return el("i", { class: [manual && "hand", d > r.today ? "future" : pts ? "l" + level(pts) : "", new Date(d + "T12:00:00Z").getUTCDay() === 1 && "mon"].filter(Boolean).join(" ") || null, title: d > r.today ? null : `${niceDate(d)}: ${plural(pts, "point")}${manual ? ", includes a manual entry" : ""}` });
     }));
     const isOpen = open === p.id;
     return el("li", {},
@@ -80,7 +80,7 @@ function drawBoard() {
   if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody has joined yet. ", el("a", { href: "/join" }, "Be the first"), ".")));
   if (hadFocus) $(`[data-id="${hadFocus}"]`)?.focus();
   $("#key").hidden = !players.length;
-  $("#key").replaceChildren("Points in a day:", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Has a manual entry"), el("span", {}, "Underlined days are weekends"));
+  $("#key").replaceChildren("Points in a day:", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Has a manual entry"), el("span", {}, "Gaps separate weeks, Monday to Sunday"));
 }
 
 function drawRace() {
@@ -96,7 +96,7 @@ function drawRace() {
   const max = shown[0].total, step = [50, 100, 200, 250, 500, 1000, 2000].find((s) => max / s <= 5) || 5000, yMax = Math.ceil(max / step) * step;
   const x = (i) => left + (i / Math.max(1, upto.length - 1)) * (W - left - right), y = (v) => H - bottom - (v / yMax) * (H - top - bottom);
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Total points by day. Daily numbers are in each person's row above." });
-  for (let v = 0; v <= yMax; v += step) s.append(svg("line", { x1: left, x2: W - right, y1: y(v), y2: y(v), stroke: v ? "#c6d7de" : "#4a656d" }), svg("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, fmt(v)));
+  for (let v = 0; v <= yMax; v += step) s.append(svg("line", { x1: left, x2: W - right, y1: y(v), y2: y(v), class: v ? "grid" : "axis" }), svg("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, fmt(v)));
   const every = Math.ceil(upto.length / Math.max(2, Math.floor((W - left - right) / 60)));
   upto.forEach((d, i) => i % every === 0 && s.append(svg("text", { x: x(i), y: H - 6, "text-anchor": i ? "middle" : "start" }, niceDate(d, { month: "short", day: "numeric" }))));
   const order = [...series].sort((a, b) => (a.p === me) - (b.p === me));
@@ -109,7 +109,7 @@ function drawRace() {
     used.push(at);
     s.append(svg("text", { x: W - right + 7, y: at + 4, class: p === me ? "who" : "" }, p.name.length > 14 ? p.name.slice(0, 13) + "…" : p.name));
   }
-  const rule = svg("line", { y1: top, y2: H - bottom, stroke: "#14333b", visibility: "hidden" });
+  const rule = svg("line", { y1: top, y2: H - bottom, class: "cursor", visibility: "hidden" });
   s.append(rule);
   const tip = el("div", { class: "tip", hidden: true });
   const move = (e) => {
