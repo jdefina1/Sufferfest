@@ -76,13 +76,13 @@ export function termsText(r) {
 - Each starting point is rounded to the nearest whole beat. A minute exactly on a starting point is in the higher zone. For example, a maximum of 190 and a resting rate of 50 gives Zone 2 from ${Math.round(50 + 140 * r.zone2From)} and Zone 3+ from ${Math.round(50 + 140 * r.zone3From)}.
 - These are the only zones that matter. Zones shown by a watch, an app, a treadmill, a coach, a lab or a wall poster are irrelevant, even if they are better, more scientific, or cost money.
 - [honest] A Participant must enter their heart rates honestly:
-  * maximum heart rate is the highest rate the Participant has reliably recorded, or, if unknown, the Site's estimate from age; and
-  * resting heart rate is the recent typical figure from the Participant's watch or app, or measured at rest. It is not the reading taken after coffee, on a call, or while reading these Terms.
+  * maximum heart rate is the highest rate the Participant has reliably recorded, or, if unknown, the Site's estimate; and
+  * resting heart rate is the recent typical figure from the Participant's watch or app, or counted by hand at rest, or, if neither is possible, the Site's estimate. It is not the reading taken after coffee, on a call, or while reading these Terms.
 - Understating a maximum or a resting heart rate lowers the zones and is an advantage. Doing it on purpose is cheating under {{cheating}}.
 - [lock] A Participant may change their own heart rates until the Contest Period begins in Contest Time. After that they are locked, and only the Organizer can change them. A Participant who joins later is locked from the moment of joining.
 - The Organizer may correct a Participant's heart rates during the Challenge if:
   * they contain a typing mistake;
-  * a credible recording shows the real maximum is higher than the one entered; or
+  * a credible recording shows the real maximum is higher than the one entered, including when that was an estimate; or
   * they were not entered in line with {{honest}}.
 - [rescore] A correction applies to the whole Contest Period, not only from that day on. Every one of that Participant's Synced Workouts is scored again with the new zones, and Points may go up or down.
 - Manual Entries hold minutes already sorted into zones, so a correction does not change them automatically. After a correction the Participant must remove and re-enter any Manual Entry whose minutes would be different.

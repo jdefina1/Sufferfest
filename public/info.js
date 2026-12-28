@@ -1,4 +1,5 @@
 import { $, api, el, fmt, niceDate, plural } from "./common.js";
+import { heartHelp } from "./heart.js";
 import { parseTerms, termsText } from "./terms.js";
 
 const p = (...t) => el("p", {}, ...t);
@@ -85,6 +86,7 @@ function points(r) {
     el("h3", {}, "Your zones"),
     p(`Zones come from the gap between your resting and max heart rate. Zone 2 starts ${pct(r.zone2From)} of the way up, and zone 3 starts ${pct(r.zone3From)} of the way up. Your watch’s own zones may be different, and they don’t count here.`),
     el("div", { class: "example" }, el("div", { class: "pair" }, el("div", {}, el("label", { for: "c-max" }, "Max heart rate"), max), el("div", {}, el("label", { for: "c-rest" }, "Resting heart rate"), rest)), out),
+    el("details", { class: "ask", id: "heart" }, el("summary", {}, "How do I find my heart rates?"), el("div", {}, heartHelp())),
     el("h3", {}, "One workout"),
     p("Each minute gets the average heart rate for that minute, which puts it in a zone. Pauses don’t count. Then the workout is rounded to whole minutes and added up."),
     example(p("A 45-minute run"), table(null, [["Zone 3+", `${a3} min × ${z.zone3}`, fmt(a3 * z.zone3)], ["Zone 2", `${a2} min × ${z.zone2}`, fmt(a2 * z.zone2)], ["Easier than zone 2", `${45 - a3 - a2} min × 0`, "0"]], ["Points", "", fmt(a3 * z.zone3 + a2 * z.zone2)])),
