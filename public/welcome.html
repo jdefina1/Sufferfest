@@ -13,15 +13,12 @@
 <body class="welcome">
 <main>
   <h1>SUFFERFEST 2027</h1>
-  <p class="quiet">Members only. Log in with your personal link, or join with an invite code.</p>
   <form id="form">
-    <label for="key">Your personal link or key</label><input id="key" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste it here">
+    <label for="key" class="sr">Your personal link</label><input id="key" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste your link">
     <button class="btn" id="go">Log in</button>
     <p class="msg" id="msg" role="status"></p>
   </form>
-  <hr>
-  <p>New here?</p>
-  <a class="btn plain" href="/join">Join now</a>
+  <a class="btn plain" href="/join">Join</a>
   <p class="quiet"><a href="/info">How it works</a></p>
 </main>
 <script type="module" src="/welcome.js"></script>

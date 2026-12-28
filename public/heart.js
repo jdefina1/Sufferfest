@@ -44,7 +44,7 @@ function calculator(onUse) {
 /** onUse, if given, receives {hr_max, hr_rest} when someone taps the button. */
 export function heartHelp(onUse) {
   return el("div", {},
-    p("Real numbers from your watch beat any formula. Use the first one of these that works for you."),
+    !onUse && p("Real numbers from your watch beat any formula. Use the first one of these that works for you."),
     ask("Apple Watch",
       p(el("strong", {}, "Resting")),
       steps("Open the Health app on your iPhone.", "Tap Browse or Search, then Heart, then Resting Heart Rate.", "Switch to the month view and use the average."),
@@ -65,7 +65,7 @@ export function heartHelp(onUse) {
       steps("Do it soon after waking, before coffee, sitting or lying still for five minutes.", "Put two fingers on your wrist or the side of your neck.", "Count beats for 30 seconds and double it.", "Do it two or three days in a row and use the average."),
       p("This takes a minute and beats the calculator for resting heart rate.")),
     ask("Estimate both from age, sex and fitness",
-      p("A starting point if you have nothing else. Max is based on age and sex, because fitness barely changes it. Resting is based mostly on fitness."),
+      !onUse && p("A starting point if you have nothing else. Max is based on age and sex, because fitness barely changes it. Resting is based mostly on fitness."),
       calculator(onUse),
       p("Anyone’s real max can be 10 or even 20 beats away from the estimate. If a workout later shows a higher max, tell the organizer, who can correct it.")));
 }

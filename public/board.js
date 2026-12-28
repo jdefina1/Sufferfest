@@ -23,9 +23,9 @@ function when(r) {
   return `Day ${daysBetween(r.start, r.today) + 1} of ${daysBetween(r.start, r.end) + 1}`;
 }
 function ago(ts) {
-  if (!ts) return "No workouts yet";
+  if (!ts) return "";
   const m = Math.max(0, Math.round((Date.now() / 1000 - ts) / 60));
-  return "Last synced " + (m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 2880 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago");
+  return "Updated " + (m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 2880 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago");
 }
 
 const loaded = new Map(); // player id -> their workouts
@@ -37,15 +37,13 @@ async function loadWorkouts(id) {
 
 function detail(p, r) {
   const list = loaded.get(p.id);
-  const parts = [`${plural(p.z2, "minute")} in zone 2`, `${fmt(p.z3)} in zone 3 and up`];
-  if (r.flatStrength) parts.push(`${fmt(p.strength)} of weight training`);
-  const capped = Object.entries(p.days).filter(([, d]) => d.capped).map(([d]) => niceDate(d, { month: "short", day: "numeric" }));
+  const parts = [`${fmt(p.z2)} min zone 2`, `${fmt(p.z3)} zone 3+`];
+  if (r.flatStrength) parts.push(`${fmt(p.strength)} lifting`);
   return el("div", { class: "detail", id: "d" + p.id },
-    el("p", {}, `Counted so far: ${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}.`),
-    el("p", {}, `Zone 2 starts at ${p.thresholds.zone2} bpm, zone 3 at ${p.thresholds.zone3}.${capped.length ? ` Hit the daily cap on ${capped.join(", ")}.` : ""}`),
-    el("p", { class: "quiet" }, ago(p.updated)),
+    el("p", {}, parts.join(", ")),
+    el("p", { class: "quiet" }, `Zone 2 from ${p.thresholds.zone2} bpm, zone 3 from ${p.thresholds.zone3}. ${ago(p.updated)}`),
     typeof list === "string" ? el("p", { class: "msg bad" }, list)
-      : !list ? el("p", { class: "quiet" }, "Loading workouts")
+      : !list ? el("p", { class: "quiet" }, "")
       : list.length ? el("ul", { class: "log" }, list.map((w) => workoutItem(w, r))) : null);
 }
 
@@ -77,10 +75,10 @@ function drawBoard() {
         el("span", { class: "total" }, fmt(p.total)), strip),
       isOpen && detail(p, r));
   }));
-  if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody has joined yet.")));
+  if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody here yet.")));
   if (hadFocus) $(`[data-id="${hadFocus}"]`)?.focus();
   $("#key").hidden = !players.length;
-  $("#key").replaceChildren("Points in a day:", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Has a manual entry"), el("span", {}, "Gaps separate weeks, Monday to Sunday"));
+  $("#key").replaceChildren("Points", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Manual"));
 }
 
 function drawRace() {
@@ -89,7 +87,6 @@ function drawRace() {
   $("#race-section").hidden = shown.length < 1 || upto.length < 2;
   if ($("#race-section").hidden) return;
   const me = shown.find((p) => p.id === focus) || shown[0];
-  $("#race-hint").textContent = `Total points by day. ${me.name} is highlighted. Tap anyone on the leaderboard to highlight them.`;
   const series = shown.map((p) => { let s = 0; return { p, v: upto.map((d) => (s += p.days[d]?.points || 0)) }; });
   const W = box.clientWidth, H = Math.min(340, Math.max(240, W * 0.55)), top = 12, bottom = 26, left = 40;
   const right = Math.min(120, 16 + Math.max(...shown.map((p) => Math.min(p.name.length, 14))) * 7.2);
@@ -133,7 +130,6 @@ async function load() {
     const r = data.rules;
     $("#problem").hidden = true;
     $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
-    $("#foot").textContent = `Runs ${niceDate(r.start, { month: "long", day: "numeric" })} to ${niceDate(r.end, { month: "long", day: "numeric", year: "numeric" })}. This page updates itself every minute.`;
     drawBoard(); drawRace();
     if (open) loadWorkouts(open);
     if (data.catchingUp) setTimeout(load, 700);

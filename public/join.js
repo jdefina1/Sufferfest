@@ -7,7 +7,7 @@ function showZones() {
   const max = +$("#hr_max").value, rest = +$("#hr_rest").value;
   const ok = rules && max >= 120 && max <= 230 && rest >= 30 && rest <= 100;
   const at = (x) => Math.round(rules.zoneMethod === "max" ? max * x : rest + (max - rest) * x);
-  $("#zones").textContent = ok ? `Your zone 2 will be ${at(rules.zone2From)} to ${at(rules.zone3From) - 1} bpm, and zone 3+ starts at ${at(rules.zone3From)}.` : "";
+  $("#zones").textContent = ok ? `Zone 2: ${at(rules.zone2From)} to ${at(rules.zone3From) - 1} bpm. Zone 3+: ${at(rules.zone3From)}+ bpm.` : "";
 }
 $("#hr_max").oninput = $("#hr_rest").oninput = showZones;
 $("#hearthelp").append(heartHelp((r) => {

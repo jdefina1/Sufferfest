@@ -26,7 +26,7 @@ Join, set up RunGap from the Add page, and share two recent workouts to Webhook:
 - the run's zone minutes roughly match your watch
 - the points look right. They won't count, since they're before January 1. They show up in the feed under Pre-period.
 
-If an upload fails, your page says why, and **Copy details for the organizer** gathers what's needed to fix it. RunGap's upload format is based on another open source project's working receiver, not on official documentation, so this test matters.
+If an upload fails, your page says why, and **Copy error details** gathers what's needed to fix it. RunGap's upload format is based on another open source project's working receiver, not on official documentation, so this test matters.
 
 ## Rules
 

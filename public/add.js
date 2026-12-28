@@ -17,27 +17,23 @@ for (const t of ["sync", "manual"]) $("#t-" + t).onclick = () => { chosen = true
 function draw() {
   const d = data, r = d.rules;
   $("#hello").textContent = `${d.player.name}, ${plural(d.total, "point")}`;
-  $("#zones").textContent = `Zone 2 is ${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm. Zone 3 and up starts at ${d.thresholds.zone3}. That’s based on a max of ${d.player.hr_max} and a resting rate of ${d.player.hr_rest}.${d.canEditHeartRates ? "" : " These are locked for the month. Ask the organizer if they’re wrong."}`;
+  $("#zones").textContent = `Zone 2: ${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm. Zone 3+: ${d.thresholds.zone3}+ bpm. ${d.canEditHeartRates ? `Locks ${niceDate(r.start, { month: "long", day: "numeric" })}.` : ""}`;
   $("#hr").hidden = !d.canEditHeartRates;
   if (!$("#hr").contains(document.activeElement)) { $("#hr_max").value = d.player.hr_max; $("#hr_rest").value = d.player.hr_rest; }
   $("#linkpanel").hidden = d.workouts.length > 0; $("#linkfoot").hidden = !d.workouts.length;
 
   $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey;
   const last = d.rungap.log[0], good = d.rungap.log.find((l) => l.ok), at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  $("#syncstate").textContent = !last ? "Nothing received from RunGap yet." : last.ok ? `Connected. Last received: ${last.note}, ${at(last)}.` : `The last upload didn’t work, ${at(last)}. ${last.note}`;
+  $("#syncstate").textContent = !last ? "" : last.ok ? `Last synced ${at(last)}` : `Failed ${at(last)}. ${last.note}`;
   $("#syncstate").classList.toggle("bad", !!last && !last.ok);
-  $("#syncdetail").hidden = !d.rungap.detail && !last;
+  $("#syncdetail").hidden = !last || !!last.ok;
   if (!chosen) tab(good ? "manual" : "sync");
 
-  $("#prompt").textContent = buildPrompt(d);
   if (!$("#mkind").options.length) $("#mkind").append(el("option", { value: "" }, "Pick one"), ...Object.entries(r.kinds).map(([k, v]) => el("option", { value: k }, v)));
   $("#mdate").max = r.today; $("#mdate").value ||= r.today;
   worth();
 
-  const before = r.today < r.start;
-  $("#summary").textContent = !d.workouts.length ? "Nothing here yet. Add a recent workout to test your setup."
-    : before ? `It works. Points start on ${niceDate(r.start, { month: "long", day: "numeric" })}, so these are only a test. Everyone can see them in the feed under Pre-period.` : "Newest first. If an activity type is wrong, fix it here. The change is shown on the leaderboard.";
-  $("#log").replaceChildren(...d.workouts.map((w) => workoutItem(w, r, { extra: el("span", {},
+  $("#log").replaceChildren(...(!d.workouts.length ? [el("li", { class: "quiet" }, "Nothing yet")] : []), ...d.workouts.map((w) => workoutItem(w, r, { extra: el("span", {},
     !w.voided && (w.manual
       ? el("button", { class: "textbtn", onclick: () => confirm("Remove this workout?") && change("manual/delete", { id: w.id }) }, "Remove")
       : el("select", { "aria-label": `Activity type for ${w.type} on ${w.date}`, onchange: (e) => change("kind", { id: w.id, kind: e.target.value }) },
@@ -62,7 +58,7 @@ function worth() {
   const r = data.rules, n = (id) => Math.max(0, +$(id).value || 0);
   $("#zonebox").hidden = !!isFlat();
   const pts = isFlat() ? Math.min(n("#mmin"), r.flatStrengthMinutes) : n("#m2") * r.pointsPerMinute.zone2 + n("#m3") * r.pointsPerMinute.zone3;
-  $("#worth").textContent = pts ? `Worth ${plural(pts, "point")}, before the daily cap.` : "";
+  $("#worth").textContent = pts ? plural(pts, "point") : "";
 }
 $("#manual").oninput = (e) => { if (fromAI && e.target.id !== "mproof") fromAI.edited = true; worth(); };
 $("#copyprompt").onclick = (e) => copy(buildPrompt(data), e.target);
@@ -70,7 +66,7 @@ $("#paste").oninput = () => {
   const text = $("#paste").value.trim();
   if (!text) { fromAI = null; return say($("#pastemsg"), ""); }
   const got = parsePasted(text, data.rules.kinds);
-  if (!got) { fromAI = null; return say($("#pastemsg"), "There’s no entry in that. Copy the AI’s whole answer, down to END. If it couldn’t read the chart, try a clearer screenshot.", true); }
+  if (!got) { fromAI = null; return say($("#pastemsg"), "Couldn’t read that. Paste the AI’s whole answer.", true); }
   const map = { kind: "#mkind", date: "#mdate", start: "#mstart", minutes: "#mmin", z2: "#m2", z3: "#m3" };
   const missing = [];
   for (const [k, sel] of Object.entries(map)) {
@@ -79,11 +75,11 @@ $("#paste").oninput = () => {
   }
   fromAI = { confidence: got.confidence, edited: false };
   worth();
-  say($("#pastemsg"), missing.length ? `Filled in below, except ${missing.join(", ")}. Add ${missing.length === 1 ? "that" : "those"} yourself.` : "Filled in below. Check it against your screenshot.");
+  say($("#pastemsg"), missing.length ? `Filled in. Still needs ${missing.join(", ")}.` : "Filled in. Check it against your chart.");
 };
 /** Shrinks the screenshot and drops its hidden data, such as location. */
 async function shrink(file) {
-  const img = await createImageBitmap(file).catch(() => { throw new Error("That screenshot couldn’t be read. Try a different one."); });
+  const img = await createImageBitmap(file).catch(() => { throw new Error("Couldn’t read that image."); });
   for (const [side, q] of [[1600, 0.8], [1200, 0.7], [900, 0.6]]) {
     const k = Math.min(1, side / Math.max(img.width, img.height));
     const c = el("canvas", { width: Math.round(img.width * k), height: Math.round(img.height * k) });
@@ -91,7 +87,7 @@ async function shrink(file) {
     const out = c.toDataURL("image/jpeg", q).split(",")[1];
     if (out.length < 600 * 1024) return out;
   }
-  throw new Error("That screenshot is too big. Crop it and try again.");
+  throw new Error("That image is too big.");
 }
 $("#manual").onsubmit = async (e) => {
   e.preventDefault();
@@ -104,12 +100,12 @@ $("#manual").onsubmit = async (e) => {
       ai: !!fromAI, confidence: fromAI?.confidence, edited: fromAI?.edited, proof: file ? await shrink(file) : null,
     } });
     e.target.reset(); $("#paste").value = ""; say($("#pastemsg"), ""); fromAI = null;
-    await load(); say($("#manmsg"), "Added. It’s in your list below.");
+    await load(); say($("#manmsg"), "Added");
   } catch (err) { say($("#manmsg"), err.message, true); }
   $("#addbtn").disabled = false;
 };
 
-$("#logout").onclick = () => confirm("Log out? You’ll need your personal link to get back in, so copy it first.") && logOut();
+$("#logout").onclick = () => confirm("Log out? You’ll need your link to get back in.") && logOut();
 
 // Sync
 $("#copydetail").onclick = (e) => copy(`RunGap uploads for ${data.player.name}\n${data.rungap.log.map((l) => `${new Date(l.at * 1000).toISOString()} ${l.ok ? "OK" : "FAILED"}: ${l.note}`).join("\n")}\nLast delivery: ${JSON.stringify(data.rungap.detail)}`, e.target);

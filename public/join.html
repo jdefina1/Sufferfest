@@ -15,19 +15,18 @@
 <header class="top small"><h1><a href="/">SUFFERFEST 2027</a></h1></header>
 <nav class="tabs" aria-label="Pages"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Leaderboard</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Add</span></a><a href="/info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4h3.2v3.2h-3.2zM10.4 9.6h3.2V20h-3.2z"/></svg><span>Info</span></a></nav>
 <main>
-  <h2>Join the leaderboard</h2>
-  <p class="outonly"><a href="/welcome">Already joined? Log in</a></p>
-  <p>Your heart rates set your personal zones, so a minute of effort is worth the same for everyone. Everyone can see your zone cutoffs, and your heart rates lock when the month starts.</p>
+  <h2>Join</h2>
+  <p class="outonly"><a href="/welcome">Log in</a></p>
   <form id="form">
     <label for="code">Invite code</label><input id="code" required autocomplete="off" autocapitalize="off">
-    <label for="name">Name on the leaderboard</label><input id="name" required maxlength="24" autocomplete="nickname">
+    <label for="name">Name</label><input id="name" required maxlength="24" autocomplete="nickname">
     <div class="pair">
-      <div><label for="hr_max">Max heart rate <small>Highest you have really seen</small></label><input id="hr_max" required inputmode="numeric" type="number" min="120" max="230"></div>
-      <div><label for="hr_rest">Resting heart rate <small>From your watch app</small></label><input id="hr_rest" required inputmode="numeric" type="number" min="30" max="100"></div>
+      <div><label for="hr_max">Max heart rate</label><input id="hr_max" required inputmode="numeric" type="number" min="120" max="230"></div>
+      <div><label for="hr_rest">Resting heart rate</label><input id="hr_rest" required inputmode="numeric" type="number" min="30" max="100"></div>
     </div>
     <p class="state" id="zones" role="status"></p>
     <details class="fold help" id="help"><summary><strong>I don’t know my heart rates</strong></summary><div id="hearthelp"></div></details>
-    <label class="check"><input type="checkbox" id="accept" required><span>I have read and accept the <a href="/info#terms" target="_blank">terms and conditions</a>. Yes, all of them.</span></label>
+    <label class="check"><input type="checkbox" id="accept" required><span>I accept the <a href="/info#terms" target="_blank">terms and conditions</a></span></label>
     <button class="btn" id="go">Join</button>
     <p class="msg" id="msg" role="status"></p>
   </form>

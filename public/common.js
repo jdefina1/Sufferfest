@@ -44,7 +44,7 @@ async function request(path, { method = "GET", body, raw, auth } = {}) {
   if (body) headers["Content-Type"] = "application/json";
   let res;
   try { res = await fetch("/api/" + path, { method, headers, body: raw ?? (body && JSON.stringify(body)) }); }
-  catch { throw new Error("Can't reach the leaderboard. Check your connection and try again."); }
+  catch { throw new Error("Can’t connect. Try again."); }
   if (res.ok) return res;
   if (res.status === 401 && auth && auth === mine) logOut("?expired"); // the link was replaced
   const data = await res.json().catch(() => ({}));
@@ -61,7 +61,7 @@ function proofButton(id) {
       const url = URL.createObjectURL(await (await request("proof?id=" + id)).blob());
       box.replaceChildren(el("img", { class: "proof", src: url, alt: "Screenshot added with this workout" }));
     } catch (err) { box.replaceChildren(err.message); }
-  } }, "See the screenshot"));
+  } }, "Screenshot"));
   return box;
 }
 export function say(node, text, bad = false) { node.textContent = text; node.classList.toggle("bad", bad); }
@@ -70,22 +70,22 @@ export const clock = (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", { h
 export const SOURCE = { rungap: "RunGap", garmin: "Garmin", file: "Uploaded file", apple: "Health Auto Export", manual: "Manual" };
 
 /** The sum behind a workout's points, in whole minutes, so every line can be checked by hand. */
-function math(w, r, who) {
+function math(w, r) {
   if (w.voided || w.duplicate) return null;
   const p = r.pointsPerMinute, lines = [], why = [];
   const line = (label, counted, had, rate) => lines.push(el("tr", {},
     el("td", {}, label), el("td", {}, `${counted < had ? `${counted} of ${had}` : had} min × ${rate}`), el("td", {}, fmt(counted * rate))));
   if (w.strength) line("Weight training", w.countStrength, w.minutes, 1);
   else {
-    line(`Zone 3+, from ${w.zones.zone3} bpm`, w.count3, w.z3, p.zone3);
+    line(`Zone 3+, ${w.zones.zone3}+ bpm`, w.count3, w.z3, p.zone3);
     line(`Zone 2, ${w.zones.zone2} to ${w.zones.zone3 - 1} bpm`, w.count2, w.z2, p.zone2);
     const easy = w.minutes - w.z2 - w.z3;
-    if (easy > 0) line("Easier than zone 2, or paused", easy, easy, 0);
+    if (easy > 0) line("Below zone 2", easy, easy, 0);
   }
   const lost = w.strength ? w.minutes - w.countStrength : w.z2 + w.z3 - w.count2 - w.count3;
-  if (lost && w.strength && !w.dayCapped) why.push(`Weight training counts for up to ${r.flatStrengthMinutes} minutes a day.`);
-  else if (lost) why.push(`${plural(lost, "minute")} didn’t count because of the ${capFor(w.date, r) / 60}-hour daily cap${w.strength ? ` or the ${r.flatStrengthMinutes}-minute weight training limit` : ""}. Zone 3+ counts first, then zone 2, then weight training.`);
-  if (w.dayPoints !== w.points) why.push(`${who ? who + "’s" : "The"} total for the day is ${plural(w.dayPoints, "point")}.`);
+  if (lost && w.strength && !w.dayCapped) why.push(`${r.flatStrengthMinutes}-minute daily limit for lifting.`);
+  else if (lost) why.push(`${lost} min over the ${capFor(w.date, r) / 60}-hour daily cap${w.strength ? ` or ${r.flatStrengthMinutes}-minute lifting limit` : ""}.`);
+  if (w.dayPoints !== w.points) why.push(`Day total: ${fmt(w.dayPoints)}.`);
   return el("div", {},
     el("table", { class: "math" }, el("tbody", {}, lines), el("tfoot", {}, el("tr", {}, el("td", { colspan: 2 }, "Points"), el("td", {}, fmt(w.points))))),
     why.length > 0 && el("p", {}, why.join(" ")));
@@ -96,10 +96,10 @@ const expanded = new Set(); // so a refresh doesn't close what someone is readin
 /** One workout, the same way everywhere. Tap it for the math and where it came from. */
 export function workoutItem(w, r, { who, extra, test } = {}) {
   const flags = [
-    w.voided && `Voided by the organizer: ${w.voided}`,
-    w.duplicate && "The same session came in another way, so this copy isn’t counted.",
-    w.noHeartRate && "No heart rate came through, so it scores 0.",
-    !w.counted && !test && "Outside the contest dates, so it won’t count.",
+    w.voided && `Voided: ${w.voided}`,
+    w.duplicate && "Duplicate",
+    w.noHeartRate && "No heart rate",
+    !w.counted && !test && (w.date < r.start ? "Pre-period" : "After the end"),
   ].filter(Boolean);
   const key = `${who || ""}|${w.id}`;
   return el("li", { class: w.voided || w.duplicate ? "off" : null },
@@ -108,11 +108,11 @@ export function workoutItem(w, r, { who, extra, test } = {}) {
         el("span", {}, who ? [el("strong", {}, who), " ", el("span", { class: "did" }, w.type)] : el("strong", {}, w.type), w.manual && el("span", { class: "tag" }, "Manual")),
         el("span", { class: "num" }, plural(w.points, "point")),
         el("span", { class: "quiet" }, `${who && !test ? "" : niceDate(w.date) + " at "}${clock(w.start)}, ${plural(w.minutes, "minute")}`)),
-      el("div", { class: "why" }, math(w, r, who),
+      el("div", { class: "why" }, math(w, r),
         el("p", { class: "quiet" },
-          w.manual ? `${w.note}. Added ${new Date(w.entered * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. ` : `From ${SOURCE[w.source]}. `,
-          w.manual && (w.proof ? proofButton(w.proof) : "No screenshot."),
-          w.typeWas && ` Changed from ${w.typeWas}.`))),
-    flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(" ")),
-    extra && el("div", { class: "quiet" }, extra));
+          w.manual ? `${w.note}. Added ${new Date(w.entered * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. ` : SOURCE[w.source],
+          w.manual && (w.proof ? proofButton(w.proof) : "No screenshot"),
+          w.typeWas && `. Changed from ${w.typeWas}`),
+        extra && el("div", { class: "quiet" }, extra))),
+    flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(". ")));
 }

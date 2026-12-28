@@ -10,10 +10,10 @@ async function load() {
   $("#login").hidden = true; $("#tools").hidden = false; say($("#msg"), plural(players.length, "player"));
   $("#list").replaceChildren(...players.map((p) => el("li", {},
     el("strong", {}, p.name), el("span", { class: "num" }, `max ${p.hr_max}, resting ${p.hr_rest}`),
-    el("span", { class: "quiet" }, `${plural(p.workouts, "workout")}, ${p.manual} manual. ${p.updated ? "Last one received " + new Date(p.updated * 1000).toLocaleString() : "Nothing received yet"}. ${p.termsAt ? `Accepted the terms (version ${p.termsVersion}) on ${new Date(p.termsAt * 1000).toLocaleString()}` : "No record of accepting the terms"}. ${p.problem ? `RunGap problem: ${p.problem}` : ""}`),
+    el("span", { class: "quiet" }, `${plural(p.workouts, "workout")}, ${p.manual} manual. ${p.updated ? "Updated " + new Date(p.updated * 1000).toLocaleString() : "No workouts"}. ${p.termsAt ? `Accepted terms ${p.termsVersion}, ${new Date(p.termsAt * 1000).toLocaleString()}` : "Terms not accepted"}. ${p.problem ? `RunGap problem: ${p.problem}` : ""}`),
     el("span", { class: "quiet acts" },
-      button(open === p.id ? "Hide workouts" : "Review workouts", async () => { open = open === p.id ? null : p.id; await load(); }),
-      button("Change heart rates", async () => {
+      button(open === p.id ? "Hide workouts" : "Workouts", async () => { open = open === p.id ? null : p.id; await load(); }),
+      button("Heart rates", async () => {
         const v = prompt(`${p.name}: max and resting heart rate, separated by a space`, `${p.hr_max} ${p.hr_rest}`); if (!v) return;
         const [hr_max, hr_rest] = v.trim().split(/[\s,/]+/); await act({ action: "heart", id: p.id, hr_max, hr_rest }); await load(); }),
       button("New link", async () => {
@@ -23,7 +23,7 @@ async function load() {
         if (!confirm(`Remove ${p.name} and all their workouts? This can't be undone.`)) return;
         await act({ action: "remove", id: p.id }); await load(); })),
     open === p.id && el("ul", { class: "log quiet sub" }, list.length ? list.map((w) => workoutItem(w, rules, { extra: el("span", {},
-      w.voided ? button("Count it again", async () => { await act({ action: "void", id: p.id, workout: w.id }); await load(); })
+      w.voided ? button("Restore", async () => { await act({ action: "void", id: p.id, workout: w.id }); await load(); })
         : button("Void", async () => { const reason = prompt("Why? Everyone can see this.", ""); if (reason == null) return;
             await act({ action: "void", id: p.id, workout: w.id, reason }); await load(); })) })) : el("li", {}, "No workouts this month.")))));
 }
