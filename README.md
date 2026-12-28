@@ -24,7 +24,7 @@ Join, set up RunGap from the Add page, and share two recent workouts to Webhook:
 
 - both show up, and the lift says "Weight training"
 - the run's zone minutes roughly match your watch
-- the points look right. They won't count yet, since they're before January 1.
+- the points look right. They won't count, since they're before January 1. They show up in the feed under Pre-period.
 
 If an upload fails, your page says why, and **Copy details for the organizer** gathers what's needed to fix it. RunGap's upload format is based on another open source project's working receiver, not on official documentation, so this test matters.
 
@@ -58,7 +58,7 @@ Open anyone's row on the leaderboard, or scroll the feed, to see every workout. 
 
 ## What is stored
 
-Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach. Never GPS or a full heart rate trace. Anyone with the site address can see names, zone cutoffs, workouts and attached screenshots. Personal links are logins, and only a hash of each is kept.
+Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach. Never GPS or a full heart rate trace. Only people who have joined can see names, zone cutoffs, workouts and attached screenshots. The server checks the login on every request. The Join and Info pages are public. Personal links are logins, and only a hash of each is kept.
 
 ## Which Cloudflare plan
 

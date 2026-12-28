@@ -27,7 +27,9 @@ function d1() {
   };
 }
 const env = { DB: d1(), JOIN_CODE: "code", ADMIN_KEY: "admin" };
+const MEMBER = /^\/api\/(board|feed|player|proof)/;
 const call = async (path, { method, token, body, headers } = {}) => {
+  if (token === undefined && MEMBER.test(path)) token = "admin"; // the organizer can look at everything
   const res = await worker.fetch(new Request("https://x.test" + path, {
     method: method || (body ? "POST" : "GET"),
     headers: { ...(token && { Authorization: "Bearer " + token }), ...headers },
@@ -128,8 +130,29 @@ test("the feed groups by day, newest first, and pages back", async () => {
   const id = (await call("/api/board")).players.find((p) => p.name === "Cat").id;
   await call("/api/admin", { token: "admin", body: { action: "remove", id } });
 });
+test("nothing about people can be read without a login", async () => {
+  const id = (await call("/api/board")).players[0].id;
+  for (const path of ["/api/board", "/api/feed", "/api/feed?pre=1", "/api/player?id=" + id, "/api/proof?id=x", "/api/me"]) {
+    assert.equal((await call(path, { token: null })).status, 401, path);
+    assert.equal((await call(path, { token: "0".repeat(40) })).status, 401, path);
+  }
+  assert.equal((await call("/api/rules", { token: null })).status, 200);
+  assert.equal((await call("/api/board", { token: ann })).status, 200);
+});
+test("workouts from before the start show under pre-period and never count", async () => {
+  const before = await total("Ann");
+  await send(rg, makeFit({ start: at("2026-12-28T12:00:00-08:00"), seconds: 1200, bpm: 160 }));
+  const pre = await call("/api/feed?pre=1", { token: ann });
+  assert.deepEqual(pre.workouts.map((w) => [w.name, w.points, w.counted]), [["Ann", 40, false]]);
+  assert.ok((await call("/api/feed", { token: ann })).days.every((d) => d.date >= "2027-01-01"));
+  assert.equal(await total("Ann"), before);
+  const mine = await call("/api/me", { token: ann });
+  assert.equal(mine.total, before);
+});
 test("the export has every workout", async () => {
-  const { rows } = await call("/api/admin", { token: "admin", body: { action: "export" } });
+  const { rows: all } = await call("/api/admin", { token: "admin", body: { action: "export" } });
+  assert.equal(all.filter((r) => !r.counted).length, 1);
+  const rows = all.filter((r) => r.counted);
   assert.deepEqual(rows.map((r) => [r.name, r.type, r.points]), [["Ann", "Run", 60], ["Ann", "Weight training", 30]].sort((a, b) => rows.findIndex((r) => r.type === a[1]) - rows.findIndex((r) => r.type === b[1])));
 });
 test("joining needs the current terms, and the organizer can see who accepted", async () => {

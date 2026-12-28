@@ -8,6 +8,7 @@ import { ensureSchema } from "./schema.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
 const FEED_DAYS = 5; // days per page: keeps a big group inside the free plan's 10 ms
+const PRE_LIMIT = 60; // test workouts shown in the feed
 const MAX_PROOF = 700 * 1024;
 
 class Problem extends Error {
@@ -51,6 +52,11 @@ async function requireOpenPlayer(req, env) {
   const player = await requirePlayer(req, env);
   if (isClosed()) throw new Problem(403, CLOSED);
   return player;
+}
+
+/** Everything about people and workouts is for members: anyone who has joined, or the organizer. */
+async function requireMember(req, env) {
+  if (!(await same(bearer(req), env.ADMIN_KEY?.trim()))) await requirePlayer(req, env);
 }
 
 async function readBytes(req, max = MAX_BODY) {
@@ -201,13 +207,22 @@ async function saveManual(req, env) {
   return json({ ok: true });
 }
 
+/** Rows from several people, each scored with their own zones, newest first. */
+const feedItems = (rows) => [...Map.groupBy(rows, (w) => w.player_id).values()]
+  .flatMap((list) => {
+    const s = scorePlayer(list[0], list), d = describe(s.thresholds);
+    return s.workouts.filter((w) => !w.duplicate).map((w) => ({ name: w.name, ...d(w) }));
+  })
+  .sort((a, b) => b.start - a.start);
+
 const routes = {
   "GET /api/board": async (req, env) => {
-    const b = await board(env);
-    return json(b, 200, b.catchingUp ? {} : { "Cache-Control": "public, max-age=20" });
+    await requireMember(req, env);
+    return json(await board(env));
   },
 
   "GET /api/player": async (req, env, url) => {
+    await requireMember(req, env);
     const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(Number(url.searchParams.get("id")) || 0).first();
     if (!player) throw new Problem(404, "That person isn't on the leaderboard.");
     const s = await workoutsOf(env, player, true);
@@ -215,7 +230,15 @@ const routes = {
   },
 
   // Everyone's workouts, a few active days at a time. ?before=2027-01-10 gets the days earlier than that.
+  // ?pre=1 gets the newest test workouts from before the contest instead.
   "GET /api/feed": async (req, env, url) => {
+    await requireMember(req, env);
+    if (url.searchParams.has("pre")) {
+      const { results } = await env.DB.prepare(
+        `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id
+         WHERE w.local_date < ? ORDER BY w.start_ts DESC LIMIT ${PRE_LIMIT + 1}`).bind(RULES.start).all();
+      return json({ workouts: feedItems(results.slice(0, PRE_LIMIT)), more: results.length > PRE_LIMIT });
+    }
     const asked = url.searchParams.get("before");
     const before = /^\d{4}-\d\d-\d\d$/.test(asked || "") ? asked : "9999-12-31";
     const { results: days } = await env.DB.prepare(
@@ -227,21 +250,16 @@ const routes = {
       `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id
        WHERE w.local_date BETWEEN date(?1, '-1 day') AND date(?2, '+1 day') AND w.local_date BETWEEN ?3 AND ?4`)
       .bind(shown.at(-1), shown[0], RULES.start, RULES.end).all(); // a day either side, to catch copies that straddle midnight
-    const items = [...Map.groupBy(results, (w) => w.player_id).values()]
-      .flatMap((list) => {
-        const s = scorePlayer(list[0], list), d = describe(s.thresholds);
-        return s.workouts.filter((w) => !w.duplicate).map((w) => ({ name: w.name, ...d(w) }));
-      })
-      .sort((a, b) => b.start - a.start);
-    const by = Map.groupBy(items, (w) => w.date);
+    const by = Map.groupBy(feedItems(results), (w) => w.date);
     return json({
       rules: publicRules(),
       days: shown.filter((d) => by.has(d)).map((d) => ({ date: d, workouts: by.get(d) })),
       next: shown.at(-1), more: days.length > FEED_DAYS,
-    }, 200, { "Cache-Control": "public, max-age=20" });
+    });
   },
 
   "GET /api/proof": async (req, env, url) => {
+    await requireMember(req, env);
     const row = await env.DB.prepare("SELECT jpeg FROM proofs WHERE id=?").bind(url.searchParams.get("id") || "").first();
     if (!row) throw new Problem(404, "That screenshot is gone.");
     return new Response(new Uint8Array(row.jpeg), { headers: {

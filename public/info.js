@@ -46,7 +46,7 @@ function posting(r) {
       "Turn on Update Activities and Use As Source for it.",
       ["Open the Webhook service, choose the FIT format, and paste in the URL and passkey from your ", link("/add", "Add"), " page."],
       "Turn on Use As Destination for Webhook, and turn on Background Refresh.",
-      "Share one recent workout to Webhook, then look for it on your Add page. Tests from before the start date don’t score."),
+      "Share one recent workout to Webhook, then look for it on your Add page. Workouts from before the start date go under Pre-period in the feed and never count, so test as much as you like."),
     el("h3", {}, "Add one manually, with help from AI"),
     p("Your own AI app can read a heart rate chart and count the minutes for you."),
     steps("Screenshot the workout’s heart rate chart in your watch’s app. Show the numbers on both axes, the date and the start time.",
@@ -63,6 +63,7 @@ function posting(r) {
     ask("I made a mistake in a manual workout", p("Remove it on your Add page and add it again.")),
     ask("I don’t have an iPhone", p("Add workouts manually, or upload the .fit file. There’s an upload button on the Add page under Not on an iPhone.")),
     ask("I forgot to post for a few days", p(`That’s fine. You can add anything from the contest until the end of ${day(r.entriesClose)}. After that the site won’t take it.`)),
+    ask("How do I log in on another device?", p("Open your personal link there, or paste it on the login screen. You can copy it from the bottom of your Add page.")),
     ask("I lost my personal link", p("Ask the organizer for a new one. You’ll need to paste the new URL and passkey into RunGap.")),
   ];
 }

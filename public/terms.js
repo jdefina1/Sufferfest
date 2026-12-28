@@ -52,7 +52,7 @@ export function termsText(r) {
 - Each Participant needs a name on the Leaderboard by which the others can recognize them. The Organizer may require a different name if it is misleading, offensive, or impersonates another Participant.
 - [late] A person may join after the Contest Period starts. Workouts from earlier in the Contest Period count if they are Eligible Activity and can be synced or evidenced like anyone else's. There is no head start, handicap, prorating or sympathy adjustment for joining late.
 - Nobody may join after the entry deadline in {{deadline}}.
-- A personal link is a login. A Participant is responsible for what is done with it. If it leaks, the Participant must tell the Organizer, who can replace it. Replacing it also disconnects RunGap until it is set up again.
+- A personal link is a login. Without it, nothing on the Site can be seen except the Join and Info pages. A Participant is responsible for what is done with it. If it leaks, the Participant must tell the Organizer, who can replace it. Replacing it also disconnects RunGap until it is set up again.
 - A Participant may withdraw at any time by telling the Organizer. Removal deletes that Participant's workouts and cannot be undone. A Participant who rejoins starts from whatever can be synced or evidenced again.
 
 # The Contest Period and the calendar
@@ -66,7 +66,7 @@ export function termsText(r) {
 - For a Manual Entry, the start day is the date entered, which must be the local date where the Workout took place. The entry should be made while the Participant's phone or computer is set to that same time zone, since the Site uses the device's clock to match it against Synced Workouts.
 - The Site will not accept a Manual Entry dated later than today in Contest Time. A Participant who is ahead of Contest Time may need to wait a few hours. This costs nothing, since late entry is allowed under {{deadline}}.
 - A Participant who crosses time zones does not gain or lose a day. If travel produces two sessions on the same local date, they share one Daily Cap. If crossing the date line causes a date to be skipped or repeated, no replacement day is given and no second cap is created.
-- Workouts dated outside the Contest Period may appear on a Participant's own Add page as tests. They never score.
+- Workouts dated before the Contest Period are tests. They appear in the Feed under "Pre-period", with the Points they would have earned, and never score. Workouts dated after the Contest Period never score either.
 - "Today" and "This week" on the Leaderboard use Contest Time. Weeks run Monday to Sunday. These views are for fun. Only the Month total decides the Challenge.
 
 # Heart rates and zones
@@ -241,7 +241,7 @@ export function termsText(r) {
 # Privacy
 - The Site stores each Participant's name, maximum and resting heart rate, acceptance of these Terms, and, for each Workout, its type, title, time, length and the number of seconds spent at each heart rate. It also stores any screenshots attached, and a short log of recent RunGap uploads for fixing problems.
 - The Site does not store location, routes or a minute-by-minute heart rate trace. Files sent by RunGap or uploaded may contain a route. The Site ignores it and does not keep the file.
-- Anyone with the Site's address can see names, zone cutoffs, Workouts and their times, and attached screenshots. Participants should assume other people may see them and crop screenshots accordingly.
+- Every Participant can see everyone's names, zone cutoffs, Workouts and their times, and attached screenshots, including test Workouts. People who have not joined cannot. Participants should crop screenshots accordingly.
 - The Organizer can also see maximum and resting heart rates and Workout titles, and can download all Workouts as a backup.
 - Participants should not share others' information from the Site outside the group without asking.
 - A screenshot pasted into an AI app is handled under that app's own terms. Nobody is required to use one.

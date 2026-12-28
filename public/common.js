@@ -24,23 +24,45 @@ export const capFor = (d, r) => (isWeekend(d, r) ? r.capMinutes.weekend : r.capM
 
 const store = {
   get() { try { return localStorage.getItem("suffer-token"); } catch { return null; } },
-  set(t) { try { localStorage.setItem("suffer-token", t); } catch {} },
+  set(t) { try { t ? localStorage.setItem("suffer-token", t) : localStorage.removeItem("suffer-token"); } catch {} },
 };
+export const logIn = (t) => store.set(t);
+export function logOut(why = "") { store.set(null); location.replace("/welcome" + why); }
 export function token() {
   const fromLink = location.hash.slice(1);
   if (/^[0-9a-f]{40}$/.test(fromLink)) { store.set(fromLink); return fromLink; }
   return store.get();
 }
-export async function api(path, { method = "GET", body, raw, auth } = {}) {
+let viewer = null;
+/** The organizer page looks around with its own key instead of a personal login. */
+export const viewAs = (key) => { viewer = key; };
+async function request(path, { method = "GET", body, raw, auth } = {}) {
+  const mine = token();
+  auth ??= viewer ?? mine;
   const headers = {};
   if (auth) headers.Authorization = "Bearer " + auth;
   if (body) headers["Content-Type"] = "application/json";
   let res;
   try { res = await fetch("/api/" + path, { method, headers, body: raw ?? (body && JSON.stringify(body)) }); }
   catch { throw new Error("Can't reach the leaderboard. Check your connection and try again."); }
+  if (res.ok) return res;
+  if (res.status === 401 && auth && auth === mine) logOut("?expired"); // the link was replaced
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong. Try again."), { status: res.status });
-  return data;
+  throw Object.assign(new Error(data.error || "Something went wrong. Try again."), { status: res.status });
+}
+export const api = async (path, options) => (await request(path, options)).json();
+
+/** Screenshots need a login, so they load on request and open right under the button. */
+function proofButton(id) {
+  const box = el("span", {});
+  box.append(el("button", { class: "textbtn", onclick: async (e) => {
+    e.target.disabled = true;
+    try {
+      const url = URL.createObjectURL(await (await request("proof?id=" + id)).blob());
+      box.replaceChildren(el("img", { class: "proof", src: url, alt: "Screenshot added with this workout" }));
+    } catch (err) { box.replaceChildren(err.message); }
+  } }, "See the screenshot"));
+  return box;
 }
 export function say(node, text, bad = false) { node.textContent = text; node.classList.toggle("bad", bad); }
 
@@ -72,12 +94,12 @@ function math(w, r, who) {
 const expanded = new Set(); // so a refresh doesn't close what someone is reading
 
 /** One workout, the same way everywhere. Tap it for the math and where it came from. */
-export function workoutItem(w, r, { who, extra } = {}) {
+export function workoutItem(w, r, { who, extra, test } = {}) {
   const flags = [
     w.voided && `Voided by the organizer: ${w.voided}`,
     w.duplicate && "The same session came in another way, so this copy isn’t counted.",
     w.noHeartRate && "No heart rate came through, so it scores 0.",
-    !w.counted && "Outside the contest dates, so it won’t count.",
+    !w.counted && !test && "Outside the contest dates, so it won’t count.",
   ].filter(Boolean);
   const key = `${who || ""}|${w.id}`;
   return el("li", { class: w.voided || w.duplicate ? "off" : null },
@@ -85,11 +107,11 @@ export function workoutItem(w, r, { who, extra } = {}) {
       el("summary", {},
         el("span", {}, who ? [el("strong", {}, who), " ", el("span", { class: "did" }, w.type)] : el("strong", {}, w.type), w.manual && el("span", { class: "tag" }, "Manual")),
         el("span", { class: "num" }, plural(w.points, "point")),
-        el("span", { class: "quiet" }, `${who ? "" : niceDate(w.date) + " at "}${clock(w.start)}, ${plural(w.minutes, "minute")}`)),
+        el("span", { class: "quiet" }, `${who && !test ? "" : niceDate(w.date) + " at "}${clock(w.start)}, ${plural(w.minutes, "minute")}`)),
       el("div", { class: "why" }, math(w, r, who),
         el("p", { class: "quiet" },
           w.manual ? `${w.note}. Added ${new Date(w.entered * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. ` : `From ${SOURCE[w.source]}. `,
-          w.manual && (w.proof ? el("a", { href: `/api/proof?id=${w.proof}`, target: "_blank", rel: "noopener" }, "See the screenshot") : "No screenshot."),
+          w.manual && (w.proof ? proofButton(w.proof) : "No screenshot."),
           w.typeWas && ` Changed from ${w.typeWas}.`))),
     flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(" ")),
     extra && el("div", { class: "quiet" }, extra));

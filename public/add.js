@@ -1,4 +1,4 @@
-import { $, api, el, niceDate, plural, say, token, workoutItem } from "./common.js";
+import { $, api, el, logOut, niceDate, plural, say, token, workoutItem } from "./common.js";
 import { buildPrompt, parsePasted } from "./ai.js";
 const auth = token();
 const link = `${location.origin}/add#${auth}`;
@@ -36,7 +36,7 @@ function draw() {
 
   const before = r.today < r.start;
   $("#summary").textContent = !d.workouts.length ? "Nothing here yet. Add a recent workout to test your setup."
-    : before ? `It works. Points start on ${niceDate(r.start, { month: "long", day: "numeric" })}, so these are only a test.` : "Newest first. If an activity type is wrong, fix it here. The change is shown on the leaderboard.";
+    : before ? `It works. Points start on ${niceDate(r.start, { month: "long", day: "numeric" })}, so these are only a test. Everyone can see them in the feed under Pre-period.` : "Newest first. If an activity type is wrong, fix it here. The change is shown on the leaderboard.";
   $("#log").replaceChildren(...d.workouts.map((w) => workoutItem(w, r, { extra: el("span", {},
     !w.voided && (w.manual
       ? el("button", { class: "textbtn", onclick: () => confirm("Remove this workout?") && change("manual/delete", { id: w.id }) }, "Remove")
@@ -51,7 +51,7 @@ async function load() {
   try { data = await api("me", { auth }); draw(); $("#app").hidden = false; $("#problem").hidden = true; }
   catch (e) {
     if (!data) $("#hello").textContent = "";
-    $("#problem").replaceChildren(...(auth ? [e.message] : ["Open the personal link you got when you joined, or ", el("a", { href: "/join" }, "join now"), "."])); $("#problem").hidden = false;
+    $("#problem").textContent = e.message; $("#problem").hidden = false;
   }
 }
 
@@ -108,6 +108,8 @@ $("#manual").onsubmit = async (e) => {
   } catch (err) { say($("#manmsg"), err.message, true); }
   $("#addbtn").disabled = false;
 };
+
+$("#logout").onclick = () => confirm("Log out? You’ll need your personal link to get back in, so copy it first.") && logOut();
 
 // Sync
 $("#copydetail").onclick = (e) => copy(`RunGap uploads for ${data.player.name}\n${data.rungap.log.map((l) => `${new Date(l.at * 1000).toISOString()} ${l.ok ? "OK" : "FAILED"}: ${l.note}`).join("\n")}\nLast delivery: ${JSON.stringify(data.rungap.detail)}`, e.target);

@@ -1,4 +1,4 @@
-import { $, api, capFor, dateRange, daysBetween, el, fmt, niceDate, plural, token, workoutItem } from "./common.js";
+import { $, api, capFor, dateRange, daysBetween, el, fmt, niceDate, plural, workoutItem } from "./common.js";
 
 let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
@@ -77,7 +77,7 @@ function drawBoard() {
         el("span", { class: "total" }, fmt(p.total)), strip),
       isOpen && detail(p, r));
   }));
-  if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody has joined yet. ", el("a", { href: "/join" }, "Be the first"), ".")));
+  if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody has joined yet.")));
   if (hadFocus) $(`[data-id="${hadFocus}"]`)?.focus();
   $("#key").hidden = !players.length;
   $("#key").replaceChildren("Points in a day:", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Has a manual entry"), el("span", {}, "Gaps separate weeks, Monday to Sunday"));
@@ -142,7 +142,6 @@ async function load() {
     if (!data) $("#when").textContent = "";
   }
 }
-$("#joinlink").hidden = !!token();
 addEventListener("resize", () => data && drawRace());
 document.addEventListener("visibilitychange", () => !document.hidden && load());
 setInterval(() => !document.hidden && load(), 60000);

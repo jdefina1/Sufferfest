@@ -1,4 +1,4 @@
-import { $, api, el, plural, say, workoutItem } from "./common.js";
+import { $, api, el, plural, say, viewAs, workoutItem } from "./common.js";
 let auth, open = null;
 const act = (body) => api("admin", { method: "POST", auth, body });
 const run = (f) => async () => { try { await f(); } catch (e) { say($("#msg"), e.message, true); } };
@@ -27,7 +27,7 @@ async function load() {
         : button("Void", async () => { const reason = prompt("Why? Everyone can see this.", ""); if (reason == null) return;
             await act({ action: "void", id: p.id, workout: w.id, reason }); await load(); })) })) : el("li", {}, "No workouts this month.")))));
 }
-$("#login").onsubmit = async (e) => { e.preventDefault(); auth = $("#key").value.trim(); try { await load(); } catch (err) { say($("#msg"), err.message, true); } };
+$("#login").onsubmit = async (e) => { e.preventDefault(); auth = $("#key").value.trim(); viewAs(auth); try { await load(); } catch (err) { say($("#msg"), err.message, true); } };
 
 // A copy for safekeeping, or for your own charts
 $("#export").onclick = run(async () => {
