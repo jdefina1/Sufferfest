@@ -131,3 +131,14 @@ export function workoutItem(w, r, { who, extra, test } = {}) {
         extra && el("div", { class: "quiet" }, extra))),
     flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(". ")));
 }
+
+/** A dot on the Bets tab when a challenge needs an answer, since nothing else would tell them. */
+export async function waitingDot() {
+  const tab = $('.tabs a[href="/bets"]');
+  if (!tab || !token()) return;
+  const n = await api("bets/waiting").then((r) => r.waiting, () => 0);
+  tab.classList.toggle("dot", n > 0);
+  tab.toggleAttribute("aria-label", false);
+  if (n) tab.setAttribute("aria-label", `Bets, ${n} waiting on you`);
+}
+if (typeof document !== "undefined") waitingDot(); // the terms tests load this file without a page

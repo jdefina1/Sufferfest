@@ -1,3 +1,4 @@
+import { MIN_WORKOUT_POINTS } from "./bets.js";
 import { RULES } from "./rules.js";
 
 export function thresholds(player, rules = RULES) {
@@ -62,7 +63,7 @@ export function zoneSeconds(w, thr) {
 }
 
 /** Bump when the scoring code itself changes, so saved scores are worked out again. */
-export const SCORING_VERSION = 2;
+export const SCORING_VERSION = 3;
 
 /**
  * Score one player's workouts. Everything is in whole minutes and everything adds up:
@@ -111,10 +112,11 @@ export function scorePlayer(player, workouts, rules = RULES) {
     for (const w of list) if (!w.flat) w.count2 = take(w.z2);
     for (const w of list) if (w.flat) { w.countStrength = take(Math.min(w.minutes, lifting)); lifting -= w.countStrength; }
 
-    const day = { points: 0, z2: 0, z3: 0, strength: 0, capped: false, manual: false };
+    const day = { points: 0, z2: 0, z3: 0, strength: 0, workouts: 0, capped: false, manual: false };
     for (const w of list) {
       w.points = w.count2 * p.zone2 + w.count3 * p.zone3 + w.countStrength;
       day.points += w.points; day.z2 += w.count2; day.z3 += w.count3; day.strength += w.countStrength;
+      if (w.points >= MIN_WORKOUT_POINTS) day.workouts++;
       if (w.source === "manual") day.manual = true;
       if (!w.flat && w.count2 + w.count3 < w.z2 + w.z3) day.capped = true;
     }

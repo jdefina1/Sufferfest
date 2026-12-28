@@ -50,6 +50,14 @@ const TABLES = [
   )`,
   // apple | garmin: which steps to show them
   `CREATE TABLE IF NOT EXISTS watches (player_id INTEGER PRIMARY KEY, watch TEXT NOT NULL)`,
+  // status: offered | accepted | declined | cancelled | done. winner: 1 challenger, 2 the other person, 0 tie.
+  `CREATE TABLE IF NOT EXISTS bets (
+    id INTEGER PRIMARY KEY, from_id INTEGER NOT NULL, to_id INTEGER NOT NULL,
+    metric TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL,
+    amount INTEGER NOT NULL, head INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL,
+    cancel_by INTEGER, winner INTEGER, from_score INTEGER, to_score INTEGER, created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS bets_status ON bets(status)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 

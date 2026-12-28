@@ -194,3 +194,59 @@ test("joining needs an Apple Watch or a Garmin, and the choice can be fixed late
   await call("/api/watch", { token, body: { watch: "apple" } });
   assert.equal((await call("/api/me", { token })).player.watch, "apple");
 });
+test("a bet goes from challenge to result, and only the two people can answer it", async () => {
+  const was = Date.now, on = (iso) => { Date.now = () => Date.parse(iso); };
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } })).token;
+  on("2027-01-05T20:00:00Z");
+  const [a, b, c] = [await join("Bea"), await join("Cal"), await join("Dot")];
+  const { me: calId } = await call("/api/bets", { token: b });
+  const bet = { to: calId, metric: "points", length: "day", start: "2027-01-06", amount: 5000, head: 10 };
+  for (const bad of [{ start: "2027-01-05" }, { start: "2026-12-30" }, { start: "2027-02-01" }, { start: "2027-01-28", length: "week" }, { amount: 0 }, { amount: 1.5 }, { amount: "x" }, { head: -1 }, { metric: "constructor" }, { length: "toString" }, { to: 9999 }])
+    assert.equal((await call("/api/bets", { token: a, body: { ...bet, ...bad } })).status, 400, JSON.stringify(bad));
+  assert.equal((await call("/api/bets", { token: b, body: bet })).status, 400); // yourself
+  assert.equal((await call("/api/bets", { token: "nope" })).status, 401);
+  for (const x of [{}, { metric: "workouts" }, { metric: "minutes", head: 0, amount: 7 }]) assert.equal((await call("/api/bets", { token: a, body: { ...bet, ...x } })).status, 200);
+  assert.equal((await call("/api/bets/waiting", { token: b })).waiting, 3);
+  const seen = await call("/api/bets", { token: c });
+  assert.ok(!seen.waiting.length && !seen.sent.length && !seen.open.length); // offers are private
+  const [tie, lifts, points] = (await call("/api/bets", { token: b })).waiting.map((x) => x.id);
+  const say = (token, id, answer) => call("/api/bets/answer", { token, body: { id, answer } });
+  assert.equal((await say(c, points, "accept")).status, 404);
+  assert.equal((await say(a, points, "accept")).status, 409);
+  for (const id of [tie, lifts, points]) assert.equal((await say(b, id, "accept")).status, 200);
+  assert.equal((await say(b, points, "decline")).status, 409);
+  assert.equal((await say(a, lifts, "cancel")).status, 200); // needs both
+  assert.equal((await call("/api/bets", { token: c })).open.length, 3);
+  assert.equal((await call("/api/bets/waiting", { token: b })).waiting, 1);
+  assert.equal((await say(b, lifts, "cancel")).status, 200);
+  assert.equal((await call("/api/bets", { token: c })).open.length, 2);
+  on("2027-01-07T20:00:00Z");
+  const run = (token, z2, z3) => call("/api/manual", { token, body: { kind: "run", date: "2027-01-06", start: "06:00", start_ts: at("2027-01-06T06:00:00-08:00"), minutes: 60, z2, z3 } });
+  await run(a, 0, 30); await run(b, 10, 20); // 60 points to 50, and level once the head start is added
+  let now = await call("/api/bets", { token: c });
+  assert.deepEqual(now.open.map((x) => [x.from.score, x.to.score, x.ahead]).sort(), [[30, 30, 0], [60, 50, 0]]);
+  await call("/api/manual", { token: a, body: { kind: "strength", date: "2027-01-06", start: "17:00", start_ts: at("2027-01-06T17:00:00-08:00"), minutes: 5 } });
+  on("2027-01-09T07:59:00Z"); // still January 8 in California
+  assert.equal((await call("/api/bets", { token: c })).done.length, 0);
+  on("2027-01-09T08:01:00Z");
+  now = await call("/api/bets", { token: c });
+  assert.deepEqual(now.done.map((x) => [x.winner, x.from.score, x.to.score]).sort(), [[1, 35, 30], [1, 65, 50]]);
+  assert.deepEqual(now.ranking.map((p) => [p.name, p.net, p.won, p.lost]), [["Bea", 5007, 2, 0], ["Cal", -5007, 0, 2]]);
+  assert.equal((await say(b, points, "cancel")).status, 409);
+  // A decided bet stays decided
+  await call("/api/manual", { token: b, body: { kind: "run", date: "2027-01-06", start: "12:00", start_ts: at("2027-01-06T12:00:00-08:00"), minutes: 60, z2: 0, z3: 60 } });
+  assert.deepEqual((await call("/api/bets", { token: c })).ranking.map((p) => p.net), [5007, -5007]);
+  // Unanswered offers lapse, and removing someone removes their bets
+  await call("/api/bets", { token: a, body: { ...bet, start: "2027-01-10" } });
+  on("2027-01-10T20:00:00Z");
+  const late = await call("/api/bets", { token: b });
+  assert.equal(late.waiting.length, 0);
+  await call("/api/admin", { token: "admin", body: { action: "remove", id: calId } });
+  assert.equal((await call("/api/bets", { token: "admin" })).done.length, 0);
+  Date.now = was;
+});
+test("a bet to the last day waits for disputes to close", async () => {
+  const { finalOn } = await import("../src/bets.js");
+  assert.equal(finalOn("2027-01-31"), "2027-02-05");
+  assert.equal(finalOn("2027-01-30"), "2027-02-02");
+});

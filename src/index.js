@@ -4,6 +4,7 @@ import { KINDS, isKind } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
 import { credentials, parseDelivery, signatureOk } from "./rungap.js";
+import { LENGTHS, MAX_TOKENS, METRICS, endOf, finalOn, leader, plusDays, ranking, tally } from "./bets.js";
 import { ensureSchema } from "./schema.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
@@ -56,7 +57,7 @@ async function requireOpenPlayer(req, env) {
 
 /** Everything about people and workouts is for members: anyone who has joined, or the organizer. */
 async function requireMember(req, env) {
-  if (!(await same(bearer(req), env.ADMIN_KEY?.trim()))) await requirePlayer(req, env);
+  return (await same(bearer(req), env.ADMIN_KEY?.trim())) ? null : requirePlayer(req, env); // null for the organizer
 }
 
 async function readBytes(req, max = MAX_BODY) {
@@ -157,6 +158,8 @@ async function board(env) {
   // catchingUp tells the page to come straight back for the rest (after a rule change, say)
   return { rules: publicRules(), players: rows, catchingUp: stale.length > SCORE_AT_ONCE };
 }
+
+const BETS = "SELECT b.*, f.name AS from_name, t.name AS to_name FROM bets b JOIN players f ON f.id = b.from_id JOIN players t ON t.id = b.to_id";
 
 async function workoutsOf(env, player, monthOnly) {
   const { results } = await env.DB.prepare(
@@ -380,6 +383,87 @@ const routes = {
     return json({ saved: Math.min(workouts.length, 200) });
   },
 
+  "GET /api/bets": async (req, env) => {
+    const me = await requireMember(req, env);
+    const [{ players, catchingUp }, { results }] = [await board(env), await env.DB.prepare(BETS + " WHERE b.status IN ('offered','accepted','declined','done') ORDER BY b.id DESC").all()];
+    const days = new Map(players.map((p) => [p.id, p.days])), day = today();
+    const calls = [];
+    for (const b of results) {
+      if (b.status !== "accepted") continue;
+      b.from_score = tally(days.get(b.from_id), b.metric, b.start_date, b.end_date);
+      b.to_score = tally(days.get(b.to_id), b.metric, b.start_date, b.end_date);
+      b.ahead = leader(b.from_score, b.to_score, b.head);
+      if (day < finalOn(b.end_date) || catchingUp) continue;
+      b.status = "done"; b.winner = b.ahead;
+      calls.push(env.DB.prepare("UPDATE bets SET status='done', winner=?, from_score=?, to_score=? WHERE id=? AND status='accepted'").bind(b.winner, b.from_score, b.to_score, b.id));
+    }
+    if (calls.length) await env.DB.batch(calls);
+    const show = (b) => ({
+      id: b.id, from: { id: b.from_id, name: b.from_name, score: b.from_score }, to: { id: b.to_id, name: b.to_name, score: b.to_score },
+      metric: METRICS[b.metric].label, start: b.start_date, end: b.end_date, final: finalOn(b.end_date),
+      amount: b.amount, head: b.head, status: b.status, ahead: b.ahead, winner: b.winner, cancelBy: b.cancel_by,
+    });
+    // An offer is between two people until it's accepted, and lapses on the day it would have started
+    const offer = (b) => b.start_date > day && me;
+    const done = results.filter((b) => b.status === "done");
+    return json({
+      rules: publicRules(), me: me?.id ?? null, metrics: Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [k, m.label])), lengths: LENGTHS,
+      people: players.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
+      waiting: results.filter((b) => b.status === "offered" && offer(b) && b.to_id === me.id).map(show),
+      sent: results.filter((b) => ["offered", "declined"].includes(b.status) && offer(b) && b.from_id === me.id).map(show),
+      open: results.filter((b) => b.status === "accepted").sort((a, b) => a.end_date.localeCompare(b.end_date)).map(show),
+      done: done.sort((a, b) => b.end_date.localeCompare(a.end_date)).map(show), ranking: ranking(done),
+    });
+  },
+
+  // How many challenges need this person's answer, for the dot on the tab
+  "GET /api/bets/waiting": async (req, env) => {
+    const me = await requirePlayer(req, env);
+    const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM bets WHERE (to_id=?1 AND status='offered' AND start_date > ?2)
+      OR (status='accepted' AND cancel_by IS NOT NULL AND cancel_by <> ?1 AND (from_id=?1 OR to_id=?1))`).bind(me.id, today()).first();
+    return json({ waiting: r.n });
+  },
+
+  "POST /api/bets": async (req, env) => {
+    const me = await requirePlayer(req, env), b = await readJson(req);
+    const to = await env.DB.prepare("SELECT id FROM players WHERE id=?").bind(Number(b.to) || 0).first();
+    if (!to || to.id === me.id) throw new Problem(400, "Pick someone to bet.");
+    if (!Object.hasOwn(METRICS, b.metric)) throw new Problem(400, "Pick what you’re betting on.");
+    if (!Object.hasOwn(LENGTHS, b.length)) throw new Problem(400, "Pick how long the bet lasts.");
+    const start = String(b.start || "");
+    if (!/^\d{4}-\d\d-\d\d$/.test(start) || Number.isNaN(Date.parse(start))) throw new Problem(400, "Pick a start date.");
+    if (start <= today()) throw new Problem(400, "Bets start tomorrow at the earliest, so nobody bets on a workout they already did.");
+    if (start < RULES.start || start > RULES.end) throw new Problem(400, "Pick a start date during the contest.");
+    const end = endOf(start, b.length);
+    if (end > RULES.end) throw new Problem(400, `A week has to start by ${plusDays(RULES.end, -6)}. Pick Rest of the month instead.`);
+    const amount = Number(b.amount), head = Number(b.head || 0);
+    if (!Number.isInteger(amount) || amount < 1 || amount > MAX_TOKENS) throw new Problem(400, "Enter a whole number of tokens, 1 or more.");
+    if (!Number.isInteger(head) || head < 0 || head > 100000) throw new Problem(400, "Enter the head start as a whole number.");
+    const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM bets WHERE from_id=? AND status='offered' AND start_date > ?").bind(me.id, today()).first();
+    if (n >= 20) throw new Problem(429, "You have 20 challenges waiting for an answer. Take one back first.");
+    await env.DB.prepare("INSERT INTO bets (from_id, to_id, metric, start_date, end_date, amount, head, status, created_at) VALUES (?,?,?,?,?,?,?,'offered',?)")
+      .bind(me.id, to.id, b.metric, start, end, amount, head, now()).run();
+    return json({ ok: true });
+  },
+
+  // Each change only happens from the state it makes sense in, so two taps at once can't disagree
+  "POST /api/bets/answer": async (req, env) => {
+    const me = await requirePlayer(req, env), { id, answer } = await readJson(req);
+    const b = await env.DB.prepare("SELECT * FROM bets WHERE id=? AND (from_id=? OR to_id=?)").bind(Number(id) || 0, me.id, me.id).first();
+    if (!b) throw new Problem(404, "That bet isn’t there anymore.");
+    const change = (set, was) => env.DB.prepare(`UPDATE bets SET ${set} WHERE id=? AND status='${was}'`);
+    if (b.status === "offered" && b.start_date <= today()) throw new Problem(409, "Too late. That bet would have started already.");
+    if (b.status === "offered" && b.to_id === me.id && ["accept", "decline"].includes(answer)) await change(answer === "accept" ? "status='accepted'" : "status='declined'", "offered").bind(b.id).run();
+    else if (b.status === "offered" && b.from_id === me.id && answer === "cancel") await change("status='cancelled'", "offered").bind(b.id).run();
+    else if (b.status === "accepted" && ["cancel", "keep"].includes(answer)) {
+      if (today() >= finalOn(b.end_date)) throw new Problem(409, "That bet is already decided.");
+      if (answer === "keep") await change("cancel_by=NULL", "accepted").bind(b.id).run();
+      else if (b.cancel_by && b.cancel_by !== me.id) await change("status='cancelled'", "accepted").bind(b.id).run();
+      else await change("cancel_by=?", "accepted").bind(me.id, b.id).run();
+    } else throw new Problem(409, "That bet has changed. Refresh and look again.");
+    return json({ ok: true });
+  },
+
   "POST /api/admin": async (req, env) => {
     if (!(await same(bearer(req), env.ADMIN_KEY?.trim()))) throw new Problem(401, "That organizer key isn't right.");
     const b = await readJson(req);
@@ -422,9 +506,13 @@ const routes = {
         });
       return json({ rows });
     }
+    if (b.action === "bet") {
+      await env.DB.prepare("UPDATE bets SET status='cancelled' WHERE id=?").bind(id).run();
+      return json({ ok: true });
+    }
     if (b.action === "remove") {
       await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
-        .concat(env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
+        .concat(env.DB.prepare("DELETE FROM bets WHERE from_id=?1 OR to_id=?1").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }
     throw new Problem(400, "Unknown action.");
