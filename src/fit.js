@@ -41,6 +41,8 @@ export function parseFit(bytes, timezone) {
         const dev = bytes[at++];
         for (let i = 0; i < dev; i++, at += 3) def.size += bytes[at + 1];
       }
+      def.time = def.fields.find((f) => f.id === 253 && f.size === 4)?.at ?? -1;
+      def.heart = def.num === 20 ? def.fields.find((f) => f.id === 3 && f.size === 1)?.at ?? -1 : -1;
       defs[local] = def;
       continue;
     }
@@ -48,6 +50,22 @@ export function parseFit(bytes, timezone) {
     const def = defs[local];
     if (!def) throw new Error("That .fit file looks damaged.");
     if (at + def.size > stop) break;
+
+    // Nearly every message is a once-a-second record, so those take a short path.
+    if (def.num === 20) {
+      let t = compressed ? lastTime + (((head & 31) - (lastTime & 31) + 32) & 31)
+        : def.time < 0 ? 0 : view.getUint32(at + def.time, def.little);
+      if (t === 0xffffffff) t = 0;
+      if (t) {
+        lastTime = t;
+        start ??= t;
+        const bpm = def.heart < 0 ? 255 : bytes[at + def.heart];
+        if (bpm && bpm !== 255) samples.push({ t: t + FIT_EPOCH, bpm });
+      }
+      at += def.size;
+      continue;
+    }
+
     const get = (id) => {
       const f = def.fields.find((x) => x.id === id);
       if (!f) return null;
@@ -62,11 +80,7 @@ export function parseFit(bytes, timezone) {
     }
     if (time) lastTime = time;
 
-    if (def.num === 20) {
-      const bpm = get(3);
-      if (bpm && time) samples.push({ t: time + FIT_EPOCH, bpm });
-      if (time && start == null) start = time;
-    } else if (def.num === 18) {
+    if (def.num === 18) {
       sport ??= get(5);
       sub ??= get(6);
       if (get(2)) start = Math.min(start ?? Infinity, get(2));
@@ -86,6 +100,7 @@ export function parseFit(bytes, timezone) {
   return {
     ext_id: "fit:" + startTs,
     kind: kindFromFit(sport, sub),
+    sport, sub,
     local_date:
       offset != null && Math.abs(offset) <= 14 * 3600
         ? new Date((startTs + offset) * 1000).toISOString().slice(0, 10)

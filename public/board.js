@@ -1,8 +1,19 @@
 import { $, api, capFor, dateRange, daysBetween, el, fmt, isWeekend, niceDate, plural, rulesText, token, workoutItem } from "./common.js";
 
-let data, open = null, focus = null;
+let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
 const svg = (t, a = {}, text) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; return n; };
+
+/** The days being ranked. Weeks run Monday to Sunday, and only days inside the contest count. */
+function windowDays(r) {
+  if (view === "today") return [r.today];
+  if (view === "week") {
+    const back = (new Date(r.today + "T12:00:00Z").getUTCDay() + 6) % 7;
+    return dateRange(r.start, r.today).slice(-(back + 1));
+  }
+  return null;
+}
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; drawBoard(); };
 
 function level(points) { return points >= 180 ? 4 : points >= 100 ? 3 : points >= 45 ? 2 : points > 0 ? 1 : 0; }
 
@@ -39,7 +50,14 @@ function detail(p, r) {
 }
 
 function drawBoard() {
-  const { rules: r, players } = data, dates = dateRange(r.start, r.end);
+  const { rules: r } = data, dates = dateRange(r.start, r.end);
+  const live = r.today >= r.start && r.today <= r.end;
+  if (!live) view = "month";
+  $("#views").hidden = !live || !data.players.length;
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  const days = windowDays(r);
+  const players = data.players.map((p) => ({ ...p, total: days ? days.reduce((s, d) => s + (p.days[d]?.points || 0), 0) : p.total }))
+    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   const list = $("#board");
   const hadFocus = document.activeElement?.dataset?.id;
   let last = null, place = 0;
@@ -55,7 +73,7 @@ function drawBoard() {
     return el("li", {},
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); if (!isOpen) loadWorkouts(p.id); } },
         el("span", { class: "rank num" }, p.total ? place : "–"),
-        el("span", { class: "name" }, p.name, (t || p.manualCount) ? el("small", {}, [t && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ")) : null),
+        el("span", { class: "name" }, p.name, ((t && view !== "today") || p.manualCount) ? el("small", {}, [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ")) : null),
         el("span", { class: "total" }, fmt(p.total)), strip),
       isOpen && detail(p, r));
   }));
@@ -119,6 +137,7 @@ async function load() {
     $("#foot").textContent = `Runs ${niceDate(r.start, { month: "long", day: "numeric" })} to ${niceDate(r.end, { month: "long", day: "numeric", year: "numeric" })}. This page updates itself every minute.`;
     drawBoard(); drawRace();
     if (open) loadWorkouts(open);
+    if (data.catchingUp) setTimeout(load, 700);
   } catch (e) {
     $("#problem").textContent = e.message; $("#problem").hidden = false;
     if (!data) $("#when").textContent = "";

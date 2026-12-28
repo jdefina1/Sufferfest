@@ -88,6 +88,8 @@ footer { max-width: 46rem; margin: 3rem auto 0; padding: 0 1rem 2.5rem; }
 .tag { display: inline-block; margin-left: .5rem; padding: 0 .45rem; font-size: .8rem; font-weight: 600; color: var(--pine); border: 1.5px solid var(--pine); border-radius: 2px; }
 .log li.off strong { text-decoration: line-through; color: var(--slate); }
 .detail .log { margin: .5rem 0 0; }
+.seg.views { margin: 1.25rem 0 0; } .seg button[aria-pressed=true] { background: var(--pine); color: var(--snow); }
+.seg.views + .board { margin-top: 1rem; }
 .seg.two { grid-template-columns: 1fr 1fr; }
 .state { font-weight: 600; }
 .copyrow { display: grid; grid-template-columns: 1fr auto; gap: .5rem; } .copyrow .btn { margin: 0; } .copyrow input { font-size: .9rem; min-width: 0; text-overflow: ellipsis; }

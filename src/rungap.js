@@ -41,7 +41,8 @@ function typeWords(meta) {
   return "";
 }
 
-export async function parseDelivery(bytes, contentType, fallbackZone) {
+/** detail, if given, is filled with the shape of the delivery: names, sizes and types, no health data. */
+export async function parseDelivery(bytes, contentType, fallbackZone, detail = {}) {
   let file = null, meta = null;
   const seen = [];
   if (/^multipart\/form-data/i.test(contentType || "")) {
@@ -51,6 +52,7 @@ export async function parseDelivery(bytes, contentType, fallbackZone) {
     for (const [name, part] of form) {
       const data = typeof part === "string" ? enc.encode(part) : new Uint8Array(await part.arrayBuffer());
       seen.push(typeof part === "string" ? name : part.name || name);
+      (detail.parts ||= []).push({ field: name, file: typeof part === "string" ? null : part.name, type: part.type || null, bytes: data.length });
       if (looksLikeFit(data) || looksLikeZip(data)) file ??= data;
       else if (data.length < 256 * 1024 && data.find((b) => b > 32) === 123) {
         try { meta ??= JSON.parse(new TextDecoder().decode(data)); } catch { /* not a description */ }
@@ -60,12 +62,14 @@ export async function parseDelivery(bytes, contentType, fallbackZone) {
 
   if (!file) throw new Error(`No .fit file arrived${seen.length ? ` (got ${seen.join(", ").slice(0, 80)})` : ""}. In RunGap, set the Webhook format to FIT.`);
 
+  if (meta) Object.assign(detail, { fields: Object.keys(meta).slice(0, 40), activityType: JSON.stringify(meta.activityType ?? null).slice(0, 200) });
   let zone = fallbackZone;
   const named = meta?.startTime?.timeZone;
   if (typeof named === "string") {
     try { new Intl.DateTimeFormat("en", { timeZone: named }); zone = named; } catch { /* keep the default */ }
   }
   const w = parseFit(await openFit(file), zone);
+  detail.fit = { sport: w.sport, sub: w.sub, minutesWithHeartRate: Math.round(Object.values(w.hist).reduce((a, b) => a + b, 0) / 60) };
   const title = typeof meta?.title === "string" ? meta.title.trim().slice(0, 60) : "";
   return { ...w, source: "rungap", title, kind: pickKind({ appType: typeWords(meta), fitKind: w.kind, title }) };
 }

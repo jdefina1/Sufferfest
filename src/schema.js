@@ -39,6 +39,14 @@ const TABLES = [
     player_id INTEGER NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, note TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS sync_log_player ON sync_log(player_id, at)`,
+  // What the last RunGap delivery looked like (names and sizes only), for working out problems
+  `CREATE TABLE IF NOT EXISTS sync_detail (player_id INTEGER PRIMARY KEY, at INTEGER NOT NULL, detail TEXT NOT NULL)`,
+  // Each player's finished score, so showing the leaderboard doesn't re-score the whole month.
+  // rev goes up with every change; a score is current when it was worked out from the latest rev.
+  `CREATE TABLE IF NOT EXISTS scores (
+    player_id INTEGER PRIMARY KEY, rev INTEGER NOT NULL DEFAULT 1,
+    scored_rev INTEGER, rules_key TEXT, data TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 

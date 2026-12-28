@@ -26,6 +26,7 @@ function draw() {
   const last = d.rungap.log[0], good = d.rungap.log.find((l) => l.ok), at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   $("#syncstate").textContent = !last ? "Nothing received from RunGap yet." : last.ok ? `Connected. Last received: ${last.note}, ${at(last)}.` : `The last upload didn’t work, ${at(last)}. ${last.note}`;
   $("#syncstate").classList.toggle("bad", !!last && !last.ok);
+  $("#syncdetail").hidden = !d.rungap.detail && !last;
   if (!chosen) tab(good ? "manual" : "sync");
 
   $("#prompt").textContent = buildPrompt(d);
@@ -109,6 +110,7 @@ $("#manual").onsubmit = async (e) => {
 };
 
 // Sync
+$("#copydetail").onclick = (e) => copy(`RunGap uploads for ${data.player.name}\n${data.rungap.log.map((l) => `${new Date(l.at * 1000).toISOString()} ${l.ok ? "OK" : "FAILED"}: ${l.note}`).join("\n")}\nLast delivery: ${JSON.stringify(data.rungap.detail)}`, e.target);
 for (const b of document.querySelectorAll(".copy")) b.onclick = () => copy($("#" + b.dataset.from).value, b);
 for (const b of document.querySelectorAll(".copylink")) b.onclick = () => copy(link, b);
 $("#file").onchange = async (e) => {

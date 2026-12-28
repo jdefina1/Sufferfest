@@ -1,0 +1,123 @@
+// Runs the real server against an in-memory database, no Cloudflare needed.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { makeFit } from "./make-fit.js";
+
+// Pretend it is January 20 unless a test says otherwise
+const realNow = Date.now;
+Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+const { default: worker } = await import("../src/index.js");
+
+function d1() {
+  const db = new DatabaseSync(":memory:");
+  const fix = (v) => (v === undefined ? null : v);
+  const prepare = (sql, args = []) => ({
+    bind: (...a) => prepare(sql, a.map(fix)),
+    run: async () => { prepare.count++; return db.prepare(sql).run(...args); },
+    all: async () => { prepare.count++; return { results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }; },
+    first: async () => { prepare.count++; const r = db.prepare(sql).get(...args); return r ? { ...r } : null; },
+    exec: () => (/^\s*(SELECT|WITH)/i.test(sql) ? { results: db.prepare(sql).all(...args) } : db.prepare(sql).run(...args)),
+  });
+  prepare.count = 0;
+  return {
+    raw: db, prepare,
+    batch: async (list) => { db.exec("BEGIN"); try { const r = list.map((s) => s.exec()); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } },
+  };
+}
+const env = { DB: d1(), JOIN_CODE: "code", ADMIN_KEY: "admin" };
+const call = async (path, { method, token, body, headers } = {}) => {
+  const res = await worker.fetch(new Request("https://x.test" + path, {
+    method: method || (body ? "POST" : "GET"),
+    headers: { ...(token && { Authorization: "Bearer " + token }), ...headers },
+    body: body && !(body instanceof Uint8Array) ? JSON.stringify(body) : body,
+  }), env);
+  return { status: res.status, ...(await res.json()) };
+};
+const at = (s) => Date.parse(s) / 1000;
+const send = (rg, fit, key = rg.passkey) => call(new URL(rg.url).pathname, {
+  body: fit, headers: { "Content-Type": "application/octet-stream", "X-RunGap-HMAC-SHA256": createHmac("sha256", key).update(fit).digest("hex") } });
+const total = async (name) => (await call("/api/board")).players.find((p) => p.name === name).total;
+
+let ann, rg;
+test("join, then sync a run and a lift through RunGap", async () => {
+  assert.equal((await call("/api/join", { body: { code: "wrong", name: "Ann", hr_max: 190, hr_rest: 50 } })).status, 403);
+  ann = (await call("/api/join", { body: { code: "code", name: "Ann", hr_max: 190, hr_rest: 50 } })).token;
+  rg = (await call("/api/me", { token: ann })).rungap;
+  assert.equal(await total("Ann"), 0);
+  assert.equal((await send(rg, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 160 }))).status, 200);
+  assert.equal(await total("Ann"), 60);
+  await send(rg, makeFit({ start: at("2027-01-19T07:00:00-08:00"), seconds: 3600, bpm: 160, sport: 10, sub: 20 }));
+  assert.equal(await total("Ann"), 90);
+});
+test("sending the same workout again changes nothing", async () => {
+  await send(rg, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 160 }));
+  assert.equal(await total("Ann"), 90);
+});
+test("a wrong passkey is refused and explained on the player's page", async () => {
+  assert.equal((await send(rg, makeFit({ start: 1.8e9, seconds: 60, bpm: 160 }), "nope")).status, 401);
+  assert.match((await call("/api/me", { token: ann })).rungap.log[0].note, /passkey/);
+});
+test("the saved delivery details hold no health data or personal title", async () => {
+  const d = (await call("/api/me", { token: ann })).rungap.detail;
+  assert.equal(d.signed, true);
+  assert.deepEqual(d.fit, { sport: 1, sub: 0, minutesWithHeartRate: 30 });
+  assert.ok(!JSON.stringify(d).includes("hist"));
+});
+test("every kind of change reaches the leaderboard", async () => {
+  await call("/api/manual", { token: ann, body: { kind: "run", date: "2027-01-20", start: "06:00", start_ts: at("2027-01-20T06:00:00-08:00"), minutes: 30, z2: 10, z3: 5 } });
+  assert.equal(await total("Ann"), 110);
+  const run = (await call("/api/me", { token: ann })).workouts.find((w) => w.date === "2027-01-18");
+  await call("/api/kind", { token: ann, body: { id: run.id, kind: "strength" } });
+  assert.equal(await total("Ann"), 80);
+  await call("/api/kind", { token: ann, body: { id: run.id, kind: "run" } });
+  assert.equal(await total("Ann"), 110);
+  const id = (await call("/api/board")).players[0].id;
+  await call("/api/admin", { token: "admin", body: { action: "void", id, workout: run.id, reason: "test" } });
+  assert.equal(await total("Ann"), 50);
+  await call("/api/admin", { token: "admin", body: { action: "void", id, workout: run.id, reason: null } });
+  await call("/api/admin", { token: "admin", body: { action: "heart", id, hr_max: 210, hr_rest: 80 } });
+  assert.equal(await total("Ann"), 30 + 30 + 20); // 160 bpm is now zone 2
+  await call("/api/admin", { token: "admin", body: { action: "heart", id, hr_max: 190, hr_rest: 50 } });
+  const manual = (await call("/api/me", { token: ann })).workouts.find((w) => w.manual);
+  await call("/api/manual/delete", { token: ann, body: { id: manual.id } });
+  assert.equal(await total("Ann"), 90);
+});
+test("players can't change heart rates after the start, or touch anyone else's workouts", async () => {
+  assert.equal((await call("/api/me", { token: ann, body: { hr_max: 150, hr_rest: 50 } })).status, 403);
+  const bob = (await call("/api/join", { body: { code: "code", name: "Bob", hr_max: 180, hr_rest: 60 } })).token;
+  const run = (await call("/api/me", { token: ann })).workouts[0];
+  await call("/api/kind", { token: bob, body: { id: run.id, kind: "yoga" } });
+  await call("/api/manual/delete", { token: bob, body: { id: run.id } });
+  assert.equal(await total("Ann"), 90);
+  assert.equal((await call("/api/admin", { token: bob, body: { action: "list" } })).status, 401);
+});
+test("unchanged scores aren't worked out again", async () => {
+  await call("/api/board");
+  const before = env.DB.prepare.count;
+  await call("/api/board");
+  assert.equal(env.DB.prepare.count - before, 1);
+});
+test("a rule change re-scores everyone, a few at a time", async () => {
+  for (let i = 0; i < 8; i++) await call("/api/join", { body: { code: "code", name: "P" + i, hr_max: 180, hr_rest: 60 } });
+  env.DB.raw.exec("UPDATE scores SET rules_key = 'old rules'");
+  let b, tries = 0;
+  do { b = await call("/api/board"); tries++; } while (b.catchingUp && tries < 10);
+  assert.equal(b.players.length, 10);
+  assert.ok(tries >= 2);
+  assert.equal(b.players[0].total, 90);
+});
+test("the export has every workout", async () => {
+  const { rows } = await call("/api/admin", { token: "admin", body: { action: "export" } });
+  assert.deepEqual(rows.map((r) => [r.name, r.type, r.points]), [["Ann", "Run", 60], ["Ann", "Weight training", 30]].sort((a, b) => rows.findIndex((r) => r.type === a[1]) - rows.findIndex((r) => r.type === b[1])));
+});
+test("replacing a link shuts off the old link and the old RunGap address", async () => {
+  const id = (await call("/api/board")).players[0].id;
+  const { token } = await call("/api/admin", { token: "admin", body: { action: "link", id } });
+  assert.equal((await call("/api/me", { token: ann })).status, 401);
+  assert.equal((await send(rg, makeFit({ start: 1.8e9, seconds: 60, bpm: 160 }))).status, 401);
+  assert.equal((await call("/api/me", { token })).status, 200);
+});
+test.after(() => { Date.now = realNow; });
+

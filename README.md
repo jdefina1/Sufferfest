@@ -24,7 +24,7 @@ Join, set up RunGap from your page, and share two recent workouts to Webhook: **
 - the run's zone minutes roughly match your watch
 - the points look right. They won't count yet, since they're before January 1.
 
-If an upload fails, your page says why. RunGap's upload format is based on another open source project's working receiver, not on official documentation, so this test matters.
+If an upload fails, your page says why, and **Copy details for the organizer** gathers what's needed to fix it. RunGap's upload format is based on another open source project's working receiver, not on official documentation, so this test matters.
 
 ## Rules
 
@@ -49,11 +49,15 @@ If the same session arrives twice, it counts once: a synced copy beats a manual 
 
 ## Settling disputes
 
-Open anyone's row on the leaderboard to see every workout. Manual ones show whether AI read them, how confident it was, whether the numbers were edited afterward, when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it.
+Open anyone's row on the leaderboard to see every workout. Manual ones show whether AI read them, how confident it was, whether the numbers were edited afterward, when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
 
 ## What is stored
 
 Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach. Never GPS or a full heart rate trace. Anyone with the site address can see names, zone cutoffs, workouts and attached screenshots. Personal links are logins, and only a hash of each is kept.
+
+## Which Cloudflare plan
+
+The free plan should be enough. It allows 10 ms of computing per request, so finished scores are saved and only re-scored when something changes. The tightest case is a very long recording: a 7-hour .fit file takes around 10 ms to read. If long workouts fail to upload, the $5 a month Workers plan removes that limit. Nothing in the code has to change.
 
 ## Work on it
 

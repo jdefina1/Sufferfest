@@ -23,16 +23,20 @@ export function isWeekend(date, rules = RULES) {
  */
 export function histogram(samples, start, end) {
   const minutes = new Map();
+  let at = null, b;
   for (const { t, bpm } of samples) {
     if (!(bpm >= 30 && bpm <= 240)) continue;
     const m = Math.floor(t / 60) * 60;
     // A per-minute sample is stamped at the top of its minute, which can be just before start.
     if (m + 60 <= start || m >= end) continue;
     if (t % 60 !== 0 && (t < start || t > end)) continue;
-    const b = minutes.get(m) || { sum: 0, n: 0 };
+    if (m !== at) {
+      at = m;
+      b = minutes.get(m);
+      if (!b) minutes.set(m, (b = { sum: 0, n: 0 }));
+    }
     b.sum += bpm;
     b.n++;
-    minutes.set(m, b);
   }
   const hist = {};
   for (const [m, { sum, n }] of minutes) {

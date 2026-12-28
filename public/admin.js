@@ -7,7 +7,7 @@ const button = (label, f) => el("button", { class: "textbtn", onclick: run(f) },
 async function load() {
   const { players } = await act({ action: "list" });
   const list = open && (await api("player?id=" + open).catch(() => ({ workouts: [] }))).workouts;
-  $("#login").hidden = true; say($("#msg"), plural(players.length, "player"));
+  $("#login").hidden = true; $("#tools").hidden = false; say($("#msg"), plural(players.length, "player"));
   $("#list").replaceChildren(...players.map((p) => el("li", {},
     el("strong", {}, p.name), el("span", { class: "num" }, `max ${p.hr_max}, resting ${p.hr_rest}`),
     el("span", { class: "quiet" }, `${plural(p.workouts, "workout")}, ${p.manual} manual. ${p.updated ? "Last one received " + new Date(p.updated * 1000).toLocaleString() : "Nothing received yet"}. ${p.problem ? `RunGap problem: ${p.problem}` : ""}`),
@@ -28,3 +28,18 @@ async function load() {
             await act({ action: "void", id: p.id, workout: w.id, reason }); await load(); })))) : el("li", {}, "No workouts this month.")))));
 }
 $("#login").onsubmit = async (e) => { e.preventDefault(); auth = $("#key").value.trim(); try { await load(); } catch (err) { say($("#msg"), err.message, true); } };
+
+// A copy for safekeeping, or for your own charts
+$("#export").onclick = run(async () => {
+  const { rows } = await act({ action: "export" });
+  const cols = ["name", "date", "start", "type", "typeWas", "title", "minutes", "z2", "z3", "points", "counted", "source", "note", "entered", "duplicate", "voided"];
+  const stamp = (ts) => new Date(ts * 1000).toISOString();
+  const cell = (v) => {
+    let s = v == null ? "" : String(v);
+    if (/^[=+\-@\t]/.test(s) && Number.isNaN(Number(s))) s = "'" + s; // stop spreadsheets running it as a formula
+    return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+  };
+  const csv = [cols.join(","), ...rows.map((r) => cols.map((c) => cell(c === "start" || c === "entered" ? stamp(r[c]) : r[c])).join(","))].join("\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: "sufferfest.csv" });
+  a.click(); URL.revokeObjectURL(a.href);
+});

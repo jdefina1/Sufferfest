@@ -100,23 +100,44 @@ const describe = (w) => ({
   duplicate: w.duplicate, voided: w.voided, counted: inMonth(w),
 });
 
+/** Add to any batch that changes a player's workouts or heart rates. */
+const touch = (env, id) =>
+  env.DB.prepare("INSERT INTO scores (player_id, rev) VALUES (?, 1) ON CONFLICT(player_id) DO UPDATE SET rev = rev + 1").bind(id);
+
+const RULES_KEY = JSON.stringify(RULES);
+const SCORE_AT_ONCE = 5; // keeps one request well inside the free plan's 10 ms
+
+async function rescore(env, p) {
+  const { results } = await env.DB.prepare("SELECT * FROM workouts WHERE player_id = ? AND local_date BETWEEN ? AND ?")
+    .bind(p.id, RULES.start, RULES.end).all();
+  const { workouts, ...s } = scorePlayer(p, results);
+  const data = {
+    ...s,
+    manualCount: workouts.filter((w) => w.source === "manual" && !w.voided && !w.duplicate).length,
+    updated: results.reduce((m, w) => Math.max(m, w.updated_at), 0) || null,
+  };
+  // If something changed while this ran, scored_rev is already behind and it is scored again.
+  await env.DB.prepare(
+    `INSERT INTO scores (player_id, rev, scored_rev, rules_key, data) VALUES (?1, ?2, ?2, ?3, ?4)
+     ON CONFLICT(player_id) DO UPDATE SET scored_rev=excluded.scored_rev, rules_key=excluded.rules_key, data=excluded.data`)
+    .bind(p.id, p.rev ?? 1, RULES_KEY, JSON.stringify(data)).run();
+  return data;
+}
+
 async function board(env) {
-  const [players, workouts] = await env.DB.batch([
-    env.DB.prepare("SELECT id, name, hr_max, hr_rest FROM players"),
-    env.DB.prepare("SELECT * FROM workouts WHERE local_date BETWEEN ? AND ?").bind(RULES.start, RULES.end),
-  ]);
-  const by = Map.groupBy(workouts.results, (w) => w.player_id);
-  const rows = players.results.map((p) => {
-    const list = by.get(p.id) || [];
-    const { workouts: scored, ...s } = scorePlayer(p, list);
-    return {
-      id: p.id, name: p.name, ...s,
-      manualCount: scored.filter((w) => w.source === "manual" && !w.voided && !w.duplicate).length,
-      updated: list.reduce((m, w) => Math.max(m, w.updated_at), 0) || null,
-    };
+  const { results } = await env.DB.prepare(
+    `SELECT p.id, p.name, p.hr_max, p.hr_rest, s.rev, s.scored_rev, s.rules_key, s.data
+     FROM players p LEFT JOIN scores s ON s.player_id = p.id`).all();
+  const stale = results.filter((p) => !p.data || p.rev !== p.scored_rev || p.rules_key !== RULES_KEY);
+  const fresh = new Map();
+  for (const p of stale.slice(0, SCORE_AT_ONCE)) fresh.set(p.id, await rescore(env, p));
+  const rows = results.flatMap((p) => {
+    const data = fresh.get(p.id) ?? (p.data && JSON.parse(p.data));
+    return data ? [{ id: p.id, name: p.name, ...data }] : [];
   });
   rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-  return { rules: publicRules(), players: rows };
+  // catchingUp tells the page to come straight back for the rest (after a rule change, say)
+  return { rules: publicRules(), players: rows, catchingUp: stale.length > SCORE_AT_ONCE };
 }
 
 async function workoutsOf(env, player, monthOnly) {
@@ -162,15 +183,18 @@ async function saveManual(req, env) {
   const note = b.ai
     ? `Read from a screenshot by AI${confidence ? `, ${confidence} confidence` : ""}${b.edited ? ", then edited by hand" : ""}`
     : "Typed in by hand";
-  await saveWorkout(env, player, {
+  await env.DB.batch([saveWorkout(env, player, {
     ext_id: "manual:" + crypto.randomUUID(), source: "manual", kind: b.kind, title: text(b.title, 60),
     local_date: b.date, start_ts, end_ts: start_ts + minutes * 60, manual_z2: z2, manual_z3: z3, note, proof_id,
-  }).run();
+  }), touch(env, player.id)]);
   return json({ ok: true });
 }
 
 const routes = {
-  "GET /api/board": async (req, env) => json(await board(env), 200, { "Cache-Control": "public, max-age=20" }),
+  "GET /api/board": async (req, env) => {
+    const b = await board(env);
+    return json(b, 200, b.catchingUp ? {} : { "Cache-Control": "public, max-age=20" });
+  },
 
   "GET /api/player": async (req, env, url) => {
     const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(Number(url.searchParams.get("id")) || 0).first();
@@ -206,17 +230,18 @@ const routes = {
 
   "GET /api/me": async (req, env, url) => {
     const player = await requirePlayer(req, env);
-    const [s, log, c] = await Promise.all([
+    const [s, log, c, detail] = await Promise.all([
       workoutsOf(env, player, false),
       env.DB.prepare("SELECT at, ok, note FROM sync_log WHERE player_id=? ORDER BY at DESC, rowid DESC").bind(player.id).all(),
       serverSecret(env).then((k) => credentials(k, player)),
+      env.DB.prepare("SELECT detail FROM sync_detail WHERE player_id=?").bind(player.id).first(),
     ]);
     return json({
       rules: publicRules(),
       player: { id: player.id, name: player.name, hr_max: player.hr_max, hr_rest: player.hr_rest },
       thresholds: s.thresholds, total: s.total, days: s.days,
       canEditHeartRates: today() < RULES.start,
-      rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results },
+      rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results, detail: detail && JSON.parse(detail.detail) },
       workouts: s.workouts.map(describe),
     });
   },
@@ -225,7 +250,8 @@ const routes = {
     const player = await requirePlayer(req, env);
     if (today() >= RULES.start) throw new Problem(403, "Heart rates locked when the month started. Ask the organizer.");
     const hr = heartRates(await readJson(req));
-    await env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, player.id).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, player.id), touch(env, player.id)]);
     return json({ thresholds: thresholds(hr) });
   },
 
@@ -234,8 +260,9 @@ const routes = {
     const player = await requirePlayer(req, env);
     const { id, kind } = await readJson(req);
     if (!isKind(kind)) throw new Problem(400, "Pick an activity.");
-    await env.DB.prepare("UPDATE workouts SET kind_override = CASE WHEN kind = ?1 THEN NULL ELSE ?1 END WHERE player_id=?2 AND ext_id=?3")
-      .bind(kind, player.id, String(id)).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE workouts SET kind_override = CASE WHEN kind = ?1 THEN NULL ELSE ?1 END WHERE player_id=?2 AND ext_id=?3")
+        .bind(kind, player.id, String(id)), touch(env, player.id)]);
     return json({ ok: true });
   },
 
@@ -247,6 +274,7 @@ const routes = {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM proofs WHERE id = (SELECT proof_id FROM workouts WHERE player_id=? AND ext_id=? AND voided IS NULL)").bind(player.id, id),
       env.DB.prepare("DELETE FROM workouts WHERE player_id=? AND ext_id=? AND source='manual' AND voided IS NULL").bind(player.id, id),
+      touch(env, player.id),
     ]);
     return json({ ok: true });
   },
@@ -260,7 +288,7 @@ const routes = {
     catch (e) { throw new Problem(400, e instanceof RangeError ? "That file looks damaged." : e.message); }
     w.source = req.headers.get("X-Source") === "garmin" ? "garmin" : "file";
     w.kind ||= "other";
-    await saveWorkout(env, player, w).run();
+    await env.DB.batch([saveWorkout(env, player, w), touch(env, player.id)]);
     const z = scorePlayer(player, [w]).workouts[0];
     return json({ type: KINDS[w.kind], date: w.local_date, z2: Math.round(z.z2 / 60), z3: Math.round(z.z3 / 60) });
   },
@@ -270,7 +298,7 @@ const routes = {
     const player = await requirePlayer(req, env);
     const workouts = parseHealthExport(await readJson(req));
     if (!workouts) throw new Problem(400, "No workouts found. Set the data type to Workouts and the format to JSON.");
-    if (workouts.length) await env.DB.batch(workouts.slice(0, 200).map((w) => saveWorkout(env, player, w)));
+    if (workouts.length) await env.DB.batch([...workouts.slice(0, 200).map((w) => saveWorkout(env, player, w)), touch(env, player.id)]);
     return json({ saved: Math.min(workouts.length, 200) });
   },
 
@@ -290,7 +318,8 @@ const routes = {
     }
     if (b.action === "heart") {
       const hr = heartRates(b);
-      await env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, id).run();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, id), touch(env, id)]);
       return json({ ok: true });
     }
     if (b.action === "link") {
@@ -300,11 +329,18 @@ const routes = {
     }
     if (b.action === "void") {
       const reason = b.reason == null ? null : text(b.reason, 120) || "Voided by the organizer";
-      await env.DB.prepare("UPDATE workouts SET voided=? WHERE player_id=? AND ext_id=?").bind(reason, id, String(b.workout)).run();
+      await env.DB.batch([
+        env.DB.prepare("UPDATE workouts SET voided=? WHERE player_id=? AND ext_id=?").bind(reason, id, String(b.workout)), touch(env, id)]);
       return json({ ok: true });
     }
+    if (b.action === "export") {
+      const { results } = await env.DB.prepare("SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id ORDER BY w.local_date, p.name").all();
+      const rows = [...Map.groupBy(results, (w) => w.player_id).values()].flatMap((list) =>
+        scorePlayer(list[0], list).workouts.map((w) => ({ name: w.name, ...describe(w) })));
+      return json({ rows });
+    }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }
@@ -325,13 +361,17 @@ async function rungap(req, env, url) {
     throw new Problem(401, "The passkey doesn't match.");
   }
   let w;
-  try { w = await parseDelivery(bytes, req.headers.get("Content-Type"), RULES.timezone); }
+  const detail = { signed: req.headers.has("X-RunGap-HMAC-SHA256"), type: (req.headers.get("Content-Type") || "").split(";")[0], bytes: bytes.length };
+  const keepDetail = () => env.DB.prepare("INSERT OR REPLACE INTO sync_detail (player_id, at, detail) VALUES (?,?,?)")
+    .bind(player.id, now(), JSON.stringify(detail)).run();
+  try { w = await parseDelivery(bytes, req.headers.get("Content-Type"), RULES.timezone, detail); }
   catch (e) {
     const why = e instanceof RangeError ? "The file looks damaged." : e.message;
-    await logSync(env, player, false, why);
+    await Promise.all([logSync(env, player, false, why), keepDetail()]);
     throw new Problem(400, why);
   }
-  await saveWorkout(env, player, w).run();
+  await env.DB.batch([saveWorkout(env, player, w), touch(env, player.id)]);
+  await keepDetail();
   await logSync(env, player, true, `${KINDS[w.kind]} on ${w.local_date}${w.kind !== "strength" && JSON.stringify(w.hist) === "{}" ? ", but with no heart rate" : ""}`);
   return json({ ok: true });
 }
