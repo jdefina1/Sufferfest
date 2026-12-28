@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#dfe9ee">
+<title>Join Suffer Fest</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath fill='%23b9cdd5' d='M0 0h1v4H0z'/%3E%3Cpath fill='%23e0798f' d='M1 0h1v4H1z'/%3E%3Cpath fill='%23c23a5c' d='M2 0h1v4H2z'/%3E%3Cpath fill='%238a1238' d='M3 0h1v4H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><h1><a href="/">Suffer Fest</a></h1></header>
+<main>
+  <h2>Join the leaderboard</h2>
+  <p>Your heart rates set your personal zones, so a minute of effort is worth the same for everyone. They are shown on the leaderboard and lock when the month starts.</p>
+  <form id="form">
+    <label for="code">Invite code</label><input id="code" required autocomplete="off" autocapitalize="off">
+    <label for="name">Name on the leaderboard</label><input id="name" required maxlength="24" autocomplete="nickname">
+    <div class="pair">
+      <div><label for="hr_max">Max heart rate <small>Highest you have really seen</small></label><input id="hr_max" required inputmode="numeric" type="number" min="120" max="230"></div>
+      <div><label for="hr_rest">Resting heart rate <small>From your watch app</small></label><input id="hr_rest" required inputmode="numeric" type="number" min="30" max="100"></div>
+    </div>
+    <p><button type="button" class="textbtn" id="guess">I don’t know my max. Estimate it from my age</button></p>
+    <div id="agebox" hidden><label for="age">Age</label><input id="age" type="number" inputmode="numeric" min="13" max="99"></div>
+    <button class="btn" id="go">Join</button>
+    <p class="msg" id="msg" role="status"></p>
+  </form>
+</main>
+<script type="module" src="/join.js"></script>
+</body>
+</html>

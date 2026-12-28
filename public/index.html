@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#dfe9ee">
+<title>Suffer Fest</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath fill='%23b9cdd5' d='M0 0h1v4H0z'/%3E%3Cpath fill='%23e0798f' d='M1 0h1v4H1z'/%3E%3Cpath fill='%23c23a5c' d='M2 0h1v4H2z'/%3E%3Cpath fill='%238a1238' d='M3 0h1v4H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Suffer Fest</h1>
+  <div class="status"><span id="when">Loading the leaderboard</span><nav><a id="mylink" href="/join">Join</a></nav></div>
+</header>
+<main>
+  <p id="problem" class="msg bad" role="alert" hidden></p>
+  <ol class="board" id="board"></ol>
+  <div class="key" id="key" hidden></div>
+  <section id="race-section" hidden><h2>The race so far</h2><p class="quiet" id="race-hint"></p><div class="race" id="race"></div></section>
+  <section><h2>How points work</h2><div id="rules"></div></section>
+</main>
+<footer class="quiet" id="foot"></footer>
+<script type="module" src="/board.js"></script>
+</body>
+</html>

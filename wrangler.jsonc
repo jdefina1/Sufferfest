@@ -1,0 +1,9 @@
+{
+  "name": "sufferfest",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // No id needed: Cloudflare creates the database on the first deploy and keeps it linked.
+  // The app creates its own tables the first time it runs.
+  "d1_databases": [{ "binding": "DB", "database_name": "sufferfest" }]
+}

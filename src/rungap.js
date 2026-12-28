@@ -1,0 +1,71 @@
+// Receives workouts from the iPhone app RunGap (its "Webhook" destination, format FIT).
+// A delivery is either the bare file or a multipart form with the file plus a JSON description.
+// RunGap signs the body with the passkey: X-RunGap-HMAC-SHA256.
+import { looksLikeFit, looksLikeZip, openFit, parseFit } from "./fit.js";
+import { pickKind } from "./activity.js";
+
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const key = (secret) => crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+const sign = async (secret, data) => crypto.subtle.sign("HMAC", await key(secret), typeof data === "string" ? enc.encode(data) : data);
+
+/**
+ * Each player's upload address and passkey are worked out from one server secret, so neither is
+ * stored, and replacing a player's personal link replaces both.
+ */
+export async function credentials(secret, player) {
+  const seed = `${player.id}:${player.token_hash}`;
+  return {
+    path: `/api/rungap/${player.id}-${hex(await sign(secret, "address:" + seed)).slice(0, 40)}`,
+    passkey: hex(await sign(secret, "passkey:" + seed)).slice(0, 32),
+  };
+}
+
+/** True if the signature is right or absent. The private address already proves who is sending. */
+export async function signatureOk(header, passkey, body) {
+  if (!header) return true;
+  const given = header.trim().replace(/^sha256=/i, "");
+  let bytes;
+  if (/^[0-9a-f]{64}$/i.test(given)) bytes = Uint8Array.from(given.match(/../g), (h) => parseInt(h, 16));
+  else {
+    try { bytes = Uint8Array.from(atob(given), (c) => c.charCodeAt(0)); } catch { return false; }
+  }
+  return crypto.subtle.verify("HMAC", await key(passkey), bytes, body);
+}
+
+/** activityType may be a word or an object of names, depending on the app version. */
+function typeWords(meta) {
+  const t = meta?.activityType ?? meta?.activity_type ?? meta?.sport ?? meta?.type;
+  if (typeof t === "string") return t;
+  if (t && typeof t === "object") return Object.values(t).filter((v) => typeof v === "string").join(" ");
+  return "";
+}
+
+export async function parseDelivery(bytes, contentType, fallbackZone) {
+  let file = null, meta = null;
+  const seen = [];
+  if (/^multipart\/form-data/i.test(contentType || "")) {
+    let form;
+    try { form = await new Response(bytes, { headers: { "Content-Type": contentType } }).formData(); }
+    catch { throw new Error("The upload was cut off. RunGap should try again."); }
+    for (const [name, part] of form) {
+      const data = typeof part === "string" ? enc.encode(part) : new Uint8Array(await part.arrayBuffer());
+      seen.push(typeof part === "string" ? name : part.name || name);
+      if (looksLikeFit(data) || looksLikeZip(data)) file ??= data;
+      else if (data.length < 256 * 1024 && data.find((b) => b > 32) === 123) {
+        try { meta ??= JSON.parse(new TextDecoder().decode(data)); } catch { /* not a description */ }
+      }
+    }
+  } else if (looksLikeFit(bytes) || looksLikeZip(bytes)) file = bytes;
+
+  if (!file) throw new Error(`No .fit file arrived${seen.length ? ` (got ${seen.join(", ").slice(0, 80)})` : ""}. In RunGap, set the Webhook format to FIT.`);
+
+  let zone = fallbackZone;
+  const named = meta?.startTime?.timeZone;
+  if (typeof named === "string") {
+    try { new Intl.DateTimeFormat("en", { timeZone: named }); zone = named; } catch { /* keep the default */ }
+  }
+  const w = parseFit(await openFit(file), zone);
+  const title = typeof meta?.title === "string" ? meta.title.trim().slice(0, 60) : "";
+  return { ...w, source: "rungap", title, kind: pickKind({ appType: typeWords(meta), fitKind: w.kind, title }) };
+}

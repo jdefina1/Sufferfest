@@ -1,0 +1,49 @@
+// Tables are created on first use, so there is no database step when deploying.
+const TABLES = [
+  `CREATE TABLE IF NOT EXISTS players (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    token_hash TEXT NOT NULL UNIQUE,
+    hr_max INTEGER NOT NULL,
+    hr_rest INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  // hist is {"bpm": seconds}: never a heart rate trace and never GPS. Keeping it instead of
+  // points means the rules can change mid-month and everything re-scores.
+  `CREATE TABLE IF NOT EXISTS workouts (
+    player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+    ext_id TEXT NOT NULL,
+    source TEXT NOT NULL,          -- rungap | garmin | file | apple | manual
+    kind TEXT NOT NULL,            -- activity type from the device, see activity.js
+    kind_override TEXT,            -- activity type if the player corrected it
+    title TEXT,
+    local_date TEXT NOT NULL,      -- day it counts toward: the day it started
+    start_ts INTEGER NOT NULL,
+    end_ts INTEGER NOT NULL,
+    hist TEXT NOT NULL DEFAULT '{}',
+    manual_z2 INTEGER,             -- minutes, manual entries only
+    manual_z3 INTEGER,
+    note TEXT,                     -- how a manual entry was read, for audits
+    proof_id TEXT,
+    voided TEXT,                   -- organizer's reason, null if it counts
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (player_id, ext_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS workouts_date ON workouts(local_date)`,
+  `CREATE TABLE IF NOT EXISTS proofs (
+    id TEXT PRIMARY KEY, player_id INTEGER NOT NULL, jpeg BLOB NOT NULL, created_at INTEGER NOT NULL
+  )`,
+  // The last few sync attempts per player, so a friend can see why nothing is arriving
+  `CREATE TABLE IF NOT EXISTS sync_log (
+    player_id INTEGER NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, note TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS sync_log_player ON sync_log(player_id, at)`,
+  `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+];
+
+let ready;
+export function ensureSchema(db) {
+  ready ||= db.batch(TABLES.map((t) => db.prepare(t))).catch((e) => { ready = null; throw e; });
+  return ready;
+}

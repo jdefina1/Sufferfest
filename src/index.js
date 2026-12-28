@@ -1,0 +1,354 @@
+import { RULES } from "./rules.js";
+import { scorePlayer, thresholds } from "./scoring.js";
+import { KINDS, isKind } from "./activity.js";
+import { parseHealthExport } from "./health.js";
+import { openFit, parseFit } from "./fit.js";
+import { credentials, parseDelivery, signatureOk } from "./rungap.js";
+import { ensureSchema } from "./schema.js";
+
+const MAX_BODY = 20 * 1024 * 1024;
+const MAX_PROOF = 700 * 1024;
+
+class Problem extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+const json = (data, status = 200, headers = {}) =>
+  Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
+const now = () => Math.floor(Date.now() / 1000);
+const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: RULES.timezone }).format(Date.now());
+const text = (v, max) => String(v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
+
+async function sha256(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const same = async (a, b) => !!a && !!b && (await sha256(a)) === (await sha256(b));
+const random = (bytes) =>
+  [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+const bearer = (req) => /^Bearer\s+(\S+)$/i.exec(req.headers.get("Authorization") || "")?.[1];
+
+/** Made once and kept in the database, so there is one less secret to set up. */
+let secret;
+async function serverSecret(env) {
+  if (secret) return secret;
+  await env.DB.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('secret', ?)").bind(random(32)).run();
+  return (secret = (await env.DB.prepare("SELECT value FROM settings WHERE key='secret'").first()).value);
+}
+
+async function requirePlayer(req, env) {
+  const token = bearer(req);
+  const player = token &&
+    (await env.DB.prepare("SELECT * FROM players WHERE token_hash = ?").bind(await sha256(token)).first());
+  if (!player) throw new Problem(401, "That personal link isn't valid. Ask the organizer for a new one.");
+  return player;
+}
+
+async function readBytes(req, max = MAX_BODY) {
+  if (+(req.headers.get("Content-Length") || 0) > max) throw new Problem(413, "That file is too big.");
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.length > max) throw new Problem(413, "That file is too big.");
+  return bytes;
+}
+async function readJson(req) {
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(await readBytes(req))); }
+  catch (e) { if (e instanceof Problem) throw e; }
+  if (!body || typeof body !== "object") throw new Problem(400, "That request wasn't valid JSON.");
+  return body;
+}
+
+function heartRates(body) {
+  const hr_max = Math.round(Number(body.hr_max)), hr_rest = Math.round(Number(body.hr_rest));
+  if (!(hr_max >= 120 && hr_max <= 230)) throw new Problem(400, "Max heart rate should be between 120 and 230.");
+  if (!(hr_rest >= 30 && hr_rest <= 100)) throw new Problem(400, "Resting heart rate should be between 30 and 100.");
+  return { hr_max, hr_rest };
+}
+
+// Sending a workout again updates it, but never undoes a corrected activity type or a void.
+function saveWorkout(env, player, w) {
+  return env.DB.prepare(
+    `INSERT INTO workouts (player_id, ext_id, source, kind, title, local_date, start_ts, end_ts, hist,
+                           manual_z2, manual_z3, note, proof_id, created_at, updated_at)
+     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?14)
+     ON CONFLICT(player_id, ext_id) DO UPDATE SET
+       source=excluded.source, kind=excluded.kind, title=excluded.title, local_date=excluded.local_date,
+       start_ts=excluded.start_ts, end_ts=excluded.end_ts, hist=excluded.hist, updated_at=excluded.updated_at
+     WHERE hist <> excluded.hist OR end_ts <> excluded.end_ts OR kind <> excluded.kind OR title IS NOT excluded.title`,
+  ).bind(player.id, w.ext_id, w.source, w.kind || "other", w.title || null, w.local_date, w.start_ts, w.end_ts,
+    JSON.stringify(w.hist || {}), w.manual_z2 ?? null, w.manual_z3 ?? null, w.note || null, w.proof_id || null, now());
+}
+
+const logSync = (env, player, ok, note) =>
+  env.DB.batch([
+    env.DB.prepare("INSERT INTO sync_log (player_id, at, ok, note) VALUES (?,?,?,?)").bind(player.id, now(), ok ? 1 : 0, note.slice(0, 200)),
+    env.DB.prepare(`DELETE FROM sync_log WHERE player_id=?1 AND rowid NOT IN
+      (SELECT rowid FROM sync_log WHERE player_id=?1 ORDER BY at DESC, rowid DESC LIMIT 5)`).bind(player.id),
+  ]);
+
+const publicRules = () => ({ ...RULES, today: today(), kinds: KINDS });
+const inMonth = (w) => w.local_date >= RULES.start && w.local_date <= RULES.end;
+
+/** What anyone can see about a workout. Everything needed to settle an argument. */
+const describe = (w) => ({
+  id: w.ext_id, source: w.source, kind: w.kind, type: KINDS[w.kind], title: w.title, date: w.local_date,
+  start: w.start_ts, minutes: Math.round((w.end_ts - w.start_ts) / 60),
+  z2: Math.round(w.z2 / 60), z3: Math.round(w.z3 / 60), strength: w.flat,
+  points: w.voided || w.duplicate ? 0 : Math.round(w.worth / 60),
+  manual: w.source === "manual", note: w.note, proof: w.proof_id, entered: w.created_at,
+  typeWas: w.kind_override && w.kind_override !== w.device_kind ? KINDS[w.device_kind] : null,
+  noHeartRate: !w.flat && w.source !== "manual" && w.hist === "{}",
+  duplicate: w.duplicate, voided: w.voided, counted: inMonth(w),
+});
+
+async function board(env) {
+  const [players, workouts] = await env.DB.batch([
+    env.DB.prepare("SELECT id, name, hr_max, hr_rest FROM players"),
+    env.DB.prepare("SELECT * FROM workouts WHERE local_date BETWEEN ? AND ?").bind(RULES.start, RULES.end),
+  ]);
+  const by = Map.groupBy(workouts.results, (w) => w.player_id);
+  const rows = players.results.map((p) => {
+    const list = by.get(p.id) || [];
+    const { workouts: scored, ...s } = scorePlayer(p, list);
+    return {
+      id: p.id, name: p.name, ...s,
+      manualCount: scored.filter((w) => w.source === "manual" && !w.voided && !w.duplicate).length,
+      updated: list.reduce((m, w) => Math.max(m, w.updated_at), 0) || null,
+    };
+  });
+  rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  return { rules: publicRules(), players: rows };
+}
+
+async function workoutsOf(env, player, monthOnly) {
+  const { results } = await env.DB.prepare(
+    `SELECT *, kind AS device_kind FROM workouts WHERE player_id = ?1 ${monthOnly ? "AND local_date BETWEEN ?2 AND ?3" : ""}
+     ORDER BY local_date DESC, start_ts DESC LIMIT 400`)
+    .bind(...(monthOnly ? [player.id, RULES.start, RULES.end] : [player.id])).all();
+  return scorePlayer(player, results);
+}
+
+async function saveManual(req, env) {
+  const player = await requirePlayer(req, env);
+  const b = await readJson(req);
+  if (!/^\d{4}-\d\d-\d\d$/.test(b.date || "") || Number.isNaN(Date.parse(b.date)) || b.date > today())
+    throw new Problem(400, "Pick today or an earlier date.");
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.start || "")) throw new Problem(400, "Enter the time you started.");
+  if (!isKind(b.kind)) throw new Problem(400, "Pick an activity.");
+  const minutes = Math.round(Number(b.minutes));
+  if (!(minutes >= 1 && minutes <= 1440)) throw new Problem(400, "Enter how many minutes the workout lasted.");
+  const flat = RULES.flatStrength && b.kind === "strength";
+  const z2 = Math.round(Number(b.z2 || 0)), z3 = Math.round(Number(b.z3 || 0));
+  if (!(z2 >= 0 && z3 >= 0)) throw new Problem(400, "Zone minutes can't be negative.");
+  if (!flat && z2 + z3 === 0) throw new Problem(400, "Enter your minutes in zone 2 or zone 3 and up.");
+  if (z2 + z3 > minutes) throw new Problem(400, "Zone minutes can't add up to more than the workout.");
+
+  // The browser sends the exact start; it must agree with the date and time on the form.
+  const wall = Date.parse(`${b.date}T${b.start}:00Z`) / 1000;
+  const start_ts = Math.round(Number(b.start_ts));
+  if (!(Math.abs(start_ts - wall) <= 14 * 3600)) throw new Problem(400, "That start time doesn't look right.");
+  if (start_ts + minutes * 60 > now() + 300) throw new Problem(400, "That workout hasn't finished yet. Check the start time and length.");
+
+  let proof_id = null;
+  if (b.proof) {
+    let jpeg;
+    try { jpeg = Uint8Array.from(atob(String(b.proof)), (c) => c.charCodeAt(0)); } catch { /* handled below */ }
+    if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg.length > MAX_PROOF)
+      throw new Problem(400, "That screenshot couldn't be read. Try a different one.");
+    proof_id = random(16);
+    await env.DB.prepare("INSERT INTO proofs (id, player_id, jpeg, created_at) VALUES (?,?,?,?)")
+      .bind(proof_id, player.id, jpeg, now()).run();
+  }
+  const confidence = ["high", "medium", "low"].includes(b.confidence) ? b.confidence : null;
+  const note = b.ai
+    ? `Read from a screenshot by AI${confidence ? `, ${confidence} confidence` : ""}${b.edited ? ", then edited by hand" : ""}`
+    : "Typed in by hand";
+  await saveWorkout(env, player, {
+    ext_id: "manual:" + crypto.randomUUID(), source: "manual", kind: b.kind, title: text(b.title, 60),
+    local_date: b.date, start_ts, end_ts: start_ts + minutes * 60, manual_z2: z2, manual_z3: z3, note, proof_id,
+  }).run();
+  return json({ ok: true });
+}
+
+const routes = {
+  "GET /api/board": async (req, env) => json(await board(env), 200, { "Cache-Control": "public, max-age=20" }),
+
+  "GET /api/player": async (req, env, url) => {
+    const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(Number(url.searchParams.get("id")) || 0).first();
+    if (!player) throw new Problem(404, "That person isn't on the leaderboard.");
+    return json({ workouts: (await workoutsOf(env, player, true)).workouts.map(describe) });
+  },
+
+  "GET /api/proof": async (req, env, url) => {
+    const row = await env.DB.prepare("SELECT jpeg FROM proofs WHERE id=?").bind(url.searchParams.get("id") || "").first();
+    if (!row) throw new Problem(404, "That screenshot is gone.");
+    return new Response(new Uint8Array(row.jpeg), { headers: {
+      "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600",
+    } });
+  },
+
+  "POST /api/join": async (req, env) => {
+    const body = await readJson(req);
+    if (!env.JOIN_CODE) throw new Problem(503, "The organizer hasn't set an invite code yet.");
+    if (!(await same(text(body.code, 100), env.JOIN_CODE.trim()))) throw new Problem(403, "That invite code isn't right.");
+    const name = text(body.name, 24);
+    if (!name) throw new Problem(400, "Enter the name you want on the leaderboard.");
+    const hr = heartRates(body);
+    const token = random(20);
+    try {
+      await env.DB.prepare("INSERT INTO players (name, token_hash, hr_max, hr_rest, created_at) VALUES (?,?,?,?,?)")
+        .bind(name, await sha256(token), hr.hr_max, hr.hr_rest, now()).run();
+    } catch (e) {
+      if (/UNIQUE/.test(e.message)) throw new Problem(409, "Someone already joined with that name.");
+      throw e;
+    }
+    return json({ token });
+  },
+
+  "GET /api/me": async (req, env, url) => {
+    const player = await requirePlayer(req, env);
+    const [s, log, c] = await Promise.all([
+      workoutsOf(env, player, false),
+      env.DB.prepare("SELECT at, ok, note FROM sync_log WHERE player_id=? ORDER BY at DESC, rowid DESC").bind(player.id).all(),
+      serverSecret(env).then((k) => credentials(k, player)),
+    ]);
+    return json({
+      rules: publicRules(),
+      player: { id: player.id, name: player.name, hr_max: player.hr_max, hr_rest: player.hr_rest },
+      thresholds: s.thresholds, total: s.total, days: s.days,
+      canEditHeartRates: today() < RULES.start,
+      rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results },
+      workouts: s.workouts.map(describe),
+    });
+  },
+
+  "POST /api/me": async (req, env) => {
+    const player = await requirePlayer(req, env);
+    if (today() >= RULES.start) throw new Problem(403, "Heart rates locked when the month started. Ask the organizer.");
+    const hr = heartRates(await readJson(req));
+    await env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, player.id).run();
+    return json({ thresholds: thresholds(hr) });
+  },
+
+  // Fix an activity type the watch got wrong. The original stays on record and is shown.
+  "POST /api/kind": async (req, env) => {
+    const player = await requirePlayer(req, env);
+    const { id, kind } = await readJson(req);
+    if (!isKind(kind)) throw new Problem(400, "Pick an activity.");
+    await env.DB.prepare("UPDATE workouts SET kind_override = CASE WHEN kind = ?1 THEN NULL ELSE ?1 END WHERE player_id=?2 AND ext_id=?3")
+      .bind(kind, player.id, String(id)).run();
+    return json({ ok: true });
+  },
+
+  "POST /api/manual": saveManual,
+
+  "POST /api/manual/delete": async (req, env) => {
+    const player = await requirePlayer(req, env);
+    const id = String((await readJson(req)).id);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM proofs WHERE id = (SELECT proof_id FROM workouts WHERE player_id=? AND ext_id=? AND voided IS NULL)").bind(player.id, id),
+      env.DB.prepare("DELETE FROM workouts WHERE player_id=? AND ext_id=? AND source='manual' AND voided IS NULL").bind(player.id, id),
+    ]);
+    return json({ ok: true });
+  },
+
+  // .fit or Garmin .zip, from the upload button or garmin_sync.py
+  "POST /api/ingest/file": async (req, env) => {
+    const player = await requirePlayer(req, env);
+    const bytes = await readBytes(req);
+    let w;
+    try { w = parseFit(await openFit(bytes), RULES.timezone); }
+    catch (e) { throw new Problem(400, e instanceof RangeError ? "That file looks damaged." : e.message); }
+    w.source = req.headers.get("X-Source") === "garmin" ? "garmin" : "file";
+    w.kind ||= "other";
+    await saveWorkout(env, player, w).run();
+    const z = scorePlayer(player, [w]).workouts[0];
+    return json({ type: KINDS[w.kind], date: w.local_date, z2: Math.round(z.z2 / 60), z3: Math.round(z.z3 / 60) });
+  },
+
+  // Health Auto Export posts here (backup route)
+  "POST /api/ingest/health": async (req, env) => {
+    const player = await requirePlayer(req, env);
+    const workouts = parseHealthExport(await readJson(req));
+    if (!workouts) throw new Problem(400, "No workouts found. Set the data type to Workouts and the format to JSON.");
+    if (workouts.length) await env.DB.batch(workouts.slice(0, 200).map((w) => saveWorkout(env, player, w)));
+    return json({ saved: Math.min(workouts.length, 200) });
+  },
+
+  "POST /api/admin": async (req, env) => {
+    if (!(await same(bearer(req), env.ADMIN_KEY?.trim()))) throw new Problem(401, "That organizer key isn't right.");
+    const b = await readJson(req);
+    const id = Number(b.id);
+    if (b.action === "list") {
+      const { results } = await env.DB.prepare(
+        `SELECT p.id, p.name, p.hr_max, p.hr_rest, COUNT(w.ext_id) AS workouts, MAX(w.updated_at) AS updated,
+                COALESCE(SUM(w.source='manual'), 0) AS manual,
+                (SELECT note FROM sync_log l WHERE l.player_id = p.id AND l.ok = 0
+                   AND l.at >= COALESCE((SELECT MAX(at) FROM sync_log g WHERE g.player_id = p.id AND g.ok = 1), 0)
+                 ORDER BY at DESC LIMIT 1) AS problem
+         FROM players p LEFT JOIN workouts w ON w.player_id = p.id GROUP BY p.id ORDER BY p.name`).all();
+      return json({ players: results });
+    }
+    if (b.action === "heart") {
+      const hr = heartRates(b);
+      await env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, id).run();
+      return json({ ok: true });
+    }
+    if (b.action === "link") {
+      const token = random(20);
+      await env.DB.prepare("UPDATE players SET token_hash=? WHERE id=?").bind(await sha256(token), id).run();
+      return json({ token });
+    }
+    if (b.action === "void") {
+      const reason = b.reason == null ? null : text(b.reason, 120) || "Voided by the organizer";
+      await env.DB.prepare("UPDATE workouts SET voided=? WHERE player_id=? AND ext_id=?").bind(reason, id, String(b.workout)).run();
+      return json({ ok: true });
+    }
+    if (b.action === "remove") {
+      await env.DB.batch(["workouts", "proofs", "sync_log"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+        .concat(env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
+      return json({ ok: true });
+    }
+    throw new Problem(400, "Unknown action.");
+  },
+};
+
+/** POST /api/rungap/<player>-<private code> */
+async function rungap(req, env, url) {
+  const id = Number(url.pathname.split("/")[3]?.split("-")[0]) || 0;
+  const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(id).first();
+  const c = player && (await credentials(await serverSecret(env), player));
+  if (!c || !(await same(url.pathname, c.path))) throw new Problem(401, "That upload address isn't valid. Copy it again from your page.");
+  if (req.method !== "POST") return json({ ok: true }); // in case the app checks the address first
+  const bytes = await readBytes(req);
+  if (!(await signatureOk(req.headers.get("X-RunGap-HMAC-SHA256"), c.passkey, bytes))) {
+    await logSync(env, player, false, "The passkey didn't match. Copy it again from this page into RunGap.");
+    throw new Problem(401, "The passkey doesn't match.");
+  }
+  let w;
+  try { w = await parseDelivery(bytes, req.headers.get("Content-Type"), RULES.timezone); }
+  catch (e) {
+    const why = e instanceof RangeError ? "The file looks damaged." : e.message;
+    await logSync(env, player, false, why);
+    throw new Problem(400, why);
+  }
+  await saveWorkout(env, player, w).run();
+  await logSync(env, player, true, `${KINDS[w.kind]} on ${w.local_date}${w.kind !== "strength" && JSON.stringify(w.hist) === "{}" ? ", but with no heart rate" : ""}`);
+  return json({ ok: true });
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
+    try {
+      await ensureSchema(env.DB);
+      if (url.pathname.startsWith("/api/rungap/")) return await rungap(req, env, url);
+      const route = routes[`${req.method} ${url.pathname}`];
+      return route ? await route(req, env, url) : json({ error: "Not found." }, 404);
+    } catch (e) {
+      if (e instanceof Problem) return json({ error: e.message }, e.status);
+      console.error(e);
+      return json({ error: "Something broke on the server. Try again in a minute." }, 500);
+    }
+  },
+};

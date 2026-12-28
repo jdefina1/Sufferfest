@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#dfe9ee">
+<title>My page, Suffer Fest</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 4'%3E%3Cpath fill='%23b9cdd5' d='M0 0h1v4H0z'/%3E%3Cpath fill='%23e0798f' d='M1 0h1v4H1z'/%3E%3Cpath fill='%23c23a5c' d='M2 0h1v4H2z'/%3E%3Cpath fill='%238a1238' d='M3 0h1v4H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><h1><a href="/">Suffer Fest</a></h1>
+  <div class="status"><span id="hello">Loading your page</span><nav><a href="/">Leaderboard</a></nav></div></header>
+<main><p id="problem" class="msg bad" role="alert" hidden></p><div id="app" hidden>
+  <div class="panel" id="linkpanel"><h3>Save your personal link</h3><p>This page is yours. The link is your login, so keep it private and send it to yourself.</p><button class="btn copylink">Copy my link</button></div>
+
+  <h2>Add workouts</h2>
+  <div class="seg two" role="tablist" aria-label="How to add workouts">
+    <button role="tab" id="t-sync" aria-controls="p-sync">Sync with RunGap</button><button role="tab" id="t-manual" aria-controls="p-manual">Add one manually</button></div>
+
+  <section id="p-sync" role="tabpanel" aria-labelledby="t-sync">
+    <p id="syncstate" class="state" role="status"></p>
+    <p>RunGap is an iPhone app that sends your Apple Watch or Garmin workouts here by itself. Sending needs its Swag Bag subscription, which renews until you cancel it.</p>
+    <ol class="steps">
+      <li>Install <a href="https://apps.apple.com/us/app/rungap-workout-data-manager/id534460198" rel="noopener">RunGap</a> and start the Swag Bag subscription.</li>
+      <li>In Accounts &amp; Settings, connect the place your workouts live: <strong>Apple Health</strong> for an Apple Watch, <strong>Garmin Connect</strong> for a Garmin. Just the one. Turn on Update Activities and Use As Source.</li>
+      <li>Open the <strong>Webhook</strong> service, choose the <strong>FIT</strong> format, and paste these in.
+        <label for="rg-url">URL</label><div class="copyrow"><input id="rg-url" readonly><button class="btn copy" data-from="rg-url">Copy</button></div>
+        <label for="rg-key">Passkey</label><div class="copyrow"><input id="rg-key" readonly><button class="btn copy" data-from="rg-key">Copy</button></div></li>
+      <li>Turn on Use As Destination for Webhook, and turn on Background Refresh.</li>
+      <li>Test it: open any recent workout in RunGap, share it to Webhook, and come back here. It should be in your list below.</li>
+    </ol>
+    <p class="quiet">Keep the URL private, since anyone who has it can add workouts for you. The file RunGap sends can include your route. This site ignores it and never saves it.</p>
+    <details><summary>Not on an iPhone, or RunGap isn’t working</summary>
+      <h3>Upload a workout file</h3>
+      <p>On the Garmin Connect website, open the workout, choose the gear, then Export Original. Files ending in .fit from Wahoo, Coros and others work too.</p>
+      <label for="file">Workout files (.fit or .zip)</label><input type="file" id="file" multiple><p class="msg" id="filemsg" role="status"></p>
+      <h3>Garmin, from a computer</h3>
+      <ol class="steps"><li>On the Garmin Connect website, go to Settings, then Personal API Key, and create a key. Never send it to anyone.</li>
+        <li>Download <a href="/garmin_sync.py" download>garmin_sync.py</a>, then run <code>python3 garmin_sync.py --setup</code> once.</li>
+        <li>Run <code>python3 garmin_sync.py</code> any time to send new workouts.</li></ol>
+      <h3>Apple Watch, without RunGap</h3>
+      <p>Install <a href="https://apps.apple.com/us/app/health-auto-export-json-csv/id1115567069" rel="noopener">Health Auto Export</a>, allow it to read Health, then tap this button and save the automation it creates. It needs that app’s Premium plan after a trial.</p>
+      <a class="btn plain" id="hae">Set up Health Auto Export</a>
+    </details>
+  </section>
+
+  <section id="p-manual" role="tabpanel" aria-labelledby="t-manual">
+    <p>Your own AI app can read the zone minutes off a screenshot. Everyone can see which workouts were added manually, and how.</p>
+    <ol class="steps">
+      <li>In your watch’s app, screenshot the workout’s heart rate chart, with the numbers on both axes showing. Get the date and start time in too.</li>
+      <li>Copy this prompt. It has your zones in it.<br><button class="btn" id="copyprompt">Copy the prompt</button>
+        <details><summary>Read the prompt</summary><pre id="prompt"></pre></details></li>
+      <li>In your AI app, attach the screenshot, paste the prompt and send it.</li>
+      <li>Copy the whole answer and paste it here.<br><label for="paste" class="sr">The AI’s answer</label><textarea id="paste" rows="3" placeholder="Paste the answer"></textarea><p class="msg" id="pastemsg" role="status"></p></li>
+      <li>Check the numbers and add the workout. No AI? Just fill this in yourself.</li>
+    </ol>
+    <form id="manual" class="panel">
+      <label for="mkind">Activity</label><select id="mkind" required></select>
+      <div class="pair"><div><label for="mdate">Date</label><input type="date" id="mdate" required></div><div><label for="mstart">Start time</label><input type="time" id="mstart" required></div></div>
+      <label for="mmin">Workout length in minutes</label><input id="mmin" type="number" min="1" max="1440" inputmode="numeric" required>
+      <div class="pair" id="zonebox"><div><label for="m2">Zone 2 minutes</label><input id="m2" type="number" min="0" max="1440" inputmode="numeric"></div><div><label for="m3">Zone 3+ minutes</label><input id="m3" type="number" min="0" max="1440" inputmode="numeric"></div></div>
+      <label for="mproof">Screenshot <small>Recommended. Everyone on the leaderboard can open it, so crop out anything private.</small></label><input type="file" id="mproof" accept="image/*">
+      <p id="worth" class="state" role="status"></p>
+      <button class="btn" id="addbtn">Add workout</button><p class="msg" id="manmsg" role="status"></p></form>
+  </section>
+
+  <h2>My workouts</h2><p id="summary"></p><ul class="log" id="log"></ul>
+  <h2>My zones</h2><p id="zones"></p>
+  <form id="hr" hidden><div class="pair"><div><label for="hr_max">Max heart rate</label><input id="hr_max" type="number" min="120" max="230" required></div><div><label for="hr_rest">Resting heart rate</label><input id="hr_rest" type="number" min="30" max="100" required></div></div><button class="btn plain">Save heart rates</button><p class="msg" id="hrmsg" role="status"></p></form>
+  <p id="linkfoot" hidden><button class="textbtn copylink">Copy my personal link</button></p>
+</div></main>
+<script type="module" src="/me.js"></script>
+</body>
+</html>
