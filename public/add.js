@@ -37,11 +37,11 @@ function draw() {
   const before = r.today < r.start;
   $("#summary").textContent = !d.workouts.length ? "Nothing here yet. Add a recent workout to test your setup."
     : before ? `It works. Points start on ${niceDate(r.start, { month: "long", day: "numeric" })}, so these are only a test.` : "Newest first. If an activity type is wrong, fix it here. The change is shown on the leaderboard.";
-  $("#log").replaceChildren(...d.workouts.map((w) => workoutItem(w, el("span", {}, el("br"),
+  $("#log").replaceChildren(...d.workouts.map((w) => workoutItem(w, r, { extra: el("span", {},
     !w.voided && (w.manual
       ? el("button", { class: "textbtn", onclick: () => confirm("Remove this workout?") && change("manual/delete", { id: w.id }) }, "Remove")
       : el("select", { "aria-label": `Activity type for ${w.type} on ${w.date}`, onchange: (e) => change("kind", { id: w.id, kind: e.target.value }) },
-          Object.entries(r.kinds).map(([k, v]) => el("option", { value: k, selected: k === w.kind }, v))))))));
+          Object.entries(r.kinds).map(([k, v]) => el("option", { value: k, selected: k === w.kind }, v))))) })));
 }
 async function change(path, body) {
   try { await api(path, { method: "POST", auth, body }); } catch (e) { alert(e.message); }

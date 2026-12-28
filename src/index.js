@@ -1,5 +1,5 @@
 import { RULES } from "./rules.js";
-import { scorePlayer, thresholds } from "./scoring.js";
+import { SCORING_VERSION, scorePlayer, thresholds } from "./scoring.js";
 import { KINDS, isKind } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
@@ -90,11 +90,12 @@ const publicRules = () => ({ ...RULES, today: today(), kinds: KINDS });
 const inMonth = (w) => w.local_date >= RULES.start && w.local_date <= RULES.end;
 
 /** What anyone can see about a workout. Everything needed to settle an argument. */
-const describe = (w) => ({
+const describe = (thr) => (w) => ({
   id: w.ext_id, source: w.source, kind: w.kind, type: KINDS[w.kind], date: w.local_date,
-  start: w.start_ts, minutes: Math.round((w.end_ts - w.start_ts) / 60),
-  z2: Math.round(w.z2 / 60), z3: Math.round(w.z3 / 60), strength: w.flat,
-  points: w.voided || w.duplicate ? 0 : Math.round(w.worth / 60),
+  start: w.start_ts, minutes: w.minutes, z2: w.z2, z3: w.z3, strength: w.flat, zones: thr,
+  // What counted after the daily cap. points = these minutes times their rate.
+  count2: w.count2, count3: w.count3, countStrength: w.countStrength, points: w.points,
+  dayPoints: w.dayPoints, dayCapped: w.dayCapped,
   manual: w.source === "manual", note: w.note, proof: w.proof_id, entered: w.created_at,
   typeWas: w.kind_override && w.kind_override !== w.device_kind ? KINDS[w.device_kind] : null,
   noHeartRate: !w.flat && w.source !== "manual" && w.hist === "{}",
@@ -105,7 +106,7 @@ const describe = (w) => ({
 const touch = (env, id) =>
   env.DB.prepare("INSERT INTO scores (player_id, rev) VALUES (?, 1) ON CONFLICT(player_id) DO UPDATE SET rev = rev + 1").bind(id);
 
-const RULES_KEY = JSON.stringify(RULES);
+const RULES_KEY = SCORING_VERSION + JSON.stringify(RULES);
 const SCORE_AT_ONCE = 5; // keeps one request well inside the free plan's 10 ms
 
 async function rescore(env, p) {
@@ -200,7 +201,8 @@ const routes = {
   "GET /api/player": async (req, env, url) => {
     const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(Number(url.searchParams.get("id")) || 0).first();
     if (!player) throw new Problem(404, "That person isn't on the leaderboard.");
-    return json({ workouts: (await workoutsOf(env, player, true)).workouts.map(describe) });
+    const s = await workoutsOf(env, player, true);
+    return json({ rules: publicRules(), workouts: s.workouts.map(describe(s.thresholds)) });
   },
 
   // Everyone's workouts, a few active days at a time. ?before=2027-01-10 gets the days earlier than that.
@@ -214,12 +216,14 @@ const routes = {
     if (!shown.length) return json({ rules: publicRules(), days: [], more: false });
     const { results } = await env.DB.prepare(
       `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id
-       WHERE w.local_date BETWEEN ? AND ?`).bind(shown.at(-1), shown[0]).all();
+       WHERE w.local_date BETWEEN date(?1, '-1 day') AND date(?2, '+1 day') AND w.local_date BETWEEN ?3 AND ?4`)
+      .bind(shown.at(-1), shown[0], RULES.start, RULES.end).all(); // a day either side, to catch copies that straddle midnight
     const items = [...Map.groupBy(results, (w) => w.player_id).values()]
-      .flatMap((list) => scorePlayer(list[0], list).workouts)
-      .filter((w) => !w.duplicate)
-      .sort((a, b) => b.start_ts - a.start_ts)
-      .map((w) => ({ name: w.name, ...describe(w), id: undefined }));
+      .flatMap((list) => {
+        const s = scorePlayer(list[0], list), d = describe(s.thresholds);
+        return s.workouts.filter((w) => !w.duplicate).map((w) => ({ name: w.name, ...d(w) }));
+      })
+      .sort((a, b) => b.start - a.start);
     const by = Map.groupBy(items, (w) => w.date);
     return json({
       rules: publicRules(),
@@ -268,7 +272,7 @@ const routes = {
       thresholds: s.thresholds, total: s.total, days: s.days,
       canEditHeartRates: today() < RULES.start,
       rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results, detail: detail && JSON.parse(detail.detail) },
-      workouts: s.workouts.map(describe),
+      workouts: s.workouts.map(describe(s.thresholds)),
     });
   },
 
@@ -316,7 +320,7 @@ const routes = {
     w.kind ||= "other";
     await env.DB.batch([saveWorkout(env, player, w), touch(env, player.id)]);
     const z = scorePlayer(player, [w]).workouts[0];
-    return json({ type: KINDS[w.kind], date: w.local_date, z2: Math.round(z.z2 / 60), z3: Math.round(z.z3 / 60) });
+    return json({ type: KINDS[w.kind], date: w.local_date, z2: z.z2, z3: z.z3 });
   },
 
   // Health Auto Export posts here (backup route)
@@ -362,7 +366,10 @@ const routes = {
     if (b.action === "export") {
       const { results } = await env.DB.prepare("SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id ORDER BY w.local_date, p.name").all();
       const rows = [...Map.groupBy(results, (w) => w.player_id).values()].flatMap((list) =>
-        scorePlayer(list[0], list).workouts.map((w) => ({ name: w.name, title: w.title, ...describe(w) })));
+        {
+          const s = scorePlayer(list[0], list), d = describe(s.thresholds);
+          return s.workouts.map((w) => ({ name: w.name, title: w.title, ...d(w) }));
+        });
       return json({ rows });
     }
     if (b.action === "remove") {

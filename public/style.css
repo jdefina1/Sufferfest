@@ -86,7 +86,7 @@ footer { max-width: 46rem; margin: 3rem auto 0; padding: 0 1rem 2.5rem; }
 .hand { clip-path: polygon(0 0, calc(100% - .42rem) 0, 100% .42rem, 100% 100%, 0 100%); }
 .strip i.we.hand { clip-path: polygon(0 0, calc(100% - .42rem) 0, 100% .42rem, 100% calc(100% + 6px), 0 calc(100% + 6px)); }
 .tag { display: inline-block; margin-left: .5rem; padding: 0 .45rem; font-size: .8rem; font-weight: 600; color: var(--pine); border: 1.5px solid var(--pine); border-radius: 2px; }
-.log li.off strong { text-decoration: line-through; color: var(--slate); }
+.log li.off summary strong { text-decoration: line-through; color: var(--slate); }
 .detail .log { margin: .5rem 0 0; }
 .seg.views { margin: 1.25rem 0 0; } .seg button[aria-pressed=true] { background: var(--pine); color: var(--snow); }
 .seg.views + .board { margin-top: 1rem; }
@@ -118,3 +118,15 @@ body { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 .day { margin-top: 2rem; } .day h3 { font-family: Anybody, "Instrument Sans", sans-serif; font-weight: 750; font-stretch: 110%; font-size: 1.15rem; line-height: 1.2; margin: 0; }
 .day > p { margin: .15rem 0 .5rem; } .day .log { margin: 0; border-top: 2px solid var(--pine); }
 .did { white-space: nowrap; }
+
+/* A workout opens to show its math */
+.log > li:has(> details) { display: block; }
+.log details > summary { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; padding: 0; text-decoration: none; list-style: none; position: relative; }
+.log summary::-webkit-details-marker { display: none; }
+.log summary .quiet { grid-column: 1; }
+.log summary::after { content: ""; grid-column: 2; grid-row: 2; justify-self: end; align-self: center; width: .5rem; height: .5rem; margin-right: .2rem; border: solid var(--slate); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.log details[open] > summary::after { transform: rotate(-135deg); }
+.why { margin: .6rem 0 .2rem; padding: .7rem .9rem; background: var(--snow); border-radius: 3px; font-size: .92rem; }
+.why p { margin: .5rem 0 0; } .flag { margin: .2rem 0 0; }
+.math td { padding: .25rem 0 .25rem .6rem; border-top: 0; } .math td:first-child { padding-left: 0; } .math td:nth-child(2) { white-space: nowrap; color: var(--slate); }
+.math tfoot td { border-top: 1.5px solid var(--pine); font-weight: 700; } .math tfoot td:nth-child(2) { color: inherit; }

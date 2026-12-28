@@ -34,7 +34,8 @@ All in `src/rules.js`. Change a number, push, and the whole month re-scores.
 
 - Zone 2: 1 point a minute. Zone 3 and up: 2 points. Each minute scores on its average heart rate.
 - Zones start at 60% and 70% of the gap between resting and max heart rate.
-- Up to 2 hours a day count on weekdays, 4 on weekends, best minutes first.
+- Up to 2 hours a day count on weekdays, 4 on weekends. Zone 3+ counts first, then zone 2, then weight training. Within each, the day's earlier workouts count first.
+- Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout to see the math.
 - Weight training: 1 point a minute at any heart rate, 30 minutes a day at most. Those minutes count toward the daily cap.
 
 ## How workouts get in

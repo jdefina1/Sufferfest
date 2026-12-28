@@ -118,6 +118,9 @@ test("the feed groups by day, newest first, and pages back", async () => {
   assert.deepEqual(one.days.map((d) => d.date), ["2027-01-19", "2027-01-18", "2027-01-08", "2027-01-07", "2027-01-06"]);
   assert.deepEqual(one.days[1].workouts.map((w) => w.name), ["Cat", "Ann"]);
   assert.equal(one.more, true);
+  const people = (await call("/api/board")).players;
+  for (const d of one.days) for (const p of people)
+    assert.equal(d.workouts.filter((w) => w.name === p.name).reduce((n, w) => n + w.points, 0), p.days[d.date]?.points || 0);
   const two = await call("/api/feed?before=" + one.next);
   assert.deepEqual(two.days.map((d) => d.date), ["2027-01-05", "2027-01-04"]);
   assert.equal(two.more, false);

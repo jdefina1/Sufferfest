@@ -6,7 +6,7 @@ const button = (label, f) => el("button", { class: "textbtn", onclick: run(f) },
 
 async function load() {
   const { players } = await act({ action: "list" });
-  const list = open && (await api("player?id=" + open).catch(() => ({ workouts: [] }))).workouts;
+  const { workouts: list, rules } = open ? await api("player?id=" + open).catch(() => ({ workouts: [] })) : {};
   $("#login").hidden = true; $("#tools").hidden = false; say($("#msg"), plural(players.length, "player"));
   $("#list").replaceChildren(...players.map((p) => el("li", {},
     el("strong", {}, p.name), el("span", { class: "num" }, `max ${p.hr_max}, resting ${p.hr_rest}`),
@@ -22,17 +22,17 @@ async function load() {
       button("Remove", async () => {
         if (!confirm(`Remove ${p.name} and all their workouts? This can't be undone.`)) return;
         await act({ action: "remove", id: p.id }); await load(); })),
-    open === p.id && el("ul", { class: "log quiet sub" }, list.length ? list.map((w) => workoutItem(w, el("span", {}, el("br"),
+    open === p.id && el("ul", { class: "log quiet sub" }, list.length ? list.map((w) => workoutItem(w, rules, { extra: el("span", {},
       w.voided ? button("Count it again", async () => { await act({ action: "void", id: p.id, workout: w.id }); await load(); })
         : button("Void", async () => { const reason = prompt("Why? Everyone can see this.", ""); if (reason == null) return;
-            await act({ action: "void", id: p.id, workout: w.id, reason }); await load(); })))) : el("li", {}, "No workouts this month.")))));
+            await act({ action: "void", id: p.id, workout: w.id, reason }); await load(); })) })) : el("li", {}, "No workouts this month.")))));
 }
 $("#login").onsubmit = async (e) => { e.preventDefault(); auth = $("#key").value.trim(); try { await load(); } catch (err) { say($("#msg"), err.message, true); } };
 
 // A copy for safekeeping, or for your own charts
 $("#export").onclick = run(async () => {
   const { rows } = await act({ action: "export" });
-  const cols = ["name", "date", "start", "type", "typeWas", "title", "minutes", "z2", "z3", "points", "counted", "source", "note", "entered", "duplicate", "voided"];
+  const cols = ["name", "date", "start", "type", "typeWas", "title", "minutes", "z2", "z3", "count2", "count3", "countStrength", "points", "counted", "source", "note", "entered", "duplicate", "voided"];
   const stamp = (ts) => new Date(ts * 1000).toISOString();
   const cell = (v) => {
     let s = v == null ? "" : String(v);

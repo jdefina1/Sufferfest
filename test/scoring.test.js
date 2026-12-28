@@ -168,3 +168,32 @@ test("the prompt carries this person's own zones", () => {
   const p = buildPrompt({ thresholds: { zone2: 134, zone3: 148 }, rules: { ...RULES, today: "2027-01-04", kinds: { run: "Run", strength: "Weight training" } } });
   assert.match(p, /134 to 147 bpm/); assert.match(p, /148 bpm and up/); assert.match(p, /2027-01-04/);
 });
+
+test("everything adds up, for 500 random months", () => {
+  let seed = 11;
+  const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
+  for (let i = 0; i < 500; i++) {
+    const list = Array.from({ length: 1 + rnd(12) }, () => {
+      const mins = 1 + rnd(200), secs = mins * 60, a = rnd(secs), b = rnd(secs - a), day = 1 + rnd(4);
+      const item = w(`2027-01-0${day}`, { 160: a, 140: b, 100: 5 }, 1.8e9 + day * 86400 + rnd(80000), mins);
+      return { ...item, kind: rnd(4) ? "run" : "strength" };
+    });
+    const s = scorePlayer(me, list, lifting);
+    for (const x of s.workouts) {
+      assert.equal(x.points, x.count2 + 2 * x.count3 + x.countStrength);
+      assert.ok(x.z2 >= 0 && x.z2 + x.z3 <= x.minutes && x.count2 <= x.z2 && x.count3 <= x.z3);
+    }
+    for (const [d, day] of Object.entries(s.days)) {
+      assert.equal(day.points, s.workouts.filter((x) => x.local_date === d).reduce((n, x) => n + x.points, 0));
+      assert.ok(day.z2 + day.z3 + day.strength <= (d === "2027-01-02" || d === "2027-01-03" ? 240 : 120));
+      assert.ok(day.strength <= 30);
+    }
+    assert.equal(s.total, Object.values(s.days).reduce((n, d) => n + d.points, 0));
+    assert.equal(s.total, s.z2 + 2 * s.z3 + s.strength);
+  }
+});
+test("over the cap, a later hard workout pushes out earlier easy minutes", () => {
+  const s = scorePlayer(me, [w(MON, { 140: 6000 }, 5e8, 100), w(MON, { 160: 3600 }, 6e8, 60)], lifting);
+  assert.deepEqual(s.workouts.map((x) => x.points), [60, 120]);
+  assert.equal(s.days[MON].points, 180);
+});

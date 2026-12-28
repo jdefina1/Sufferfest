@@ -23,7 +23,7 @@ async function load() {
       return el("section", { class: "day" },
         el("h3", {}, heading(d.date, rules.today)),
         el("p", { class: "quiet" }, `${daysBetween(d.date, rules.today) < 2 ? niceDate(d.date, { weekday: "long", month: "long", day: "numeric" }) + ". " : ""}${plural(d.workouts.length, "workout")} from ${people === 1 ? "1 person" : people + " people"}`),
-        el("ul", { class: "log" }, d.workouts.map((w) => workoutItem(w, null, { who: w.name }))));
+        el("ul", { class: "log" }, d.workouts.map((w) => workoutItem(w, rules, { who: w.name }))));
     }));
     $("#intro").hidden = !days.length;
     if (!days.length) $("#feed").replaceChildren(el("p", {}, rules.today < rules.start

@@ -46,7 +46,7 @@ function detail(p, r) {
     el("p", { class: "quiet" }, ago(p.updated)),
     typeof list === "string" ? el("p", { class: "msg bad" }, list)
       : !list ? el("p", { class: "quiet" }, "Loading workouts")
-      : list.length ? el("ul", { class: "log" }, list.map((w) => workoutItem(w))) : null);
+      : list.length ? el("ul", { class: "log" }, list.map((w) => workoutItem(w, r))) : null);
 }
 
 function drawBoard() {
