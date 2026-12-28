@@ -1,7 +1,7 @@
 import { $, api, el, niceDate, plural, say, token, workoutItem } from "./common.js";
 import { buildPrompt, parsePasted } from "./ai.js";
 const auth = token();
-const link = `${location.origin}/me#${auth}`;
+const link = `${location.origin}/add#${auth}`;
 let data, chosen = false, fromAI = null;
 
 async function copy(text, button) {

@@ -2,6 +2,8 @@
 
 A live leaderboard for a month of working out with friends. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
 
+The site has three pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; and **Add** (`/add`), where each friend syncs or enters workouts.
+
 ## Put it online
 
 You only need a browser and a free Cloudflare account.
@@ -18,7 +20,7 @@ Invite friends with `https://YOUR-SITE/join?code=YOUR-INVITE-CODE`. The organize
 
 ## Test before January 1
 
-Join, set up RunGap from your page, and share two recent workouts to Webhook: **one run and one weight session**. On your page, check that:
+Join, set up RunGap from the Add page, and share two recent workouts to Webhook: **one run and one weight session**. On the Add page, check that:
 
 - both show up, and the lift says "Weight training"
 - the run's zone minutes roughly match your watch
@@ -49,7 +51,7 @@ If the same session arrives twice, it counts once: a synced copy beats a manual 
 
 ## Settling disputes
 
-Open anyone's row on the leaderboard to see every workout. Manual ones show whether AI read them, how confident it was, whether the numbers were edited afterward, when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
+Open anyone's row on the leaderboard, or scroll the feed, to see every workout. Manual ones show whether AI read them, how confident it was, whether the numbers were edited afterward, when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
 
 ## What is stored
 

@@ -108,6 +108,23 @@ test("a rule change re-scores everyone, a few at a time", async () => {
   assert.ok(tries >= 2);
   assert.equal(b.players[0].total, 90);
 });
+test("the feed groups by day, newest first, and pages back", async () => {
+  const cat = (await call("/api/join", { body: { code: "code", name: "Cat", hr_max: 190, hr_rest: 50 } })).token;
+  const c = (await call("/api/me", { token: cat })).rungap;
+  for (const d of ["04", "05", "06", "07", "08", "18"]) await send(c, makeFit({ start: at(`2027-01-${d}T12:00:00-08:00`), seconds: 600, bpm: 160 }));
+  await send(c, makeFit({ start: at("2027-01-18T12:01:00-08:00"), seconds: 580, bpm: 160 })); // a second copy
+  await send(c, makeFit({ start: at("2026-12-30T12:00:00-08:00"), seconds: 600, bpm: 160 })); // before the contest
+  const one = await call("/api/feed");
+  assert.deepEqual(one.days.map((d) => d.date), ["2027-01-19", "2027-01-18", "2027-01-08", "2027-01-07", "2027-01-06"]);
+  assert.deepEqual(one.days[1].workouts.map((w) => w.name), ["Cat", "Ann"]);
+  assert.equal(one.more, true);
+  const two = await call("/api/feed?before=" + one.next);
+  assert.deepEqual(two.days.map((d) => d.date), ["2027-01-05", "2027-01-04"]);
+  assert.equal(two.more, false);
+  assert.ok(!("title" in one.days[0].workouts[0]));
+  const id = (await call("/api/board")).players.find((p) => p.name === "Cat").id;
+  await call("/api/admin", { token: "admin", body: { action: "remove", id } });
+});
 test("the export has every workout", async () => {
   const { rows } = await call("/api/admin", { token: "admin", body: { action: "export" } });
   assert.deepEqual(rows.map((r) => [r.name, r.type, r.points]), [["Ann", "Run", 60], ["Ann", "Weight training", 30]].sort((a, b) => rows.findIndex((r) => r.type === a[1]) - rows.findIndex((r) => r.type === b[1])));

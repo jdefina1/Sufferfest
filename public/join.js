@@ -8,6 +8,6 @@ $("#form").onsubmit = async (e) => {
   $("#go").disabled = true; say($("#msg"), "Joining");
   try {
     const { token } = await api("join", { method: "POST", body: { code: $("#code").value, name: $("#name").value, hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value } });
-    location.href = "/me#" + token;
+    location.href = "/add#" + token;
   } catch (err) { say($("#msg"), err.message, true); $("#go").disabled = false; }
 };

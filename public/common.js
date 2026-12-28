@@ -61,7 +61,7 @@ export const clock = (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", { h
 export const SOURCE = { rungap: "RunGap", garmin: "Garmin", file: "Uploaded file", apple: "Health Auto Export", manual: "Manual" };
 
 /** One workout, the same way everywhere: what it was, what it earned, and where it came from. */
-export function workoutItem(w, extra) {
+export function workoutItem(w, extra, { who } = {}) {
   const notes = [
     w.voided && `Voided by the organizer: ${w.voided}`,
     w.duplicate && "The same session came in another way, so this copy isn’t counted.",
@@ -70,10 +70,10 @@ export function workoutItem(w, extra) {
     !w.counted && "Outside the contest dates.",
   ].filter(Boolean);
   return el("li", { class: [w.voided || w.duplicate ? "off" : "", w.manual ? "manual" : ""].join(" ").trim() || null },
-    el("span", {}, el("strong", {}, w.type), w.manual && el("span", { class: "tag" }, "Manual")),
+    el("span", {}, who ? [el("strong", {}, who), " ", el("span", { class: "did" }, w.type)] : el("strong", {}, w.type), w.manual && el("span", { class: "tag" }, "Manual")),
     el("span", { class: "num" }, plural(w.points, "point")),
     el("span", { class: "quiet" },
-      `${niceDate(w.date)} at ${clock(w.start)}, ${plural(w.minutes, "minute")} long${w.strength ? "" : `, with ${fmt(w.z2)} in zone 2 and ${fmt(w.z3)} in zone 3+`}. `,
+      `${who ? "" : niceDate(w.date) + " at "}${clock(w.start)}, ${plural(w.minutes, "minute")} long${w.strength ? "" : `, with ${fmt(w.z2)} in zone 2 and ${fmt(w.z3)} in zone 3+`}. `,
       w.manual ? `${w.note}. Added ${new Date(w.entered * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. ` : `From ${SOURCE[w.source]}. `,
       w.manual && (w.proof ? el("a", { href: `/api/proof?id=${w.proof}`, target: "_blank", rel: "noopener" }, "See the screenshot") : "No screenshot."),
       notes.length ? " " + notes.join(" ") : null, extra));

@@ -143,7 +143,7 @@ async function load() {
     if (!data) $("#when").textContent = "";
   }
 }
-if (token()) { $("#mylink").href = "/me"; $("#mylink").textContent = "My page"; }
+$("#joinlink").hidden = !!token();
 addEventListener("resize", () => data && drawRace());
 document.addEventListener("visibilitychange", () => !document.hidden && load());
 setInterval(() => !document.hidden && load(), 60000);

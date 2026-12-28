@@ -7,6 +7,7 @@ import { credentials, parseDelivery, signatureOk } from "./rungap.js";
 import { ensureSchema } from "./schema.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
+const FEED_DAYS = 5; // days per page: keeps a big group inside the free plan's 10 ms
 const MAX_PROOF = 700 * 1024;
 
 class Problem extends Error {
@@ -90,7 +91,7 @@ const inMonth = (w) => w.local_date >= RULES.start && w.local_date <= RULES.end;
 
 /** What anyone can see about a workout. Everything needed to settle an argument. */
 const describe = (w) => ({
-  id: w.ext_id, source: w.source, kind: w.kind, type: KINDS[w.kind], title: w.title, date: w.local_date,
+  id: w.ext_id, source: w.source, kind: w.kind, type: KINDS[w.kind], date: w.local_date,
   start: w.start_ts, minutes: Math.round((w.end_ts - w.start_ts) / 60),
   z2: Math.round(w.z2 / 60), z3: Math.round(w.z3 / 60), strength: w.flat,
   points: w.voided || w.duplicate ? 0 : Math.round(w.worth / 60),
@@ -200,6 +201,31 @@ const routes = {
     const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(Number(url.searchParams.get("id")) || 0).first();
     if (!player) throw new Problem(404, "That person isn't on the leaderboard.");
     return json({ workouts: (await workoutsOf(env, player, true)).workouts.map(describe) });
+  },
+
+  // Everyone's workouts, a few active days at a time. ?before=2027-01-10 gets the days earlier than that.
+  "GET /api/feed": async (req, env, url) => {
+    const asked = url.searchParams.get("before");
+    const before = /^\d{4}-\d\d-\d\d$/.test(asked || "") ? asked : "9999-12-31";
+    const { results: days } = await env.DB.prepare(
+      `SELECT DISTINCT local_date AS d FROM workouts WHERE local_date BETWEEN ? AND ? AND local_date < ?
+       ORDER BY d DESC LIMIT ${FEED_DAYS + 1}`).bind(RULES.start, RULES.end, before).all();
+    const shown = days.slice(0, FEED_DAYS).map((r) => r.d);
+    if (!shown.length) return json({ rules: publicRules(), days: [], more: false });
+    const { results } = await env.DB.prepare(
+      `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id
+       WHERE w.local_date BETWEEN ? AND ?`).bind(shown.at(-1), shown[0]).all();
+    const items = [...Map.groupBy(results, (w) => w.player_id).values()]
+      .flatMap((list) => scorePlayer(list[0], list).workouts)
+      .filter((w) => !w.duplicate)
+      .sort((a, b) => b.start_ts - a.start_ts)
+      .map((w) => ({ name: w.name, ...describe(w), id: undefined }));
+    const by = Map.groupBy(items, (w) => w.date);
+    return json({
+      rules: publicRules(),
+      days: shown.filter((d) => by.has(d)).map((d) => ({ date: d, workouts: by.get(d) })),
+      next: shown.at(-1), more: days.length > FEED_DAYS,
+    }, 200, { "Cache-Control": "public, max-age=20" });
   },
 
   "GET /api/proof": async (req, env, url) => {
@@ -336,7 +362,7 @@ const routes = {
     if (b.action === "export") {
       const { results } = await env.DB.prepare("SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id ORDER BY w.local_date, p.name").all();
       const rows = [...Map.groupBy(results, (w) => w.player_id).values()].flatMap((list) =>
-        scorePlayer(list[0], list).workouts.map((w) => ({ name: w.name, ...describe(w) })));
+        scorePlayer(list[0], list).workouts.map((w) => ({ name: w.name, title: w.title, ...describe(w) })));
       return json({ rows });
     }
     if (b.action === "remove") {

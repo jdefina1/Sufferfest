@@ -18,7 +18,7 @@ async function load() {
         const [hr_max, hr_rest] = v.trim().split(/[\s,/]+/); await act({ action: "heart", id: p.id, hr_max, hr_rest }); await load(); }),
       button("New link", async () => {
         if (!confirm(`Make a new link for ${p.name}? The old link and their RunGap setup stop working until they set it up again.`)) return;
-        const { token } = await act({ action: "link", id: p.id }); prompt(`Send this to ${p.name}:`, `${location.origin}/me#${token}`); }),
+        const { token } = await act({ action: "link", id: p.id }); prompt(`Send this to ${p.name}:`, `${location.origin}/add#${token}`); }),
       button("Remove", async () => {
         if (!confirm(`Remove ${p.name} and all their workouts? This can't be undone.`)) return;
         await act({ action: "remove", id: p.id }); await load(); })),
