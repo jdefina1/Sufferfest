@@ -12,10 +12,10 @@
 </head>
 <body>
 <header class="top small"><h1><a href="/">Suffer Fest</a></h1></header>
-<nav class="tabs" aria-label="Pages"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Leaderboard</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Add</span></a></nav>
+<nav class="tabs" aria-label="Pages"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Leaderboard</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Add</span></a><a href="/info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4h3.2v3.2h-3.2zM10.4 9.6h3.2V20h-3.2z"/></svg><span>Info</span></a></nav>
 <main>
   <h2>Join the leaderboard</h2>
-  <p>Your heart rates set your personal zones, so a minute of effort is worth the same for everyone. They are shown on the leaderboard and lock when the month starts.</p>
+  <p>Your heart rates set your personal zones, so a minute of effort is worth the same for everyone. Everyone can see your zone cutoffs, and your heart rates lock when the month starts.</p>
   <form id="form">
     <label for="code">Invite code</label><input id="code" required autocomplete="off" autocapitalize="off">
     <label for="name">Name on the leaderboard</label><input id="name" required maxlength="24" autocomplete="nickname">
@@ -25,6 +25,7 @@
     </div>
     <p><button type="button" class="textbtn" id="guess">I don’t know my max. Estimate it from my age</button></p>
     <div id="agebox" hidden><label for="age">Age</label><input id="age" type="number" inputmode="numeric" min="13" max="99"></div>
+    <label class="check"><input type="checkbox" id="accept" required><span>I have read and accept the <a href="/info#terms" target="_blank">terms and conditions</a>. Yes, all of them.</span></label>
     <button class="btn" id="go">Join</button>
     <p class="msg" id="msg" role="status"></p>
   </form>

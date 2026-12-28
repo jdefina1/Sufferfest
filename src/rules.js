@@ -6,6 +6,13 @@ export const RULES = {
   end: "2027-01-31",
   timezone: "America/Los_Angeles",
 
+  // Last day people can add or change workouts, and last day to raise a dispute.
+  // The site enforces the first one. Both appear in the terms.
+  entriesClose: "2027-02-02",
+  disputesClose: "2027-02-04",
+  // Recorded when someone joins. Raise it if you change what the terms mean.
+  termsVersion: "1.0",
+
   pointsPerMinute: { zone2: 1, zone3: 2 },
 
   // Daily cap on minutes that count. Your highest-scoring minutes count first.

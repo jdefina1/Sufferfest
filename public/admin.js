@@ -10,7 +10,7 @@ async function load() {
   $("#login").hidden = true; $("#tools").hidden = false; say($("#msg"), plural(players.length, "player"));
   $("#list").replaceChildren(...players.map((p) => el("li", {},
     el("strong", {}, p.name), el("span", { class: "num" }, `max ${p.hr_max}, resting ${p.hr_rest}`),
-    el("span", { class: "quiet" }, `${plural(p.workouts, "workout")}, ${p.manual} manual. ${p.updated ? "Last one received " + new Date(p.updated * 1000).toLocaleString() : "Nothing received yet"}. ${p.problem ? `RunGap problem: ${p.problem}` : ""}`),
+    el("span", { class: "quiet" }, `${plural(p.workouts, "workout")}, ${p.manual} manual. ${p.updated ? "Last one received " + new Date(p.updated * 1000).toLocaleString() : "Nothing received yet"}. ${p.termsAt ? `Accepted the terms (version ${p.termsVersion}) on ${new Date(p.termsAt * 1000).toLocaleString()}` : "No record of accepting the terms"}. ${p.problem ? `RunGap problem: ${p.problem}` : ""}`),
     el("span", { class: "quiet acts" },
       button(open === p.id ? "Hide workouts" : "Review workouts", async () => { open = open === p.id ? null : p.id; await load(); }),
       button("Change heart rates", async () => {

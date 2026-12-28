@@ -2,7 +2,7 @@
 
 A live leaderboard for a month of working out with friends. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
 
-The site has three pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; and **Add** (`/add`), where each friend syncs or enters workouts.
+The site has four pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; and **Add** (`/add`), where each friend syncs or enters workouts; and **Info** (`/info`), with how it works and the full terms.
 
 ## Put it online
 
@@ -37,6 +37,8 @@ All in `src/rules.js`. Change a number, push, and the whole month re-scores.
 - Up to 2 hours a day count on weekdays, 4 on weekends. Zone 3+ counts first, then zone 2, then weight training. Within each, the day's earlier workouts count first.
 - Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout to see the math.
 - Weight training: 1 point a minute at any heart rate, 30 minutes a day at most. Those minutes count toward the daily cap.
+
+The terms live in `public/terms.js` and take their numbers from `src/rules.js`. They assume `flatStrength` is on. Joining requires accepting them, and `/admin` shows who accepted which version and when. After `entriesClose`, the site refuses new workouts and changes; you can still void and correct.
 
 ## How workouts get in
 

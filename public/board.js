@@ -1,4 +1,4 @@
-import { $, api, capFor, dateRange, daysBetween, el, fmt, isWeekend, niceDate, plural, rulesText, token, workoutItem } from "./common.js";
+import { $, api, capFor, dateRange, daysBetween, el, fmt, isWeekend, niceDate, plural, token, workoutItem } from "./common.js";
 
 let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
@@ -133,7 +133,6 @@ async function load() {
     const r = data.rules;
     $("#problem").hidden = true;
     $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
-    $("#rules").replaceChildren(...rulesText(r).map((t) => el("p", {}, t)));
     $("#foot").textContent = `Runs ${niceDate(r.start, { month: "long", day: "numeric" })} to ${niceDate(r.end, { month: "long", day: "numeric", year: "numeric" })}. This page updates itself every minute.`;
     drawBoard(); drawRace();
     if (open) loadWorkouts(open);

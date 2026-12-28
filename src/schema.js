@@ -39,6 +39,7 @@ const TABLES = [
     player_id INTEGER NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, note TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS sync_log_player ON sync_log(player_id, at)`,
+  `CREATE TABLE IF NOT EXISTS acceptances (player_id INTEGER PRIMARY KEY, version TEXT NOT NULL, at INTEGER NOT NULL)`,
   // What the last RunGap delivery looked like (names and sizes only), for working out problems
   `CREATE TABLE IF NOT EXISTS sync_detail (player_id INTEGER PRIMARY KEY, at INTEGER NOT NULL, detail TEXT NOT NULL)`,
   // Each player's finished score, so showing the leaderboard doesn't re-score the whole month.

@@ -44,19 +44,6 @@ export async function api(path, { method = "GET", body, raw, auth } = {}) {
 }
 export function say(node, text, bad = false) { node.textContent = text; node.classList.toggle("bad", bad); }
 
-export function rulesText(r) {
-  const p = r.pointsPerMinute, pct = (x) => Math.round(x * 100) + "%";
-  const basis = r.zoneMethod === "max" ? "of your max heart rate" : "of the gap between your resting and max heart rate";
-  return [
-    `Zone 2 earns ${plural(p.zone2, "point")} a minute. Zone 3 and up earns ${plural(p.zone3, "point")} a minute. Anything easier earns nothing.`,
-    `Zone 2 starts at ${pct(r.zone2From)} ${basis}, and zone 3 starts at ${pct(r.zone3From)}. Each minute is scored on its average, the same way for every watch, and each workout is rounded to whole minutes.`,
-    `Up to ${r.capMinutes.weekday / 60} hours a day count on weekdays and ${r.capMinutes.weekend / 60} hours on weekends. Zone 3+ minutes count first, then zone 2, then weight training.`,
-    r.flatStrength && `Weight training is the exception. It earns 1 point a minute at any heart rate, for up to ${r.flatStrengthMinutes} minutes a day.`,
-    "A workout counts for the day it started. If the same session comes in twice, it counts once.",
-    "Workouts added manually are marked with a notch. Tap any workout to see the math, where it came from, and the screenshot if there is one.",
-  ].filter(Boolean);
-}
-
 export const clock = (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 export const SOURCE = { rungap: "RunGap", garmin: "Garmin", file: "Uploaded file", apple: "Health Auto Export", manual: "Manual" };
 

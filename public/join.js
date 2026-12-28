@@ -7,7 +7,8 @@ $("#form").onsubmit = async (e) => {
   e.preventDefault();
   $("#go").disabled = true; say($("#msg"), "Joining");
   try {
-    const { token } = await api("join", { method: "POST", body: { code: $("#code").value, name: $("#name").value, hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value } });
+    const { rules } = await api("rules");
+    const { token } = await api("join", { method: "POST", body: { code: $("#code").value, name: $("#name").value, hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value, accept: $("#accept").checked ? rules.termsVersion : null } });
     location.href = "/add#" + token;
   } catch (err) { say($("#msg"), err.message, true); $("#go").disabled = false; }
 };

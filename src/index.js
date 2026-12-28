@@ -44,6 +44,15 @@ async function requirePlayer(req, env) {
   return player;
 }
 
+const CLOSED = "Entries for this challenge have closed.";
+const isClosed = () => today() > RULES.entriesClose;
+/** For anything that adds or changes a workout. The organizer can still void and correct. */
+async function requireOpenPlayer(req, env) {
+  const player = await requirePlayer(req, env);
+  if (isClosed()) throw new Problem(403, CLOSED);
+  return player;
+}
+
 async function readBytes(req, max = MAX_BODY) {
   if (+(req.headers.get("Content-Length") || 0) > max) throw new Problem(413, "That file is too big.");
   const bytes = new Uint8Array(await req.arrayBuffer());
@@ -151,7 +160,7 @@ async function workoutsOf(env, player, monthOnly) {
 }
 
 async function saveManual(req, env) {
-  const player = await requirePlayer(req, env);
+  const player = await requireOpenPlayer(req, env);
   const b = await readJson(req);
   if (!/^\d{4}-\d\d-\d\d$/.test(b.date || "") || Number.isNaN(Date.parse(b.date)) || b.date > today())
     throw new Problem(400, "Pick today or an earlier date.");
@@ -240,17 +249,26 @@ const routes = {
     } });
   },
 
+  "GET /api/rules": async () => json({ rules: publicRules() }, 200, { "Cache-Control": "public, max-age=60" }),
+
   "POST /api/join": async (req, env) => {
     const body = await readJson(req);
     if (!env.JOIN_CODE) throw new Problem(503, "The organizer hasn't set an invite code yet.");
     if (!(await same(text(body.code, 100), env.JOIN_CODE.trim()))) throw new Problem(403, "That invite code isn't right.");
+    if (isClosed()) throw new Problem(403, CLOSED);
+    if (body.accept !== RULES.termsVersion) throw new Problem(400, "Read and accept the terms to join.");
     const name = text(body.name, 24);
     if (!name) throw new Problem(400, "Enter the name you want on the leaderboard.");
     const hr = heartRates(body);
     const token = random(20);
     try {
-      await env.DB.prepare("INSERT INTO players (name, token_hash, hr_max, hr_rest, created_at) VALUES (?,?,?,?,?)")
-        .bind(name, await sha256(token), hr.hr_max, hr.hr_rest, now()).run();
+      const hash = await sha256(token);
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO players (name, token_hash, hr_max, hr_rest, created_at) VALUES (?,?,?,?,?)")
+          .bind(name, hash, hr.hr_max, hr.hr_rest, now()),
+        env.DB.prepare("INSERT OR REPLACE INTO acceptances (player_id, version, at) SELECT id, ?, ? FROM players WHERE token_hash = ?")
+          .bind(RULES.termsVersion, now(), hash),
+      ]);
     } catch (e) {
       if (/UNIQUE/.test(e.message)) throw new Problem(409, "Someone already joined with that name.");
       throw e;
@@ -287,7 +305,7 @@ const routes = {
 
   // Fix an activity type the watch got wrong. The original stays on record and is shown.
   "POST /api/kind": async (req, env) => {
-    const player = await requirePlayer(req, env);
+    const player = await requireOpenPlayer(req, env);
     const { id, kind } = await readJson(req);
     if (!isKind(kind)) throw new Problem(400, "Pick an activity.");
     await env.DB.batch([
@@ -299,7 +317,7 @@ const routes = {
   "POST /api/manual": saveManual,
 
   "POST /api/manual/delete": async (req, env) => {
-    const player = await requirePlayer(req, env);
+    const player = await requireOpenPlayer(req, env);
     const id = String((await readJson(req)).id);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM proofs WHERE id = (SELECT proof_id FROM workouts WHERE player_id=? AND ext_id=? AND voided IS NULL)").bind(player.id, id),
@@ -311,7 +329,7 @@ const routes = {
 
   // .fit or Garmin .zip, from the upload button or garmin_sync.py
   "POST /api/ingest/file": async (req, env) => {
-    const player = await requirePlayer(req, env);
+    const player = await requireOpenPlayer(req, env);
     const bytes = await readBytes(req);
     let w;
     try { w = parseFit(await openFit(bytes), RULES.timezone); }
@@ -325,7 +343,7 @@ const routes = {
 
   // Health Auto Export posts here (backup route)
   "POST /api/ingest/health": async (req, env) => {
-    const player = await requirePlayer(req, env);
+    const player = await requireOpenPlayer(req, env);
     const workouts = parseHealthExport(await readJson(req));
     if (!workouts) throw new Problem(400, "No workouts found. Set the data type to Workouts and the format to JSON.");
     if (workouts.length) await env.DB.batch([...workouts.slice(0, 200).map((w) => saveWorkout(env, player, w)), touch(env, player.id)]);
@@ -340,6 +358,8 @@ const routes = {
       const { results } = await env.DB.prepare(
         `SELECT p.id, p.name, p.hr_max, p.hr_rest, COUNT(w.ext_id) AS workouts, MAX(w.updated_at) AS updated,
                 COALESCE(SUM(w.source='manual'), 0) AS manual,
+                (SELECT version FROM acceptances a WHERE a.player_id = p.id) AS termsVersion,
+                (SELECT at FROM acceptances a WHERE a.player_id = p.id) AS termsAt,
                 (SELECT note FROM sync_log l WHERE l.player_id = p.id AND l.ok = 0
                    AND l.at >= COALESCE((SELECT MAX(at) FROM sync_log g WHERE g.player_id = p.id AND g.ok = 1), 0)
                  ORDER BY at DESC LIMIT 1) AS problem
@@ -373,7 +393,7 @@ const routes = {
       return json({ rows });
     }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }
@@ -388,6 +408,10 @@ async function rungap(req, env, url) {
   const c = player && (await credentials(await serverSecret(env), player));
   if (!c || !(await same(url.pathname, c.path))) throw new Problem(401, "That upload address isn't valid. Copy it again from your page.");
   if (req.method !== "POST") return json({ ok: true }); // in case the app checks the address first
+  if (isClosed()) {
+    await logSync(env, player, false, CLOSED);
+    throw new Problem(403, CLOSED);
+  }
   const bytes = await readBytes(req);
   if (!(await signatureOk(req.headers.get("X-RunGap-HMAC-SHA256"), c.passkey, bytes))) {
     await logSync(env, player, false, "The passkey didn't match. Copy it again from this page into RunGap.");

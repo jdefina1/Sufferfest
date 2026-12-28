@@ -1,0 +1,310 @@
+// The terms and conditions. Every number comes from src/rules.js, so the terms can't drift from
+// the scoring. Change a rule and the wording follows; change what a clause means and bump
+// termsVersion in rules.js.
+//
+// Format: "# Heading" starts an article, "- " a clause, "  * " a sub-clause.
+// "[name]" at the start of a clause labels it and {{name}} anywhere refers to its number.
+import { dateRange, isWeekend, niceDate } from "./common.js";
+
+const long = (d) => niceDate(d, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const pct = (x) => Math.round(x * 100) + "%";
+const hrs = (min) => `${min / 60} hours`;
+const pts = (n) => (n === 1 ? "1 Point" : `${n} Points`);
+
+export function termsText(r) {
+  const days = dateRange(r.start, r.end), ends = days.filter((d) => isWeekend(d, r)).length, week = days.length - ends;
+  const wd = r.capMinutes.weekday, we = r.capMinutes.weekend, z2 = r.pointsPerMinute.zone2, z3 = r.pointsPerMinute.zone3, lift = r.flatStrengthMinutes;
+  const best = (week * wd + ends * we) * z3;
+  const extra = r.extraWeekendDays.length
+    ? `The following dates also receive the Weekend Cap: ${r.extraWeekendDays.map(long).join("; ")}. No other holiday does.`
+    : "Public holidays that fall on a weekday, including New Year's Day and Martin Luther King Jr. Day, are Weekdays. A day off work is not a Weekend Day. A Friday that feels like a Saturday is a Friday.";
+  return `
+# Preamble and acceptance
+- These Terms and Conditions (the "Terms") govern ${r.title} (the "Challenge"), a fitness competition among friends. They are long on purpose. Nearly every clause exists because somebody, at some point, was going to argue about it.
+- [accept] A person accepts these Terms by ticking the box when joining. The Site records the version accepted and the time. Not having read the Terms is not a defense, a mitigating circumstance, or a personality.
+- These Terms were available to every Participant before that Participant joined. An objection to a rule that could have been raised before joining, and was not, is waived.
+- These are house rules for a friendly competition. They are written like a contract because precision settles arguments, not because anyone intends to go to court. Nobody should.
+- Where the short explanations elsewhere on the Site differ from these Terms, these Terms win. Where these Terms differ from how the Site actually scores a workout, see {{bug}}.
+
+# Definitions
+- "Organizer" means the person running the Challenge, who holds the organizer key to the Site.
+- "Participant" means a person who has joined through the Site, accepted these Terms, and not withdrawn or been removed. The Organizer may also be a Participant.
+- "Site" means the Challenge website, including the Leaderboard, Feed, Add and Info pages.
+- "Contest Period" means ${long(r.start)} through ${long(r.end)}, both included.
+- "Contest Time" means the time in the ${r.timezone} time zone, whatever a Participant's own clock, phone or mood says.
+- "Workout" means one recording of Eligible Activity with a start and an end, or one Manual Entry.
+- "Synced Workout" means a Workout that reaches the Site as data from a device or app, by any route other than a Manual Entry.
+- "Manual Entry" means a Workout added by filling in the form on the Add page, whether the numbers came from an AI, a screenshot, or a Participant's own reading.
+- "Zone 2" and "Zone 3+" have the meanings given in {{zones}}. "Zone 3+" includes every intensity above Zone 3. There is no bonus for Zone 4, Zone 5, or seeing stars.
+- "Zone Minutes" means minutes in Zone 2 or Zone 3+.
+- "Weight Training" has the meaning given in {{lifting}}.
+- "Daily Cap" means the limit in {{cap}}. "Weekend Cap" means the Daily Cap for a Weekend Day.
+- "Weekend Day" means a Saturday or Sunday, and any date listed in {{holidays}}. Every other day is a "Weekday".
+- "Point" means a unit of score with no cash value, no exchange value, and an unreasonable amount of emotional value.
+- "Group Chat" means the group conversation the Organizer uses for the Challenge.
+- "Void" means to mark a Workout as scoring nothing. A Voided Workout stays visible with the reason.
+- "Including" means "including but not limited to". Examples are examples, not complete lists.
+
+# Joining
+- The Challenge is by invitation. An invite code may not be passed on without the Organizer's agreement.
+- One person, one entry. Nobody may hold two entries, share an entry, or compete as a team, a couple, or a dog.
+- A Participant must be an adult, or have a parent or guardian's permission and the Organizer's agreement.
+- Each Participant needs a name on the Leaderboard by which the others can recognize them. The Organizer may require a different name if it is misleading, offensive, or impersonates another Participant.
+- [late] A person may join after the Contest Period starts. Workouts from earlier in the Contest Period count if they are Eligible Activity and can be synced or evidenced like anyone else's. There is no head start, handicap, prorating or sympathy adjustment for joining late.
+- Nobody may join after the entry deadline in {{deadline}}.
+- A personal link is a login. A Participant is responsible for what is done with it. If it leaks, the Participant must tell the Organizer, who can replace it. Replacing it also disconnects RunGap until it is set up again.
+- A Participant may withdraw at any time by telling the Organizer. Removal deletes that Participant's workouts and cannot be undone. A Participant who rejoins starts from whatever can be synced or evidenced again.
+
+# The Contest Period and the calendar
+- [day] A Workout belongs to the calendar day on which it started. The whole Workout counts toward that day, even if it ends on the next one.
+- It follows that:
+  * a Workout that starts at 11:50 PM on the day before the Contest Period counts for nothing, including the part after midnight;
+  * a Workout that starts at 11:50 PM on the last day counts in full, including the part after midnight;
+  * a Workout that starts on a Friday night and runs into Saturday is subject to the Weekday cap; and
+  * a Workout that starts on a Sunday night and runs into Monday is subject to the Weekend Cap.
+- [tz] The start day of a Synced Workout is the local date where the Workout took place, if the recording says what that was. If it does not, the date in Contest Time is used.
+- For a Manual Entry, the start day is the date entered, which must be the local date where the Workout took place. The entry should be made while the Participant's phone or computer is set to that same time zone, since the Site uses the device's clock to match it against Synced Workouts.
+- The Site will not accept a Manual Entry dated later than today in Contest Time. A Participant who is ahead of Contest Time may need to wait a few hours. This costs nothing, since late entry is allowed under {{deadline}}.
+- A Participant who crosses time zones does not gain or lose a day. If travel produces two sessions on the same local date, they share one Daily Cap. If crossing the date line causes a date to be skipped or repeated, no replacement day is given and no second cap is created.
+- Workouts dated outside the Contest Period may appear on a Participant's own Add page as tests. They never score.
+- "Today" and "This week" on the Leaderboard use Contest Time. Weeks run Monday to Sunday. These views are for fun. Only the Month total decides the Challenge.
+
+# Heart rates and zones
+- [zones] Zones are set by heart rate reserve, which is the gap between a Participant's resting and maximum heart rate:
+  * Zone 2 starts at resting heart rate plus ${pct(r.zone2From)} of the gap; and
+  * Zone 3+ starts at resting heart rate plus ${pct(r.zone3From)} of the gap.
+- Each starting point is rounded to the nearest whole beat. A minute exactly on a starting point is in the higher zone. For example, a maximum of 190 and a resting rate of 50 gives Zone 2 from ${Math.round(50 + 140 * r.zone2From)} and Zone 3+ from ${Math.round(50 + 140 * r.zone3From)}.
+- These are the only zones that matter. Zones shown by a watch, an app, a treadmill, a coach, a lab or a wall poster are irrelevant, even if they are better, more scientific, or cost money.
+- [honest] A Participant must enter their heart rates honestly:
+  * maximum heart rate is the highest rate the Participant has reliably recorded, or, if unknown, the Site's estimate from age; and
+  * resting heart rate is the recent typical figure from the Participant's watch or app, or measured at rest. It is not the reading taken after coffee, on a call, or while reading these Terms.
+- Understating a maximum or a resting heart rate lowers the zones and is an advantage. Doing it on purpose is cheating under {{cheating}}.
+- [lock] A Participant may change their own heart rates until the Contest Period begins in Contest Time. After that they are locked, and only the Organizer can change them. A Participant who joins later is locked from the moment of joining.
+- The Organizer may correct a Participant's heart rates during the Challenge if:
+  * they contain a typing mistake;
+  * a credible recording shows the real maximum is higher than the one entered; or
+  * they were not entered in line with {{honest}}.
+- [rescore] A correction applies to the whole Contest Period, not only from that day on. Every one of that Participant's Synced Workouts is scored again with the new zones, and Points may go up or down.
+- Manual Entries hold minutes already sorted into zones, so a correction does not change them automatically. After a correction the Participant must remove and re-enter any Manual Entry whose minutes would be different.
+- Getting fitter during the month, and so having a lower resting heart rate, is not grounds for a correction. Congratulations.
+- [medical] A Participant whose heart rate is affected by medication, pregnancy, a health condition or a device such as a pacemaker may ask the Organizer privately for suitable heart rates. The Organizer will not share the reason. The heart rates themselves are visible in effect, because everyone's zone cutoffs are shown.
+
+# Eligible Activity
+- "Eligible Activity" means deliberate physical exercise by the Participant, in the Participant's own body, recorded as a workout.
+- If it is deliberate exercise and the heart rate is in the zone, the kind of activity does not matter. Running, cycling, swimming, skiing, hiking, walking, rowing, climbing, surfing, dancing, team sports, yoga, pickleball and chasing children on purpose are all eligible.
+- Exercise that is also useful is eligible if it is recorded as a workout, including commuting on foot or by bike, shoveling snow, moving furniture and yard work.
+- E-bikes, indoor trainers, treadmills and pulled sleds are eligible. Heart rate already accounts for how much help the machine gave.
+- [notexercise] The following are not Eligible Activity, whatever the heart rate:
+  * saunas, steam rooms, hot tubs, hot weather, cold plunges and fevers;
+  * caffeine, nicotine, alcohol, medication or any other substance;
+  * stress, anger, fear, public speaking, job interviews, video games, horror films, sporting events watched from a seat, and this Challenge's standings;
+  * riding as a passenger, or driving a car, motorcycle, boat, snowmobile or other powered vehicle;
+  * chairlifts, gondolas, lodge time and lines, although {{breaks}} applies to short ones inside a recording;
+  * sleep, including vigorous dreams;
+  * intimate activity of any kind, regardless of duration or effort. Nobody wants to audit the screenshot; and
+  * leaving a workout running through ordinary daily life to collect stray minutes.
+- [breaks] A recording may include ordinary short breaks such as traffic lights, water, a chairlift, or waiting for a friend. Heart rate decides whether those minutes count, except in Weight Training, where {{liftingrest}} applies. A recording that is mostly not exercise is not a Workout.
+- A device must be worn by the Participant during the Participant's own effort. Putting it on another person, an animal, a metronome or a drill is cheating, however funny.
+- A warm-up and cooldown are part of the Workout. They count for whatever zone they are in, which is often none.
+
+# Recording
+- Workouts must be recorded with a device that measures heart rate continuously. Any brand is allowed. Chest straps, arm bands and wrist sensors are all allowed.
+- [nohr] Outside Weight Training, no heart rate means no Points. Pace, distance, power, calories, step count, perceived effort, sweat and witnesses are not substitutes. Neither is an estimate based on a similar Workout.
+- If a device dies or loses signal partway, the part it recorded counts. The missing part does not, unless another device recorded it. This is sad, and it is also the rule.
+- A Participant who forgets to start a workout may use heart rate their device recorded in the background, as a Manual Entry with a screenshot showing the readings for that time.
+- A Participant who forgets to stop a workout must not benefit. If the extra time earned Points, the Participant must ask the Organizer to Void the Workout and may add the real portion as a Manual Entry.
+- [bad] Sensors make mistakes, including locking onto running cadence or spiking in the cold. A Participant who sees that a recording is plainly wrong in their favor must say so. The Organizer may Void it, and the Participant may add a corrected Manual Entry if reliable evidence exists.
+- Readings that are too low are not corrected by estimate. If a second device recorded the same session properly, that recording may be used.
+- Wearing two devices is allowed. Submitting both to keep whichever scores higher is not. The more reliable recording should be submitted, and a chest strap is presumed more reliable than a wrist.
+- Workouts may not be edited to change heart rate, start time, length or type before they are sent, except to trim time that was not part of the Workout.
+
+# How minutes are scored
+- A Synced Workout is scored by clock minutes. For each one, the Site averages all heart rate readings that fall inside the Workout, rounds that average to a whole beat, and gives the minute to the matching zone.
+- A minute with at least one valid reading is scored on that reading or readings. A minute with none, such as during a pause, counts for nothing. Readings below 30 or above 240 beats a minute are ignored.
+- The first and last minutes of a Workout count only for the seconds that were part of it.
+- [round] Each Workout is rounded to whole minutes: Zone 3+ to the nearest minute, then Zone Minutes in total to the nearest minute, with Zone 2 taking the difference. No other rounding is applied, and nobody is owed the leftover seconds.
+- A Zone 2 minute earns ${pts(z2)}. A Zone 3+ minute earns ${pts(z3)}. A minute easier than Zone 2 earns nothing and uses up none of the Daily Cap.
+- There is no bonus for distance, elevation, speed, streaks, weather, early mornings, personal records, races or suffering. The name of the Challenge does not create an entitlement.
+- Because each minute is scored on its average, very short efforts may average into a lower zone. This affects everyone equally.
+
+# Weight Training
+- [lifting] "Weight Training" means a session made up mainly of resistance exercise in sets with rest between them, using free weights, machines, cables, bands, kettlebells or bodyweight. It includes strength training, lifting, powerlifting, bodybuilding, and anything a device calls "strength".
+- Weight Training earns 1 Point a minute at any heart rate, for up to ${lift} minutes a day in total across all Weight Training that day. It never earns the Zone 3+ rate, even if the heart rate got there.
+- Minutes of Weight Training that count also use up the Daily Cap.
+- [liftingrest] Time runs from the start to the end of the recording, including normal rest between sets. It does not include travel, changing, long conversations, or guarding a bench.
+- Weight Training does not need heart rate data. It still needs a recording or, for a Manual Entry, evidence of when and how long under {{evidence}}.
+- Unused Weight Training minutes do not carry over to another day.
+- [hybrid] For sessions that are partly lifting and partly something else:
+  * if they were recorded separately, each is scored as what it was;
+  * if they were recorded together, the whole recording is whichever took up more of the time;
+  * circuit training, CrossFit and high-intensity interval training count as HIIT and score on heart rate only if the Participant was moving for most of the session. Otherwise they are Weight Training; and
+  * a lift does not become HIIT because the rests were short, the music was loud, or the heart rate was high.
+- If either the app or the recording describes a session as Weight Training, the Site treats it as Weight Training.
+
+# The Daily Cap
+- [cap] No more than ${hrs(wd)} (${wd} minutes) can count on a Weekday, and no more than ${hrs(we)} (${we} minutes) on a Weekend Day. The cap limits minutes, not Points.
+- It follows that the most anyone can score is ${(wd * z3).toLocaleString("en-US")} Points on a Weekday, ${(we * z3).toLocaleString("en-US")} on a Weekend Day, and ${best.toLocaleString("en-US")} over the Contest Period's ${week} Weekdays and ${ends} Weekend Days. Please do not try.
+- [holidays] ${extra}
+- The Daily Cap applies to the whole day, with every Workout pooled together. Splitting a session up, or joining sessions together, makes no difference to the cap.
+- [order] If a day's minutes exceed the Daily Cap, they count in this order until it is full:
+  * first, all Zone 3+ minutes;
+  * then, all Zone 2 minutes; and
+  * last, Weight Training minutes, up to their own limit.
+- Within each step, the minutes of the Workout that started earlier count first. This decides only which Workout shows the Points. It does not change the day's total.
+- A Workout's Points may therefore go down when a harder Workout is added on the same day. The day's total does not go down as a result.
+- Unused cap does not carry over, cannot be banked, borrowed, traded or donated, and is not refunded for illness, travel, work, weddings or hangovers.
+
+# Duplicates and overlaps
+- [dupes] The same session counts once, however many times or ways it arrives. Two Workouts are treated as the same session if they overlap by more than half the length of the shorter one.
+- When that happens, the Site keeps one copy, in this order of preference:
+  * a Synced Workout that scores Points over any other copy;
+  * then, a copy labeled Weight Training; and
+  * then, the copy that scores more.
+- Overlaps of half or less both count automatically. If that means the same minutes scored twice, the Participant must tell the Organizer, who may Void one of them.
+- Sending the same Synced Workout again updates it and does not add a second one.
+- A Participant should connect only one source to RunGap. Connecting several creates duplicates, and any mess that results is the Participant's to report.
+- Doing two things at once is one Workout. A person cannot earn Points for cycling and rowing at the same time.
+
+# Manual Entries
+- Manual Entries are equal to Synced Workouts for scoring. They are marked "Manual" everywhere because they rest on trust.
+- The Participant is responsible for the numbers, even if an AI read them. "The AI said so" is an explanation, not a defense. The Participant must compare the numbers with the screenshot before adding them.
+- Zone Minutes must be worked out from a heart rate chart or readings, using the Participant's own zones on the Site. Zone totals from a watch or app may be used only if their ranges match those zones exactly.
+- [evidence] A Participant must keep evidence for each Manual Entry until the results are final. Good evidence is a screenshot showing the heart rate chart with readable axes, the date, the start time and the length. For Weight Training, the date, the start time and the length are enough.
+- Attaching the screenshot when adding the Workout is recommended, not required. A Participant who does not attach one accepts the risk in {{noevidence}}.
+- The Site shows how each Manual Entry was made, whether AI-read numbers were edited, when it was added, and any screenshot. Editing is not suspicious in itself. Fixing a misreading is encouraged.
+- A Manual Entry cannot be edited after it is added. The Participant may remove it and add a new one, unless it has been Voided.
+- [tolerance] Reading a chart is imprecise. A Manual Entry stands if its Zone 2 and Zone 3+ minutes are each within 5 minutes or 10% of what the evidence shows, whichever is more. Consistently landing at the generous end of that range is not imprecision.
+- If a Workout first added manually later syncs, the Synced Workout takes over under {{dupes}}, even if it scores less.
+
+# Activity types
+- Every Workout needs the type that best describes it. The type matters only because Weight Training is scored differently.
+- A Participant must correct a type that is wrong in a way that affects Points, in either direction. The Site shows the original type next to the correction.
+- Changing a type to gain Points the session did not earn is cheating under {{cheating}}.
+- If no type fits, "Other workout" is always acceptable.
+
+# Deadlines
+- Workouts may be added at any time during the Contest Period, in any order, and as late as the entry deadline. There is no penalty for being late within it.
+- [deadline] The entry deadline is the end of ${long(r.entriesClose)}, in Contest Time. After that the Site refuses new Workouts, removals and type changes from Participants, from every route.
+- A sync that failed, a phone that died, an app that did not open, or a subscription that lapsed does not extend the deadline. A Participant should check the Add page before it passes and use a Manual Entry if anything is missing.
+- The deadline is extended only if the Site itself was unavailable for more than 6 hours in the final 24. The extension is 24 hours, for everyone, announced in the Group Chat.
+- [disputedeadline] The dispute deadline is the end of ${long(r.disputesClose)}, in Contest Time.
+- Standings are provisional until the Organizer declares them final, which happens after the dispute deadline and once open disputes are decided. Taking a victory lap before then is at the Participant's own risk.
+
+# Winning
+- The winner is the Participant with the most Points for the Contest Period when results are final.
+- [ties] If Participants are tied for first, the winner is the one with, in this order:
+  * more Zone 3+ minutes counted;
+  * then, more days with at least 1 Point;
+  * then, fewer Manual Entries counted; and
+  * if still tied, they share the win and must be gracious about it.
+- Ties for any other place are shared. The Leaderboard shows tied Participants in the same place and does not apply {{ties}} itself. The Organizer does.
+- If the winner is removed or disqualified, everyone below moves up.
+- [prizes] There is no prize, entry fee, pot or stake unless the Organizer announced one in the Group Chat before the Contest Period began, including how it is paid out. Otherwise the reward is winning.
+- Side bets are private matters between the people who made them. The Organizer does not hold, enforce or want to hear about them.
+
+# Disputes
+- [dispute] Any Participant may dispute a Workout, a set of heart rates or a decision by raising it with the Organizer, in the Group Chat or privately. A dispute must say which Workout or matter it is about and what is wrong with it. "This feels off" is a feeling.
+- A dispute must be raised before the deadline in {{disputedeadline}}. After that, results stand, except where cheating under {{cheating}} is discovered later.
+- The Participant whose Workout is disputed has 48 hours from being asked to provide evidence. The Organizer may allow more time for a good reason.
+- [noevidence] If a Manual Entry is disputed and no reasonable evidence is provided in time, it will be Voided. This is not a finding of dishonesty.
+- If evidence shows different numbers, and the difference is outside {{tolerance}}, the entry is Voided and may be added again with the right numbers, even if the entry deadline has passed. The Organizer will make that possible.
+- A Synced Workout is presumed correct. The person disputing it must point to something specific, such as impossible readings, a wrong type, or activity listed in {{notexercise}}.
+- The Organizer decides disputes, should give a short reason, and may ask others for their views. The decision is final.
+- [conflict] The Organizer does not decide disputes about the Organizer's own Workouts or heart rates. Those are decided by a majority vote of the other Participants who choose to vote within 48 hours. If the vote is tied, the Workout stands.
+- The same matter may be disputed once, unless new evidence appears. Repeating the argument louder is not new evidence.
+- [objections] A complaint about a rule, rather than about how it was applied, will be noted, appreciated, and saved for next year. It does not pause, reopen or change anything this year.
+- A dispute does not suspend the Challenge, the clock or the Daily Cap.
+- Voided Workouts can be restored if the decision was mistaken.
+
+# Fair play
+- [cheating] Cheating means gaining Points, or taking them from somebody else, through deliberate dishonesty. It includes false heart rates, invented or altered evidence, someone else's effort, knowingly mislabeled Workouts, repeated knowing double counting, using another person's link, and tampering with the Site.
+- An honest mistake is not cheating. A Participant who reports their own mistake will have it fixed with no penalty, and is entitled to feel superior about it.
+- Finding a gap in the rules is not cheating. The Organizer may still decide that a Workout made only to exploit a gap, against the plain purpose of the Challenge, does not count. That purpose is to reward consistent, honest effort.
+- For cheating, the Organizer may do any of the following, in proportion to what happened:
+  * Void the Workout;
+  * Void every Manual Entry by that Participant that lacks evidence;
+  * remove the Participant from the Challenge; and
+  * bring it up at gatherings for years.
+- Participants should be decent to each other. Trash talk is encouraged. Harassment, and comments about anyone's body, weight or health, are not.
+- Every Participant is expected to audit their friends in good faith and to be audited without drama.
+
+# The Site and other services
+- The Site is provided as it is. It may be slow, wrong or unavailable. The Organizer will make a reasonable effort to fix problems but does not promise to.
+- [bug] If the Site scores something differently from these Terms, the Terms describe the intended result. The Organizer will fix the Site and score the whole Contest Period again for everyone, whoever it helps or hurts.
+- Participants must report errors they notice, including ones in their favor.
+- RunGap, Health Auto Export, Garmin, Apple, any AI app and other services belong to other companies. Their prices, outages, changes and mistakes are not the Organizer's responsibility.
+- Participants pay for their own apps, subscriptions, devices and memberships, and are responsible for cancelling anything that renews. Nothing is reimbursed.
+- If a sync route stops working, Participants must use another route or Manual Entries. A Participant is never owed Points for a Workout that did not reach the Site by the entry deadline.
+- If the Site loses data, Workouts will be restored from the most recent backup, and Participants may add anything missing again. The entry deadline will be extended as reasonable.
+- Participants may not probe, overload, scrape or attack the Site, or try to open anyone else's private page.
+
+# Privacy
+- The Site stores each Participant's name, maximum and resting heart rate, acceptance of these Terms, and, for each Workout, its type, title, time, length and the number of seconds spent at each heart rate. It also stores any screenshots attached, and a short log of recent RunGap uploads for fixing problems.
+- The Site does not store location, routes or a minute-by-minute heart rate trace. Files sent by RunGap or uploaded may contain a route. The Site ignores it and does not keep the file.
+- Anyone with the Site's address can see names, zone cutoffs, Workouts and their times, and attached screenshots. Participants should assume other people may see them and crop screenshots accordingly.
+- The Organizer can also see maximum and resting heart rates and Workout titles, and can download all Workouts as a backup.
+- Participants should not share others' information from the Site outside the group without asking.
+- A screenshot pasted into an AI app is handled under that app's own terms. Nobody is required to use one.
+- A Participant may ask to have their data removed at any time. Doing so during the Challenge ends their participation.
+
+# Health and responsibility
+- [risk] Exercise carries risk of injury, illness and, rarely, death. Each Participant chooses to take part, decides what is safe for their own body, and accepts that risk.
+- Anyone with a health condition, an injury, a pregnancy, or doubts should speak to a doctor before taking part.
+- Participants should stop and get medical help for chest pain, fainting, severe breathlessness or anything else alarming. No number of Points is worth it, and nobody will respect the score.
+- The caps are limits, not targets. Reaching the Daily Cap every day would be unwise for almost everyone.
+- Nobody should train through illness or injury to keep up, and nobody may pressure someone else to.
+- Points are not awarded for days missed through sickness, injury, travel, work, childbirth, bereavement or acts of nature. The Organizer regrets this, sincerely, in every case.
+- Participants are responsible for their own safety and conduct outdoors, on roads, in water, on snow and in gyms, including following local laws and rules. Checking the Leaderboard while moving is discouraged.
+- To the extent the law allows, the Organizer and other Participants are not responsible for injury, loss, damage or cost arising from taking part.
+
+# The Organizer
+- The Organizer may Void and restore Workouts, correct heart rates, replace links, remove Participants for good reason, and decide anything these Terms leave open.
+- The Organizer cannot use the Site to add Points, change a Workout's minutes, or enter Workouts for anyone else.
+- When the Organizer competes, the same rules apply to the Organizer as to everyone else, and {{conflict}} covers disputes about them.
+- The Organizer should announce corrections to a Participant's heart rates in the Group Chat, without giving any private reason under {{medical}}.
+- If the Organizer cannot continue, they may appoint a replacement. If they do not, the Participants may choose one by majority vote.
+- The Organizer is an unpaid volunteer and should be thanked at least once.
+
+# Changes and cancellation
+- [changes] Once the Contest Period begins, the rules will not change, except to:
+  * fix a genuine mistake, contradiction or bug;
+  * settle a situation these Terms do not cover;
+  * deal with a safety problem; or
+  * make a change every Participant agrees to.
+- Any change will be announced in the Group Chat with the reason, and applies to everyone for the whole Contest Period unless that would be plainly unfair.
+- A change that happens to help or hurt a particular Participant is not invalid for that reason.
+- The Challenge may be paused, shortened or cancelled for something serious, such as a disaster, a widespread outage, or a safety concern. If it is shortened, the standings on the last full day decide it.
+
+# Interpretation
+- Headings and jokes are for convenience. Jokes do not limit the clauses they appear in.
+- If two clauses conflict, the more specific one wins. If neither is more specific, the later one wins.
+- If a situation is not covered, the Organizer decides it by asking what these Terms would most likely have said, and that decision applies to every similar case.
+- Ambiguity is resolved in favor of the reading that treats all Participants alike. It is not resolved in favor of whoever noticed it.
+- If part of these Terms turns out to be invalid, the rest stays in force.
+- Not enforcing a rule once does not cancel it.
+- Last year's rules, scores, customs and grievances have no effect on this year's Challenge.
+- These Terms, version ${r.termsVersion}, are the whole agreement about the Challenge. Anything said at a bar is not part of them.
+`;
+}
+
+/** [{n, title, clauses: [{n, text, subs: []}]}], with every {{reference}} filled in. */
+export function parseTerms(source) {
+  const articles = [], labels = {};
+  for (const line of source.split("\n")) {
+    const article = articles.at(-1);
+    if (line.startsWith("# ")) articles.push({ n: String(articles.length + 1), title: line.slice(2), clauses: [] });
+    else if (line.startsWith("- ")) {
+      const [, label, text] = /^- (?:\[(\w+)\] )?(.+)$/.exec(line);
+      const n = `${article.n}.${article.clauses.length + 1}`;
+      if (label) { if (labels[label]) throw new Error("Two clauses are labeled " + label); labels[label] = n; }
+      article.clauses.push({ n, text, subs: [] });
+    } else if (line.startsWith("  * ")) article.clauses.at(-1).subs.push(line.slice(4));
+    else if (line.trim()) throw new Error("Can't read this line of the terms: " + line);
+  }
+  const fill = (t) => t.replace(/\{\{(\w+)\}\}/g, (_, label) => {
+    if (!labels[label]) throw new Error("No clause is labeled " + label);
+    return "clause " + labels[label];
+  });
+  for (const a of articles) for (const c of a.clauses) { c.text = fill(c.text); c.subs = c.subs.map(fill); }
+  return articles;
+}

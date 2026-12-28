@@ -43,7 +43,7 @@ const total = async (name) => (await call("/api/board")).players.find((p) => p.n
 let ann, rg;
 test("join, then sync a run and a lift through RunGap", async () => {
   assert.equal((await call("/api/join", { body: { code: "wrong", name: "Ann", hr_max: 190, hr_rest: 50 } })).status, 403);
-  ann = (await call("/api/join", { body: { code: "code", name: "Ann", hr_max: 190, hr_rest: 50 } })).token;
+  ann = (await call("/api/join", { body: { code: "code", name: "Ann", hr_max: 190, hr_rest: 50, accept: "1.0" } })).token;
   rg = (await call("/api/me", { token: ann })).rungap;
   assert.equal(await total("Ann"), 0);
   assert.equal((await send(rg, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 160 }))).status, 200);
@@ -86,7 +86,7 @@ test("every kind of change reaches the leaderboard", async () => {
 });
 test("players can't change heart rates after the start, or touch anyone else's workouts", async () => {
   assert.equal((await call("/api/me", { token: ann, body: { hr_max: 150, hr_rest: 50 } })).status, 403);
-  const bob = (await call("/api/join", { body: { code: "code", name: "Bob", hr_max: 180, hr_rest: 60 } })).token;
+  const bob = (await call("/api/join", { body: { code: "code", name: "Bob", hr_max: 180, hr_rest: 60, accept: "1.0" } })).token;
   const run = (await call("/api/me", { token: ann })).workouts[0];
   await call("/api/kind", { token: bob, body: { id: run.id, kind: "yoga" } });
   await call("/api/manual/delete", { token: bob, body: { id: run.id } });
@@ -100,7 +100,7 @@ test("unchanged scores aren't worked out again", async () => {
   assert.equal(env.DB.prepare.count - before, 1);
 });
 test("a rule change re-scores everyone, a few at a time", async () => {
-  for (let i = 0; i < 8; i++) await call("/api/join", { body: { code: "code", name: "P" + i, hr_max: 180, hr_rest: 60 } });
+  for (let i = 0; i < 8; i++) await call("/api/join", { body: { code: "code", name: "P" + i, hr_max: 180, hr_rest: 60, accept: "1.0" } });
   env.DB.raw.exec("UPDATE scores SET rules_key = 'old rules'");
   let b, tries = 0;
   do { b = await call("/api/board"); tries++; } while (b.catchingUp && tries < 10);
@@ -109,7 +109,7 @@ test("a rule change re-scores everyone, a few at a time", async () => {
   assert.equal(b.players[0].total, 90);
 });
 test("the feed groups by day, newest first, and pages back", async () => {
-  const cat = (await call("/api/join", { body: { code: "code", name: "Cat", hr_max: 190, hr_rest: 50 } })).token;
+  const cat = (await call("/api/join", { body: { code: "code", name: "Cat", hr_max: 190, hr_rest: 50, accept: "1.0" } })).token;
   const c = (await call("/api/me", { token: cat })).rungap;
   for (const d of ["04", "05", "06", "07", "08", "18"]) await send(c, makeFit({ start: at(`2027-01-${d}T12:00:00-08:00`), seconds: 600, bpm: 160 }));
   await send(c, makeFit({ start: at("2027-01-18T12:01:00-08:00"), seconds: 580, bpm: 160 })); // a second copy
@@ -131,6 +131,28 @@ test("the feed groups by day, newest first, and pages back", async () => {
 test("the export has every workout", async () => {
   const { rows } = await call("/api/admin", { token: "admin", body: { action: "export" } });
   assert.deepEqual(rows.map((r) => [r.name, r.type, r.points]), [["Ann", "Run", 60], ["Ann", "Weight training", 30]].sort((a, b) => rows.findIndex((r) => r.type === a[1]) - rows.findIndex((r) => r.type === b[1])));
+});
+test("joining needs the current terms, and the organizer can see who accepted", async () => {
+  const body = { code: "code", name: "Zed", hr_max: 190, hr_rest: 50 };
+  assert.equal((await call("/api/join", { body })).status, 400);
+  assert.equal((await call("/api/join", { body: { ...body, accept: "0.1" } })).status, 400);
+  const { players } = await call("/api/admin", { token: "admin", body: { action: "list" } });
+  assert.ok(players.every((p) => p.termsVersion === "1.0" && p.termsAt > 0));
+});
+test("after the entry deadline every route is closed to players, but not to the organizer", async () => {
+  const was = Date.now;
+  const fit = makeFit({ start: at("2027-01-30T07:00:00-08:00"), seconds: 600, bpm: 160 });
+  Date.now = () => Date.parse("2027-02-03T07:59:00Z"); // 11:59 PM on February 2 in California
+  assert.equal((await send(rg, fit)).status, 200);
+  Date.now = () => Date.parse("2027-02-03T08:01:00Z");
+  const run = (await call("/api/me", { token: ann })).workouts[0];
+  assert.equal((await send(rg, fit)).status, 403);
+  for (const [path, body] of [["/api/manual", { kind: "run" }], ["/api/kind", { id: run.id, kind: "yoga" }], ["/api/manual/delete", { id: run.id }], ["/api/ingest/file", fit], ["/api/ingest/health", { data: { workouts: [] } }],
+    ["/api/join", { code: "code", name: "Late", hr_max: 190, hr_rest: 50, accept: "1.0" }]])
+    assert.equal((await call(path, { token: ann, body })).status, 403, path);
+  const id = (await call("/api/board")).players.find((p) => p.name === "Ann").id;
+  assert.equal((await call("/api/admin", { token: "admin", body: { action: "void", id, workout: run.id, reason: "x" } })).status, 200);
+  Date.now = was;
 });
 test("replacing a link shuts off the old link and the old RunGap address", async () => {
   const id = (await call("/api/board")).players[0].id;
