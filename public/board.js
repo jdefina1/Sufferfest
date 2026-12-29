@@ -52,6 +52,9 @@ function drawBoard() {
   const hadFocus = document.activeElement?.dataset?.id;
   list.classList.toggle("unranked", !players.some((p) => p.total)); // no numbers yet, so no gap for them
   let last = null, place = 0;
+  // Your total in this view, so everyone above you can show how far ahead they are. null for the organizer.
+  // At 0 the gap would just repeat their score, so it isn't shown.
+  const myTotal = players.find((p) => p.id === data.me)?.total ?? null;
   list.replaceChildren(...players.map((p, i) => {
     if (p.total !== last) { place = i + 1; last = p.total; }
     const t = p.days[r.today]?.points;
@@ -62,12 +65,14 @@ function drawBoard() {
     }));
     const isOpen = open === p.id;
     const sub = [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ");
-    return el("li", {},
+    return el("li", { class: p.id === data.me ? "mine" : null },
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; drawBoard(); } },
         el("span", { class: "rank num" }, p.total ? place : ""),
         avatar(p),
         el("span", { class: "name" }, p.name),
-        el("span", { class: "total" }, fmt(p.total)),
+        el("span", { class: "total" },
+          myTotal > 0 && p.total > myTotal && el("small", { class: "ahead", title: `${plural(p.total - myTotal, "point")} ahead of you` }, `+${fmt(p.total - myTotal)}`),
+          fmt(p.total)),
         (sub || earned.get(p.id).length > 0) && el("span", { class: "under" }, el("small", {}, sub), el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))), strip),
       isOpen && detail(p, r, earned.get(p.id)));
   }));

@@ -249,9 +249,9 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .earned .badge { color: var(--text); } .earned .badge svg { color: #8fc4ff; } .earned .b-streak svg { color: var(--hot); }
 
 /* The Log and Profile pages: matching tiles that open */
-.card { background: var(--raise); border-radius: var(--r); margin: .7rem 0; } .card > summary { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .95rem; padding: 1.05rem 1.15rem; text-decoration: none; list-style: none; } .card > summary strong { font-size: 1.08rem; letter-spacing: -.01em; } .card > summary .quiet { display: block; line-height: 1.4; margin-top: .1rem; } .card .bad { color: var(--bad); }
-.card > summary > svg { width: 2.4rem; height: 2.4rem; padding: .55rem; border-radius: 50%; background: var(--raise2); color: #8fc4ff; }
-.card > summary::after { content: ""; width: .5rem; height: .5rem; margin-bottom: .2rem; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; } .card[open] > summary::after { transform: rotate(-135deg); margin-bottom: -.2rem; }
+.card { background: var(--raise); border-radius: var(--r); margin: .7rem 0; } .card > summary, a.card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .95rem; padding: 1.05rem 1.15rem; text-decoration: none; list-style: none; } .card > summary strong, a.card strong { font-size: 1.08rem; letter-spacing: -.01em; } .card > summary .quiet, a.card .quiet { display: block; line-height: 1.4; margin-top: .1rem; } .card .bad { color: var(--bad); }
+.card > summary > svg, a.card > svg { width: 2.4rem; height: 2.4rem; padding: .55rem; border-radius: 50%; background: var(--raise2); color: #8fc4ff; }
+.card > summary::after, a.card::after { content: ""; width: .5rem; height: .5rem; margin-bottom: .2rem; border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; } .card[open] > summary::after { transform: rotate(-135deg); margin-bottom: -.2rem; }
 .card > div { padding: 0 1.15rem 1.2rem; } .card input, .card select, .card textarea { background: var(--bg); } .card ol.steps { margin-top: 0; }
 .card.first { background: var(--raise2); box-shadow: inset 0 0 0 1px rgb(46 134 255 / .5); } .card.first > summary > svg { background: var(--hot); color: var(--bg); } .card.first .quiet { color: #aeb8c8; }
 .card .log { margin: 0; display: grid; gap: .55rem; } .card .log > li { border: 0; } .card .log > li:not(.quiet), .stats > div { background: var(--raise2); border-radius: 11px; padding: .8rem .95rem; } .card .log .why { background: var(--bg); } .card .log select { background: var(--raise); }
@@ -276,10 +276,12 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .strip i { height: 1.15rem; }
 .unranked .row { grid-template-columns: 0 auto 1fr auto; }
 
-/* The way to Info: a small mark at the top, with room around it for a thumb */
-.i { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -.75rem -.7rem -.75rem auto; color: var(--dim); } .i svg { width: 1.45rem; height: 1.45rem; fill: currentColor; }
-.top .status { align-items: center; } .status .i { color: var(--dim); }
-.topbar .i { margin: 0 -.6rem 0 auto; } .topbar .btn + .i { margin-left: -.6rem; } .i + .mini { margin-left: 0; }
+.top .status { align-items: center; }
+/* Your own row: a ring on your photo, and how far ahead the people above you are, before their totals so those stay lined up */
+.mine .row .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--hot); }
+.total .ahead { font-size: .85rem; font-weight: 500; letter-spacing: 0; color: var(--dim); margin-right: .45rem; vertical-align: .2em; }
+
+a.card { color: var(--text); } a.card::after { transform: rotate(-45deg); margin-bottom: 0; }
 
 /* My stats */
 .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .6rem; margin: .8rem 0; } .nums > div { background: var(--raise); border-radius: var(--r); padding: .85rem 1rem; }

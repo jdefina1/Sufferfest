@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top"><div class="topbar"><h1>Profile</h1><a class="i" href="/info" aria-label="Info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11 6.9h2v2h-2zM11 10.6h2V17h-2z"/></svg></a><a class="mini" id="mini" href="/profile" aria-label="Profile" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20c0-3.9 3.2-6.2 7.5-6.2s7.5 2.3 7.5 6.2z"/></svg></a></div></header>
+<header class="top"><div class="topbar"><h1>Profile</h1><a class="mini" id="mini" href="/profile" aria-label="Profile" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20c0-3.9 3.2-6.2 7.5-6.2s7.5 2.3 7.5 6.2z"/></svg></a></div></header>
 <nav class="tabs" aria-label="Pages"><div class="pill"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Board</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/wagers"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9.1" stroke-width="1.6"/><circle cx="12" cy="12" r="7.2" stroke-width="3" stroke-dasharray="3.77 3.77" stroke-dashoffset="1.885"/><circle cx="12" cy="12" r="4.4" stroke-width="1.4"/></g></svg><span>Wager</span></a></div><a class="round" href="/log" aria-label="Log activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Log</span></a></nav>
 <main><p id="problem" class="msg bad" role="alert" hidden></p><div id="app" hidden>
   <div class="me"><span id="photo"></span><div>
@@ -37,6 +37,7 @@
     <p class="quiet">Anyone with this link can log in as you.</p>
     <button class="btn plain" id="send">Send it to myself</button>
   </div></details>
+  <a class="card" href="/info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" d="M11 7h2v2h-2zM11 10.8h2V17h-2z"/></svg><span><strong>How it works</strong><span class="quiet">Points, syncing and the terms</span></span></a>
   <p class="acts foot"><button class="textbtn" id="logout">Log out</button></p>
 </div></main>
 <script type="module" src="/profile.js"></script>
