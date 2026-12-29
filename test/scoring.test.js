@@ -207,6 +207,7 @@ test("everything adds up, for 500 random months", () => {
       assert.ok(day.strength <= 30);
     }
     assert.equal(s.total, Object.values(s.days).reduce((n, d) => n + d.points, 0));
+    for (const d of Object.values(s.days)) assert.equal(Object.values(d.by).reduce((n, v) => n + v, 0), d.points);
     assert.equal(s.total, s.z2 + 2 * s.z3 + s.strength);
   }
 });

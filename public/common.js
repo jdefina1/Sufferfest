@@ -12,6 +12,12 @@ export function el(tag, props = {}, ...kids) {
 }
 export const fmt = (n) => Number(n).toLocaleString("en-US");
 export const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
+/** "Sam", or "Sam O." when someone else in everyone is also a Sam, or the full name when that isn't enough either. */
+export function shortName(name, everyone) {
+  const words = name.trim().split(/\s+/), first = words[0], initial = (n) => { const w = n.trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${[...w.at(-1)][0]}.` : w[0]; };
+  const alone = (f) => everyone.filter((n) => f(n).toLowerCase() === f(name).toLowerCase()).length < 2;
+  return alone((n) => n.trim().split(/\s+/)[0]) ? first : alone(initial) ? initial(name) : name;
+}
 const utc = (d) => new Date(d + "T12:00:00Z");
 export const niceDate = (d, o = { weekday: "short", month: "short", day: "numeric" }) =>
   utc(d).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
@@ -137,7 +143,7 @@ function math(w, r) {
 const expanded = new Set(); // so a refresh doesn't close what someone is reading
 
 /** One workout, the same way everywhere. Tap it for the math and where it came from. */
-export function workoutItem(w, r, { who, extra, test } = {}) {
+export function workoutItem(w, r, { who, extra, test, below } = {}) {
   const flags = [
     w.voided && `Voided: ${w.voided}`,
     w.duplicate && "Duplicate",
@@ -157,16 +163,31 @@ export function workoutItem(w, r, { who, extra, test } = {}) {
           w.manual && (w.proof ? proofButton(w.proof) : "No screenshot"),
           w.typeWas && `. Changed from ${w.typeWas}`),
         extra && el("div", { class: "quiet" }, extra))),
-    flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(". ")));
+    flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(". ")), below);
 }
 
-/** A dot on the Wager tab when a challenge needs an answer, since nothing else would tell them. */
-export async function waitingDot() {
+/** Your photo in the top bar, which leads to your profile. */
+export const showMe = (player) => $("#mini")?.replaceChildren(avatar(player));
+/** The top bar and tabs: your photo, and a dot on Wager when a challenge needs an answer, since nothing else would tell them. */
+export async function drawBars() {
   const tab = $('.tabs a[href="/wagers"]');
   if (!tab || !token()) return;
-  const n = await api("bets/waiting").then((r) => r.waiting, () => 0);
-  tab.classList.toggle("dot", n > 0);
-  tab.toggleAttribute("aria-label", false);
-  if (n) tab.setAttribute("aria-label", `Wager, ${n} waiting on you`);
+  try {
+    const { waiting: n, me } = await api("bets/waiting");
+    if (me) showMe(me); else $("#mini").hidden = true; // the organizer has no profile
+    tab.classList.toggle("dot", n > 0);
+    if (n) tab.setAttribute("aria-label", `Wager, ${n} waiting on you`); else tab.removeAttribute("aria-label");
+  } catch (e) { if (e.status === 401 || e.status === 403) $("#mini").hidden = true; }
 }
-if (typeof document !== "undefined") waitingDot(); // the terms tests load this file without a page
+/** The box at the top closes when you tap elsewhere or press Escape. */
+function closePicker(e) {
+  const open = $(".picker[open]");
+  if (!open || (e.type === "keydown" ? e.key !== "Escape" : open.contains(e.target))) return;
+  open.open = false;
+  if (e.type === "keydown") $("summary", open).focus();
+}
+if (typeof document !== "undefined") { // the terms tests load this file without a page
+  drawBars();
+  for (const type of ["click", "keydown"]) document.addEventListener(type, closePicker);
+  addEventListener("pageshow", () => { const open = $(".picker[open]"); if (open) open.open = false; }); // coming back to the page
+}

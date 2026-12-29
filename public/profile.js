@@ -1,4 +1,4 @@
-import { $, api, avatar, copy, loginLink, logOut, niceDate, say, sendLink, squarePhoto, token } from "./common.js";
+import { $, api, avatar, copy, loginLink, logOut, niceDate, say, sendLink, showMe, squarePhoto, token } from "./common.js";
 import { calculator, maxLooksRight } from "./heart.js";
 const auth = token();
 let data;
@@ -8,7 +8,7 @@ function fill(id, value) { if ($(id).dataset.saved === undefined || !changed(id)
 
 function draw() {
   const { player: p, thresholds: t, rules: r } = data;
-  $("#photo").replaceChildren(avatar(p));
+  $("#photo").replaceChildren(avatar(p)); showMe(p);
   $("#picklabel").textContent = p.photo ? "Change photo" : "Add a photo"; $("#nophoto").hidden = !p.photo;
   fill("#name", p.name); fill("#goal", p.goal || "");
   $("#z2").textContent = `${t.zone2} to ${t.zone3 - 1} bpm`; $("#z3").textContent = `${t.zone3}+ bpm`;
