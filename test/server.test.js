@@ -57,6 +57,22 @@ test("sending the same workout again changes nothing", async () => {
   await send(rg, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 160 }));
   assert.equal(await total("Ann"), 90);
 });
+test("an Apple Shortcut upload saves once, and only at the private address", async () => {
+  const path = new URL((await call("/api/me", { token: ann })).shortcut.url).pathname;
+  const body = { kind: "Running", start: "2027-01-17T07:00:00-08:00", end: "2027-01-17T07:10:00-08:00",
+    samples: Array.from({ length: 10 }, (_, i) => `2027-01-17T07:0${i}:05-08:00,160`).join("\n") };
+  const before = await total("Ann");
+  assert.equal((await call(path + "0", { body })).status, 401);
+  assert.equal((await call(path, { body })).status, 200);
+  assert.equal((await call(path, { body })).status, 200);
+  assert.equal(await total("Ann"), before + 20);
+  assert.equal((await call(path, { body: { ...body, end: "2027-01-25T07:10:00-08:00", start: "2027-01-25T07:00:00-08:00" } })).status, 400);
+  // The start automation didn't run, so a later lift arrives with the run's start time
+  assert.equal((await call(path, { body: { ...body, kind: "Traditional Strength Training", end: "2027-01-17T09:00:00-08:00" } })).status, 409);
+  assert.equal(await total("Ann"), before + 20);
+  env.DB.raw.prepare("DELETE FROM workouts WHERE source = 'shortcut'").run();
+  env.DB.raw.prepare("UPDATE scores SET rev = rev + 1").run(); // so the board is worked out again
+});
 test("a wrong passkey is refused and explained on the player's page", async () => {
   assert.equal((await send(rg, makeFit({ start: 1.8e9, seconds: 60, bpm: 160 }), "nope")).status, 401);
   assert.match((await call("/api/me", { token: ann })).rungap.log[0].note, /passkey/);
@@ -399,5 +415,39 @@ test("a manual entry shows exactly what was changed after the AI read it", async
   assert.equal(await note({ z3: 46 }, { ...read, start: undefined }), ", then edited by hand: hard minutes 45 → 46. Not in the AI’s answer, added by hand: start time");
   assert.equal(await note({ kind: "strength", z2: 0, z3: 0 }), "");
   assert.ok(!(await note({}, { ...read, z3: "<b>x</b>" })).includes("<b>"));
+  Date.now = was;
+});
+test("people can change their name, goal and photo, and everyone who joined sees them", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } })).token;
+  const token = await join("Pat"), other = await join("Quinn"), row = async (name) => {
+    let b;
+    do b = await call("/api/board", { token: other }); while (b.catchingUp); // it scores a few people at a time
+    return b.players.find((p) => p.name === name);
+  };
+  await call("/api/manual", { token, body: { kind: "run", date: "2027-01-19", start: "07:00", minutes: 30, z2: 0, z3: 30, start_ts: at("2027-01-19T07:00:00-08:00") } });
+  assert.equal((await row("Pat")).photo, null);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]);
+  assert.equal((await call("/api/photo", { token, body: { photo: jpeg.toString("base64") } })).status, 200);
+  assert.equal((await call("/api/profile", { token, body: { name: "  Patty ", goal: " Run 50 miles " } })).status, 200);
+  const p = await row("Patty");
+  assert.deepEqual([p.goal, p.total], ["Run 50 miles", 60]); // the photo is still there, and so are the points
+  assert.match(p.photo, /^[0-9a-f]{32}$/);
+  assert.equal((await call("/api/feed", { token: other })).days.flatMap((d) => d.workouts).find((w) => w.name === "Patty").photo, p.photo);
+  const get = (headers) => worker.fetch(new Request("https://x.test/api/photo?id=" + p.photo, { headers }), env);
+  const res = await get({ Authorization: "Bearer " + other });
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), jpeg);
+  assert.equal((await get({})).status, 401);
+  assert.equal((await call("/api/profile", { token, body: { name: "quinn" } })).status, 409);
+  assert.equal((await row("Patty")).goal, "Run 50 miles");
+  assert.equal((await call("/api/profile", { token, body: { name: " " } })).status, 400);
+  assert.equal((await call("/api/photo", { token, body: { photo: "aGVsbG8=" } })).status, 400);
+  assert.equal((await call("/api/photo", { token, body: { photo: Buffer.concat([jpeg, Buffer.alloc(200 * 1024)]).toString("base64") } })).status, 400);
+  assert.equal((await call("/api/profile", { body: { name: "Nobody" } })).status, 401);
+  assert.equal((await call("/api/photo", { token, body: { photo: null } })).status, 200);
+  await call("/api/profile", { token, body: { name: "Patty", goal: "" } });
+  assert.deepEqual([(await row("Patty")).photo, (await row("Patty")).goal], [null, null]);
+  await call("/api/admin", { token: "admin", body: { action: "remove", id: p.id } });
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM profiles WHERE player_id=?").get(p.id).n, 0);
   Date.now = was;
 });

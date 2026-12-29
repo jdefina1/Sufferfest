@@ -4,6 +4,7 @@ import { KINDS, isKind } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
 import { credentials, parseDelivery, signatureOk } from "./rungap.js";
+import { parseShortcut } from "./shortcut.js";
 import { MAX_TOKENS, METRICS, RACES, describeBet, hasEnded, judge, measure, periods, ranking } from "./bets.js";
 import { ensureSchema } from "./schema.js";
 
@@ -11,6 +12,7 @@ const MAX_BODY = 20 * 1024 * 1024;
 const FEED_DAYS = 5; // days per page: keeps a big group inside the free plan's 10 ms
 const PRE_LIMIT = 60; // test workouts shown in the feed
 const MAX_PROOF = 700 * 1024;
+const MAX_PHOTO = 150 * 1024;
 
 class Problem extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -145,14 +147,14 @@ async function rescore(env, p) {
 
 async function board(env) {
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.name, p.hr_max, p.hr_rest, s.rev, s.scored_rev, s.rules_key, s.data
-     FROM players p LEFT JOIN scores s ON s.player_id = p.id`).all();
+    `SELECT p.id, p.name, p.hr_max, p.hr_rest, s.rev, s.scored_rev, s.rules_key, s.data, f.photo_id, f.goal
+     FROM players p LEFT JOIN scores s ON s.player_id = p.id LEFT JOIN profiles f ON f.player_id = p.id`).all();
   const stale = results.filter((p) => !p.data || p.rev !== p.scored_rev || p.rules_key !== RULES_KEY);
   const fresh = new Map();
   for (const p of stale.slice(0, SCORE_AT_ONCE)) fresh.set(p.id, await rescore(env, p));
   const rows = results.flatMap((p) => {
     const data = fresh.get(p.id) ?? (p.data && JSON.parse(p.data));
-    return data ? [{ id: p.id, name: p.name, ...data }] : [];
+    return data ? [{ id: p.id, name: p.name, photo: p.photo_id, goal: p.goal, ...data }] : [];
   });
   rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   // catchingUp tells the page to come straight back for the rest (after a rule change, say)
@@ -189,6 +191,17 @@ async function workoutsOf(env, player, monthOnly) {
   return scorePlayer(player, results);
 }
 
+/** Bytes of a JPEG sent as base64, or null if it isn't one or is too big. */
+function readJpeg(base64, max) {
+  try {
+    const jpeg = Uint8Array.from(atob(String(base64)), (c) => c.charCodeAt(0));
+    return jpeg[0] === 0xff && jpeg[1] === 0xd8 && jpeg.length <= max ? jpeg : null;
+  } catch { return null; }
+}
+const jpegResponse = (blob) => new Response(new Uint8Array(blob), { headers: {
+  "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600",
+} });
+
 async function saveManual(req, env) {
   const player = await requireOpenPlayer(req, env);
   const b = await readJson(req);
@@ -212,10 +225,8 @@ async function saveManual(req, env) {
 
   let proof_id = null;
   if (b.proof) {
-    let jpeg;
-    try { jpeg = Uint8Array.from(atob(String(b.proof)), (c) => c.charCodeAt(0)); } catch { /* handled below */ }
-    if (!jpeg || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 || jpeg.length > MAX_PROOF)
-      throw new Problem(400, "That screenshot couldn't be read. Try a different one.");
+    const jpeg = readJpeg(b.proof, MAX_PROOF);
+    if (!jpeg) throw new Problem(400, "That screenshot couldn't be read. Try a different one.");
     proof_id = random(16);
     await env.DB.prepare("INSERT INTO proofs (id, player_id, jpeg, created_at) VALUES (?,?,?,?)")
       .bind(proof_id, player.id, jpeg, now()).run();
@@ -253,7 +264,7 @@ function changesFrom(read, entry, flat) {
 const feedItems = (rows) => [...Map.groupBy(rows, (w) => w.player_id).values()]
   .flatMap((list) => {
     const s = scorePlayer(list[0], list), d = describe(s.thresholds);
-    return s.workouts.filter((w) => !w.duplicate).map((w) => ({ name: w.name, ...d(w) }));
+    return s.workouts.filter((w) => !w.duplicate).map((w) => ({ name: w.name, photo: w.photo, ...d(w) }));
   })
   .sort((a, b) => b.start - a.start);
 
@@ -278,7 +289,7 @@ const routes = {
     await requireMember(req, env);
     if (url.searchParams.has("pre")) {
       const { results } = await env.DB.prepare(
-        `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id
+        `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
          WHERE w.local_date < ? ORDER BY w.start_ts DESC LIMIT ${PRE_LIMIT + 1}`).bind(RULES.start).all();
       return json({ workouts: feedItems(results.slice(0, PRE_LIMIT)), more: results.length > PRE_LIMIT });
     }
@@ -290,7 +301,7 @@ const routes = {
     const shown = days.slice(0, FEED_DAYS).map((r) => r.d);
     if (!shown.length) return json({ rules: publicRules(), days: [], more: false });
     const { results } = await env.DB.prepare(
-      `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id
+      `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
        WHERE w.local_date BETWEEN date(?1, '-1 day') AND date(?2, '+1 day') AND w.local_date BETWEEN ?3 AND ?4`)
       .bind(shown.at(-1), shown[0], RULES.start, RULES.end).all(); // a day either side, to catch copies that straddle midnight
     const by = Map.groupBy(feedItems(results), (w) => w.date);
@@ -305,9 +316,14 @@ const routes = {
     await requireMember(req, env);
     const row = await env.DB.prepare("SELECT jpeg FROM proofs WHERE id=?").bind(url.searchParams.get("id") || "").first();
     if (!row) throw new Problem(404, "That screenshot is gone.");
-    return new Response(new Uint8Array(row.jpeg), { headers: {
-      "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600",
-    } });
+    return jpegResponse(row.jpeg);
+  },
+
+  "GET /api/photo": async (req, env, url) => {
+    await requireMember(req, env);
+    const row = await env.DB.prepare("SELECT photo FROM profiles WHERE photo_id=?").bind(url.searchParams.get("id") || "").first();
+    if (!row) throw new Problem(404, "That photo is gone.");
+    return jpegResponse(row.photo);
   },
 
   "GET /api/rules": async () => json({ rules: publicRules() }, 200, { "Cache-Control": "public, max-age=60" }),
@@ -344,19 +360,21 @@ const routes = {
     const player = await requirePlayer(req, env);
     // Picks up anyone who joined before links were kept
     await env.DB.prepare("INSERT OR IGNORE INTO links (player_id, token) VALUES (?,?)").bind(player.id, bearer(req)).run();
-    const [s, log, c, detail, watch] = await Promise.all([
+    const [s, log, c, detail, watch, profile] = await Promise.all([
       workoutsOf(env, player, false),
       env.DB.prepare("SELECT at, ok, note FROM sync_log WHERE player_id=? ORDER BY at DESC, rowid DESC").bind(player.id).all(),
       serverSecret(env).then((k) => credentials(k, player)),
       env.DB.prepare("SELECT detail FROM sync_detail WHERE player_id=?").bind(player.id).first(),
       env.DB.prepare("SELECT watch FROM watches WHERE player_id=?").bind(player.id).first(),
+      env.DB.prepare("SELECT goal, photo_id FROM profiles WHERE player_id=?").bind(player.id).first(),
     ]);
     return json({
       rules: publicRules(),
-      player: { id: player.id, name: player.name, hr_max: player.hr_max, hr_rest: player.hr_rest, watch: watch?.watch ?? "apple" },
+      player: { id: player.id, name: player.name, hr_max: player.hr_max, hr_rest: player.hr_rest, watch: watch?.watch ?? "apple", goal: profile?.goal ?? null, photo: profile?.photo_id ?? null },
       thresholds: s.thresholds, total: s.total, days: s.days,
       canEditHeartRates: today() < RULES.start,
       rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results, detail: detail && JSON.parse(detail.detail) },
+      shortcut: { url: url.origin + c.shortcut },
       workouts: s.workouts.map(describe(s.thresholds)),
     });
   },
@@ -368,6 +386,30 @@ const routes = {
     await env.DB.batch([
       env.DB.prepare("UPDATE players SET hr_max=?, hr_rest=? WHERE id=?").bind(hr.hr_max, hr.hr_rest, player.id), touch(env, player.id)]);
     return json({ thresholds: thresholds(hr) });
+  },
+
+  "POST /api/profile": async (req, env) => {
+    const player = await requirePlayer(req, env), b = await readJson(req);
+    const name = text(b.name, 24), goal = text(b.goal, 140) || null;
+    if (!name) throw new Problem(400, "Enter the name you want on the leaderboard.");
+    try {
+      await env.DB.batch([
+        env.DB.prepare("UPDATE players SET name=? WHERE id=?").bind(name, player.id),
+        env.DB.prepare("INSERT INTO profiles (player_id, goal) VALUES (?,?) ON CONFLICT(player_id) DO UPDATE SET goal=excluded.goal").bind(player.id, goal)]);
+    } catch (e) {
+      if (/UNIQUE/.test(e.message)) throw new Problem(409, "Someone else already has that name.");
+      throw e;
+    }
+    return json({ ok: true });
+  },
+
+  "POST /api/photo": async (req, env) => {
+    const player = await requirePlayer(req, env), { photo } = await readJson(req);
+    const jpeg = photo == null ? null : readJpeg(photo, MAX_PHOTO);
+    if (photo != null && !jpeg) throw new Problem(400, "That photo couldn't be read. Try a different one.");
+    await env.DB.prepare("INSERT INTO profiles (player_id, photo_id, photo) VALUES (?,?,?) ON CONFLICT(player_id) DO UPDATE SET photo_id=excluded.photo_id, photo=excluded.photo")
+      .bind(player.id, jpeg && random(16), jpeg).run();
+    return json({ ok: true });
   },
 
   "POST /api/watch": async (req, env) => {
@@ -574,7 +616,7 @@ const routes = {
       return json({ ok: true });
     }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans", "links"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans", "links", "profiles"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM bets WHERE ?1 IN (from_id, to_id, pick_id, rival_id, third_id)").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }
@@ -614,6 +656,28 @@ async function rungap(req, env, url) {
   return json({ ok: true });
 }
 
+/** POST /api/ingest/shortcut/<player>-<private code> */
+async function shortcut(req, env, url) {
+  const id = Number(url.pathname.split("/")[4]?.split("-")[0]) || 0;
+  const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(id).first();
+  const c = player && (await credentials(await serverSecret(env), player));
+  if (!c || !(await same(url.pathname, c.shortcut))) throw new Problem(401, "That upload address isn't valid. Copy it again from your page.");
+  if (req.method !== "POST") throw new Problem(405, "Send workouts with POST.");
+  if (isClosed()) throw new Problem(403, CLOSED);
+  const body = await readJson(req);
+  let w;
+  try { w = parseShortcut(body); }
+  catch (e) { throw new Problem(400, e.message); }
+  if (w.end_ts > now() + 300) throw new Problem(400, "That workout ends in the future. Check the phone's clock.");
+  // Same start, different end: the start automation didn't run, and this would replace the earlier workout
+  const before = await env.DB.prepare("SELECT end_ts FROM workouts WHERE player_id=? AND ext_id=?").bind(player.id, w.ext_id).first();
+  if (before && Math.abs(before.end_ts - w.end_ts) > 300)
+    throw new Problem(409, "A workout with that start time is already saved. The start automation probably didn't run this time.");
+  await env.DB.batch([saveWorkout(env, player, w), touch(env, player.id)]);
+  const z = scorePlayer(player, [w]).workouts[0];
+  return json({ ok: true, message: `Saved ${KINDS[w.kind]} on ${w.local_date}: ${z.z3} min hard, ${z.z2} min moderate.` });
+}
+
 export default {
   // Midnight Pacific and closing time, from wrangler.jsonc. board() rescoring a few people at a time is why this may go round again.
   async scheduled(_, env) {
@@ -626,6 +690,7 @@ export default {
     try {
       await ensureSchema(env.DB);
       if (url.pathname.startsWith("/api/rungap/")) return await rungap(req, env, url);
+      if (url.pathname.startsWith("/api/ingest/shortcut/")) return await shortcut(req, env, url);
       const route = routes[`${req.method} ${url.pathname}`];
       return route ? await route(req, env, url) : json({ error: "Not found." }, 404);
     } catch (e) {

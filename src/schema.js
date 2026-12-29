@@ -13,7 +13,7 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS workouts (
     player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     ext_id TEXT NOT NULL,
-    source TEXT NOT NULL,          -- rungap | garmin | file | apple | manual
+    source TEXT NOT NULL,          -- rungap | garmin | file | apple | shortcut | manual
     kind TEXT NOT NULL,            -- activity type from the device, see activity.js
     kind_override TEXT,            -- activity type if the player corrected it
     title TEXT,
@@ -66,6 +66,8 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS wager_bans (player_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
   // Each person's login, so the organizer can send it again to someone who lost it
   `CREATE TABLE IF NOT EXISTS links (player_id INTEGER PRIMARY KEY, token TEXT NOT NULL)`,
+  // What people add on their Profile page. photo_id changes with each new photo, so browsers can keep the old one forever.
+  `CREATE TABLE IF NOT EXISTS profiles (player_id INTEGER PRIMARY KEY, goal TEXT, photo_id TEXT, photo BLOB)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 

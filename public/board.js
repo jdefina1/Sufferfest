@@ -1,5 +1,5 @@
-import { $, api, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, workoutItem, zoneText } from "./common.js";
-import { MEANING, badge, badges } from "./badges.js";
+import { $, api, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, zoneText } from "./common.js";
+import { badge, badges } from "./badges.js";
 
 let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
@@ -30,24 +30,14 @@ function ago(ts) {
   return "Updated " + (m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 2880 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago");
 }
 
-const loaded = new Map(); // player id -> their workouts
-async function loadWorkouts(id) {
-  try { loaded.set(id, (await api("player?id=" + id)).workouts); }
-  catch (e) { loaded.set(id, e.message); }
-  if (open === id) drawBoard();
-}
-
 function detail(p, r, earned) {
-  const list = loaded.get(p.id);
   const parts = [`${fmt(p.z3)} min hard`, `${fmt(p.z2)} moderate`];
   if (r.flatStrength) parts.push(`${fmt(p.strength)} lifting`);
   return el("div", { class: "detail", id: "d" + p.id },
+    p.goal && el("p", { class: "goal" }, el("span", { class: "quiet" }, "January goal"), p.goal),
     earned.length > 0 && el("div", { class: "earned" }, earned.map((b) => badge(b, true))),
     el("p", {}, parts.join(", ")),
-    el("p", { class: "quiet" }, `${zoneText(p.thresholds.zone2, p.thresholds.zone3)} ${ago(p.updated)}`),
-    typeof list === "string" ? el("p", { class: "msg bad" }, list)
-      : !list ? el("p", { class: "quiet" }, "")
-      : list.length ? el("ul", { class: "log" }, list.map((w) => workoutItem(w, r))) : null);
+    el("p", { class: "quiet" }, `${zoneText(p.thresholds.zone2, p.thresholds.zone3)} ${ago(p.updated)}`));
 }
 
 function drawBoard() {
@@ -85,24 +75,18 @@ function drawBoard() {
     }
     const sub = [mine && "You", gap, t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(" · ");
     return el("li", { class: mine ? "mine" : null },
-      el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); if (!isOpen) loadWorkouts(p.id); } },
+      el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); } },
         el("span", { class: "rank num" }, p.total ? place : "–"),
-        el("span", { class: "who" },
-          el("span", { class: "name" }, p.name),
-          earned.get(p.id).length > 0 && el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b))),
-          sub && el("small", {}, sub)),
+        avatar(p),
+        el("span", { class: "name" }, p.name),
         el("span", { class: "total" },
           myTotal != null && p.total > myTotal && el("small", { class: "ahead", title: `${plural(p.total - myTotal, "point")} ahead of you` }, `+${fmt(p.total - myTotal)}`),
-          fmt(p.total)), strip),
+          fmt(p.total)),
+        (sub || earned.get(p.id).length > 0) && el("span", { class: "under" }, el("small", {}, sub), el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))), strip),
       isOpen && detail(p, r, earned.get(p.id)));
   }));
   if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody here yet.")));
   if (hadFocus) $(`[data-id="${hadFocus}"]`)?.focus();
-  const seen = new Set([...earned.values()].flat().map((b) => b.key));
-  $("#icons").hidden = !seen.size;
-  $("#icons").replaceChildren(...Object.keys(MEANING).filter((k) => seen.has(k)).map((key) => badge({ key, text: MEANING[key] }, true)));
-  $("#legend").hidden = !players.length;
-  $("#key").replaceChildren("Points", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Manual"));
 }
 
 function drawRace() {
@@ -155,7 +139,6 @@ async function load() {
     $("#problem").hidden = true;
     $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end && !isOver(r) ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
     drawBoard(); drawRace();
-    if (open) loadWorkouts(open);
     if (data.catchingUp) setTimeout(load, 700);
   } catch (e) {
     $("#problem").textContent = e.message; $("#problem").hidden = false;

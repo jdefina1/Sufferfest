@@ -1,4 +1,4 @@
-import { $, api, copy, el, fmt, logOut, niceDate, plural, say, sendLink, token, workoutItem } from "./common.js";
+import { $, api, copy, el, fmt, niceDate, say, token } from "./common.js";
 import { buildPrompt, parsePasted } from "./ai.js";
 const auth = token();
 let data, typing = false, fromAI = null;
@@ -6,16 +6,10 @@ let data, typing = false, fromAI = null;
 function draw() {
   const d = data, r = d.rules;
   $("#hello").textContent = `${d.player.name}, ${fmt(d.total)} points`;
-  $("#z2").textContent = `${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm`; $("#z3").textContent = `${d.thresholds.zone3}+ bpm`;
-  $("#heartsub").textContent = `Resting ${d.player.hr_rest}, max ${d.player.hr_max}${d.canEditHeartRates ? `. Locks ${niceDate(r.start, { month: "long", day: "numeric" })}` : ""}`;
-  $("#minesub").textContent = d.workouts.length ? plural(d.workouts.length, "workout") : "Nothing yet";
-  $("#hr").hidden = !d.canEditHeartRates;
-  if (!$("#hr").contains(document.activeElement)) { $("#hr_max").value = d.player.hr_max; $("#hr_rest").value = d.player.hr_rest; }
   for (const n of document.querySelectorAll("[data-watch]")) n.hidden = n.dataset.watch !== d.player.watch;
-  $("#watch").value = d.player.watch;
   $("#r2").textContent = `${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm`; $("#r3").textContent = `${d.thresholds.zone3}+ bpm`;
 
-  $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey;
+  $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey; $("#sc-url").value = d.shortcut.url;
   const last = d.rungap.log[0], at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const synced = d.rungap.log.some((l) => l.ok), broken = !!last && !last.ok;
   $("#synctitle").textContent = synced ? "Sync" : "Set up sync";
@@ -28,16 +22,6 @@ function draw() {
   if (!$("#mkind").options.length) $("#mkind").append(el("option", { value: "" }, "Pick one"), ...Object.entries(r.kinds).map(([k, v]) => el("option", { value: k }, v)));
   $("#mdate").max = r.today; if (!fromAI) $("#mdate").value ||= r.today;
   worth();
-
-  $("#log").replaceChildren(...(!d.workouts.length ? [el("li", { class: "quiet" }, "Nothing yet")] : []), ...d.workouts.map((w) => workoutItem(w, r, { extra: el("span", {},
-    !w.voided && (w.manual
-      ? el("button", { class: "textbtn", onclick: () => confirm("Remove this workout?") && change("manual/delete", { id: w.id }) }, "Remove")
-      : el("select", { "aria-label": `Activity type for ${w.type} on ${w.date}`, onchange: (e) => change("kind", { id: w.id, kind: e.target.value }) },
-          Object.entries(r.kinds).map(([k, v]) => el("option", { value: k, selected: k === w.kind }, v))))) })));
-}
-async function change(path, body) {
-  try { await api(path, { method: "POST", auth, body }); } catch (e) { alert(e.message); }
-  load();
 }
 async function load() {
   try { data = await api("me", { auth }); draw(); $("#app").hidden = false; $("#problem").hidden = true; }
@@ -92,7 +76,7 @@ async function shrink(file) {
 }
 $("#manual").onsubmit = async (e) => {
   e.preventDefault();
-  $("#addbtn").disabled = true; say($("#manmsg"), "Adding");
+  $("#addbtn").disabled = true; say($("#manmsg"), "Saving");
   try {
     const date = $("#mdate").value, start = $("#mstart").value, file = $("#mproof").files[0];
     const { id } = await api("manual", { method: "POST", auth, body: {
@@ -118,13 +102,9 @@ async function celebrate(id) {
   $("#manmsg").append(`${points}${place ? `, you’re ${nth(place)}` : ""}. `, go("/", "See the leaderboard"));
 }
 
-$("#logout").onclick = () => confirm("Log out? You’ll need your link to get back in.") && logOut();
-
 // Sync
 $("#copydetail").onclick = (e) => copy(`RunGap uploads for ${data.player.name}\n${data.rungap.log.map((l) => `${new Date(l.at * 1000).toISOString()} ${l.ok ? "OK" : "FAILED"}: ${l.note}`).join("\n")}\nLast delivery: ${JSON.stringify(data.rungap.detail)}`, e.target);
 for (const b of document.querySelectorAll(".copy")) b.onclick = () => copy($("#" + b.dataset.from).value, b);
-$("#send").onclick = (e) => sendLink(auth, e.target);
-$("#watch").onchange = (e) => change("watch", { watch: e.target.value });
 $("#file").onchange = async (e) => {
   const done = [], failed = [];
   for (const f of [...e.target.files]) {
@@ -141,10 +121,5 @@ $("#hae").href = "com.HealthExport://automation?" + Object.entries({
   period: "previous7days", syncinterval: "hours", syncquantity: "1", enabled: "true",
   notifyonupdate: "false", notifywhenrun: "false", headers: `Authorization,Bearer ${auth}`,
 }).map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%2C/g, ",")}`).join("&");
-$("#hr").onsubmit = async (e) => {
-  e.preventDefault();
-  try { await api("me", { method: "POST", auth, body: { hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value } }); say($("#hrmsg"), "Saved."); load(); }
-  catch (err) { say($("#hrmsg"), err.message, true); }
-};
 document.addEventListener("visibilitychange", () => !document.hidden && load());
 load();

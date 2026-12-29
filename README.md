@@ -2,7 +2,7 @@
 
 A live leaderboard for a month of working out with friends. Everyone needs an Apple Watch or a Garmin. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
 
-The site has four pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; and **Add** (`/add`), where each friend syncs or enters workouts; and **Info** (`/info`), with how it works and the full terms.
+The site has six pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; **Log** (`/log`), where each friend syncs or enters workouts; **Wager** (`/wagers`); **Profile** (`/profile`), with their photo, name, goal, heart rates and login link; and **Info** (`/info`), with how it works and the full terms.
 
 ## Put it online
 
@@ -20,7 +20,7 @@ Invite friends with `https://YOUR-SITE/join?code=YOUR-INVITE-CODE`. The organize
 
 ## Test before January 1
 
-Join, set up RunGap from the Add page, and share two recent workouts to Webhook: **one run and one weight session**. On the Add page, check that:
+Join, set up RunGap from the Log page, and share two recent workouts to Webhook: **one run and one weight session**. In the feed, tap **My workouts** and check that:
 
 - both show up, and the lift says "Weight training"
 - the run's zone minutes roughly match your watch
@@ -35,7 +35,7 @@ All in `src/rules.js`. Change a number, push, and the whole month re-scores.
 - Zone 2: 1 point a minute. Zone 3 and up: 2 points. Each minute scores on its average heart rate.
 - Zones start at 60% and 70% of the gap between resting and max heart rate.
 - Up to 2 hours a day count on weekdays, 4 on weekends. Zone 3+ counts first, then zone 2, then weight training. Within each, the day's earlier workouts count first.
-- Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout to see the math.
+- Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout in the feed to see the math.
 - Weight training: 1 point a minute at any heart rate, 30 minutes a day at most. Those minutes count toward the daily cap.
 
 The terms live in `public/terms.js` and take their numbers from `src/rules.js`. They assume `flatStrength` is on. Joining requires accepting them, and `/admin` shows who accepted which version and when. After `closesAt`, the site refuses new workouts and changes; you can still void and correct.
@@ -49,6 +49,7 @@ The terms live in `public/terms.js` and take their numbers from `src/rules.js`. 
 | .fit upload | No | Garmin |
 | Garmin script | If scheduled | Each person uses their own Garmin key on their own computer. `public/garmin_sync.py` |
 | Health Auto Export | Yes | Backup for Apple Watch |
+| Apple Shortcut | If the phone is unlocked | Free, experimental, Apple Watch. Each person builds their own. `src/shortcut.js`, by JR |
 
 If the same session arrives twice, it counts once: a synced copy beats a manual one, and a weight training label beats any other.
 
@@ -58,11 +59,11 @@ Two people can wager each other any number of tokens on `/wagers`: head to head,
 
 ## Settling disputes
 
-Open anyone's row on the leaderboard, or scroll the feed, to see every workout. Manual ones show whether AI read them, how confident it was, exactly what was changed afterward ("hard minutes 45 → 47"), when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
+Scroll the feed to see every workout. Manual ones show whether AI read them, how confident it was, exactly what was changed afterward ("hard minutes 45 → 47"), when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
 
 ## What is stored
 
-Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach, and wagers. Never GPS or a full heart rate trace. Only people who have joined can see names, zone cutoffs, workouts and attached screenshots. The server checks the login on every request. The Join and Info pages are public. Personal links are logins, and only a hash of each is kept.
+Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach, profile photos and goals, and wagers. Never GPS or a full heart rate trace. Only people who have joined can see names, zone cutoffs, workouts and attached screenshots. The server checks the login on every request. The Join and Info pages are public. Personal links are logins. They are kept so the organizer can resend one, so anyone with `ADMIN_KEY` can log in as any player.
 
 ## Which Cloudflare plan
 

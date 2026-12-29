@@ -44,9 +44,10 @@ export async function copy(text, button) {
   try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; setTimeout(() => (button.textContent = label), 2000); }
   catch { prompt("Copy this:", text); }
 }
+export const loginLink = (key) => `${location.origin}/log#${key}`;
 /** Opens the phone's share sheet, so they can text or email it to themselves. Copies where there isn't one. */
 export async function sendLink(key, button) {
-  const url = `${location.origin}/add#${key}`;
+  const url = loginLink(key);
   if (!navigator.share) return copy(url, button);
   try { await navigator.share({ title: "My SUFFERFEST 2027 login", url }); }
   catch (e) { if (e.name !== "AbortError") copy(url, button); }
@@ -70,6 +71,26 @@ async function request(path, { method = "GET", body, raw, auth } = {}) {
 }
 export const api = async (path, options) => (await request(path, options)).json();
 
+const photos = new Map(); // photo id -> its address on this device, or a promise of one
+/** Someone's photo, or their initials. Decorative: their name is always beside it. */
+export function avatar({ name, photo }) {
+  const n = el("span", { class: "avatar", "aria-hidden": "true" }, name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase());
+  const show = (src) => src && n.replaceChildren(el("img", { src, alt: "" }));
+  if (!photo) return n;
+  if (!photos.has(photo)) photos.set(photo, request("photo?id=" + photo).then((r) => r.blob()).then((b) => { const src = URL.createObjectURL(b); photos.set(photo, src); return src; })
+    .catch(() => { photos.delete(photo); }));
+  const have = photos.get(photo);
+  typeof have === "string" ? show(have) : have.then(show);
+  return n;
+}
+/** The middle of a picture as a small square. Redrawing it also drops hidden data, such as location. */
+export async function squarePhoto(file, size = 256) {
+  const img = await createImageBitmap(file).catch(() => { throw new Error("Couldn’t read that image."); });
+  const side = Math.min(img.width, img.height), c = el("canvas", { width: size, height: size }), x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, size, size); x.imageSmoothingQuality = "high";
+  x.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
 /** Screenshots need a login, so they load on request and open right under the button. */
 function proofButton(id) {
   const box = el("span", {});
@@ -85,7 +106,7 @@ function proofButton(id) {
 export function say(node, text, bad = false) { node.textContent = text; node.classList.toggle("bad", bad); }
 
 export const clock = (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-export const SOURCE = { rungap: "RunGap", garmin: "Garmin", file: "Uploaded file", apple: "Health Auto Export", manual: "Manual" };
+export const SOURCE = { rungap: "RunGap", garmin: "Garmin", file: "Uploaded file", apple: "Health Auto Export", shortcut: "Shortcut", manual: "Manual" };
 
 /** The sum behind a workout's points, in whole minutes, so every line can be checked by hand. */
 function math(w, r) {
@@ -122,7 +143,7 @@ export function workoutItem(w, r, { who, extra, test } = {}) {
   const key = `${who || ""}|${w.id}`;
   return el("li", { class: w.voided || w.duplicate ? "off" : null },
     el("details", { open: expanded.has(key), ontoggle: (e) => (e.target.open ? expanded.add(key) : expanded.delete(key)) },
-      el("summary", {},
+      el("summary", { class: who ? "pic" : null }, who && avatar(w),
         el("span", {}, who ? [el("strong", {}, who), " ", el("span", { class: "did" }, w.type)] : el("strong", {}, w.type), w.manual && el("span", { class: "tag" }, "Manual")),
         el("span", { class: "num" }, plural(w.points, "point")),
         el("span", { class: "quiet" }, `${who && !test ? "" : niceDate(w.date) + " at "}${clock(w.start)}, ${plural(w.minutes, "minute")}`)),
