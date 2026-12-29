@@ -217,3 +217,4 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .card .log { margin: 0; display: grid; gap: .55rem; } .card .log > li { border: 0; } .card .log > li:not(.quiet), .stats > div { background: var(--raise2); border-radius: 11px; padding: .8rem .95rem; } .card .log .why { background: var(--bg); } .card .log select { background: var(--raise); }
 .pair.stats { gap: .6rem; align-items: stretch; } .card .stats > div { padding: .75rem .8rem; } .stats .quiet { font-size: .82rem; white-space: nowrap; } .stats strong { display: block; font-size: 1rem; white-space: nowrap; } .foot { margin-top: 1.6rem; justify-content: space-between; color: var(--dim); }
 .alone #form > :not(.headrow, #alone) { display: none; }
+@media (max-width: 359px) { .stats .quiet, .stats strong { white-space: normal; } }
