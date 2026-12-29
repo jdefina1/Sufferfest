@@ -62,7 +62,10 @@ test("an Apple Shortcut upload saves once, and only at the private address", asy
   const body = { kind: "Running", start: "2027-01-17T07:00:00-08:00", end: "2027-01-17T07:10:00-08:00",
     samples: Array.from({ length: 10 }, (_, i) => `2027-01-17T07:0${i}:05-08:00,160`).join("\n") };
   const before = await total("Ann");
-  assert.equal((await call(path + "0", { body })).status, 401);
+  const wrong = await call(path + "0", { body });
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.code, "bad_address");
+  assert.equal((await call(path, { body: { ...body, end: "2027-01-17T07:10:00-08:00", start: "2027-01-17T07:00:00-08:00", samples: "" } })).code, "no_heart_rate");
   assert.equal((await call(path, { body })).status, 200);
   assert.equal((await call(path, { body })).status, 200);
   assert.equal(await total("Ann"), before + 20);

@@ -16,7 +16,7 @@ const MAX_PROOF = 700 * 1024;
 const MAX_PHOTO = 150 * 1024;
 
 class Problem extends Error {
-  constructor(status, message) { super(message); this.status = status; }
+  constructor(status, message, code) { super(message); this.status = status; this.code = code; }
 }
 const json = (data, status = 200, headers = {}) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -718,18 +718,20 @@ async function shortcut(req, env, url) {
   const id = Number(url.pathname.split("/")[4]?.split("-")[0]) || 0;
   const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(id).first();
   const c = player && (await credentials(await serverSecret(env), player));
-  if (!c || !(await same(url.pathname, c.shortcut))) throw new Problem(401, "That upload address isn't valid. Copy it again from your page.");
-  if (req.method !== "POST") throw new Problem(405, "Send workouts with POST.");
-  if (isClosed()) throw new Problem(403, CLOSED);
-  const body = await readJson(req);
+  if (!c || !(await same(url.pathname, c.shortcut))) throw new Problem(401, "That upload address isn't valid. Copy it again from your page.", "bad_address");
+  if (req.method !== "POST") throw new Problem(405, "Send workouts with POST.", "not_post");
+  if (isClosed()) throw new Problem(403, CLOSED, "closed");
+  let body;
+  try { body = await readJson(req); }
+  catch (e) { throw new Problem(e.status ?? 400, e.message, e.status === 413 ? "too_big" : "bad_json"); }
   let w;
   try { w = parseShortcut(body); }
-  catch (e) { throw new Problem(400, e.message); }
-  if (w.end_ts > now() + 300) throw new Problem(400, "That workout ends in the future. Check the phone's clock.");
+  catch (e) { throw new Problem(400, e.message, e.code); }
+  if (w.end_ts > now() + 300) throw new Problem(400, "That workout ends in the future. Check the phone's clock.", "future_end");
   // Same start, different end: the start automation didn't run, and this would replace the earlier workout
   const before = await env.DB.prepare("SELECT end_ts FROM workouts WHERE player_id=? AND ext_id=?").bind(player.id, w.ext_id).first();
   if (before && Math.abs(before.end_ts - w.end_ts) > 300)
-    throw new Problem(409, "A workout with that start time is already saved. The start automation probably didn't run this time.");
+    throw new Problem(409, "A workout with that start time is already saved. The start automation probably didn't run this time.", "start_conflict");
   await env.DB.batch([saveWorkout(env, player, w), touch(env, player.id)]);
   const z = scorePlayer(player, [w]).workouts[0];
   return json({ ok: true, message: `Saved ${KINDS[w.kind]} on ${w.local_date}: ${z.z3} min hard, ${z.z2} min moderate.` });
@@ -751,7 +753,7 @@ export default {
       const route = routes[`${req.method} ${url.pathname}`];
       return route ? await route(req, env, url) : json({ error: "Not found." }, 404);
     } catch (e) {
-      if (e instanceof Problem) return json({ error: e.message }, e.status);
+      if (e instanceof Problem) return json({ error: e.message, ...(e.code && { code: e.code }) }, e.status);
       console.error(e);
       return json({ error: "Something broke on the server. Try again in a minute." }, 500);
     }
