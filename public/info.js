@@ -106,7 +106,7 @@ function points(r) {
     ask("I worked out past midnight. Which day is it?", p("The day you started. The whole workout counts for that day and its cap.")),
     ask("I wore two devices", p("The same session counts once. A synced copy beats a manual one.")),
     ask("Is there a bonus for zone 4 or 5?", p("No. Everything from zone 3 up is worth the same.")),
-    ask("What are tokens?", p("Something to wager with on the ", link("/wagers", "Wagers"), " page. They’re just for fun, have no value and never change the leaderboard. Wagers are decided two days after they end, so late workouts still count. No cash side wagers.")),
+    ask("What are tokens?", p("Something to wager with on the ", link("/wagers", "Wagers"), " page. Wager on who beats who, on someone hitting a goal, or on who finishes where. Tokens are just for fun, have no value and never change the leaderboard. Wagers are decided two days after they end, so late workouts still count. No cash side wagers.")),
     ask("What if there’s a tie?", p("For first place, whoever has more zone 3+ minutes wins. The terms cover what happens if that’s tied too.")),
   ];
 }

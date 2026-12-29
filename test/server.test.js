@@ -224,13 +224,13 @@ test("a bet goes from challenge to result, and only the two people can answer it
   const run = (token, z2, z3) => call("/api/manual", { token, body: { kind: "run", date: "2027-01-06", start: "06:00", start_ts: at("2027-01-06T06:00:00-08:00"), minutes: 60, z2, z3 } });
   await run(a, 0, 30); await run(b, 10, 20); // 60 points to 50, and level once the head start is added
   let now = await call("/api/bets", { token: c });
-  assert.deepEqual(now.open.map((x) => [x.from.score, x.to.score, x.ahead]).sort(), [[30, 30, 0], [60, 50, 0]]);
-  await call("/api/manual", { token: a, body: { kind: "strength", date: "2027-01-06", start: "17:00", start_ts: at("2027-01-06T17:00:00-08:00"), minutes: 5 } });
+  assert.deepEqual(now.open.map((x) => [x.from.score, x.to.score, x.ahead]).sort(), [[60, 50, 0], [60, 60, 0]]);
+  await call("/api/manual", { token: a, body: { kind: "strength", date: "2027-01-06", start: "17:00", start_ts: at("2027-01-06T17:00:00-08:00"), minutes: 15 } });
   on("2027-01-09T07:59:00Z"); // still January 8 in California
   assert.equal((await call("/api/bets", { token: c })).done.length, 0);
   on("2027-01-09T08:01:00Z");
   now = await call("/api/bets", { token: c });
-  assert.deepEqual(now.done.map((x) => [x.winner, x.from.score, x.to.score]).sort(), [[1, 35, 30], [1, 65, 50]]);
+  assert.deepEqual(now.done.map((x) => [x.winner, x.from.score, x.to.score]).sort(), [[1, 75, 50], [1, 75, 60]]);
   assert.deepEqual(now.ranking.map((p) => [p.name, p.net, p.won, p.lost]), [["Bea", 5007, 2, 0], ["Cal", -5007, 0, 2]]);
   assert.equal((await say(b, points, "cancel")).status, 409);
   // A decided bet stays decided
@@ -293,4 +293,53 @@ test("a wager can be about two other people, but never on yourself to lose", asy
   await call("/api/admin", { token: "admin", body: { action: "remove", id: Ivy.id } });
   assert.ok(!(await call("/api/bets", { token: Jan.token })).done.some((x) => x.id === b.id));
   Date.now = was;
+});
+test("goals and races settle from the same scores, and each side can risk a different amount", async () => {
+  const was = Date.now, on = (iso) => { Date.now = () => Date.parse(iso); }; on("2027-01-14T20:00:00Z");
+  const who = {};
+  for (const name of ["Kit", "Lou", "Max", "Ned"]) { const { token } = await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } }); who[name] = { token, id: (await call("/api/bets", { token })).me }; }
+  const { Kit, Lou, Max, Ned } = who;
+  const make = async (x) => { const r = await call("/api/bets", { token: Kit.token, body: { to: Lou.id, length: "day", start: "2027-01-15", amount: 100, toAmount: 500, ...x } }); if (r.status !== 200) return r.error;
+    const { waiting } = await call("/api/bets", { token: Lou.token }); await call("/api/bets/answer", { token: Lou.token, body: { id: waiting[0].id, answer: "accept" } }); return waiting[0].id; };
+  const refuse = async (x, re) => assert.match(String(await make(x)), re, JSON.stringify(x));
+  await refuse({ kind: "goal", metric: "points", target: 10, pick: Lou.id }, /themselves/); // Lou would be paid to rest
+  await refuse({ kind: "goal", metric: "points", target: 10, pick: Kit.id, flip: true }, /themselves/);
+  await refuse({ kind: "race", race: "quinella", pick: Max.id, rival: Lou.id }, /themselves/);
+  await refuse({ kind: "race", race: "trifecta", pick: Max.id, rival: Ned.id, third: Max.id }, /different/);
+  await refuse({ kind: "race", race: "exacta", pick: Max.id }, /who it/);
+  await refuse({ kind: "race", race: "toString", pick: Max.id }, /wagering on/);
+  await refuse({ kind: "goal", metric: "streak", target: 2, pick: Max.id }, /more than a day/);
+  await refuse({ kind: "goal", metric: "active", target: 8, length: "week", pick: Max.id }, /only 7 days/);
+  await refuse({ kind: "goal", metric: "points", target: 0, pick: Max.id }, /goal/);
+  await refuse({ kind: "goal", metric: "points", target: 5, pick: Max.id, toAmount: -4 }, /tokens/);
+  const ids = {
+    hit: await make({ kind: "goal", metric: "points", target: 40, pick: Max.id }), miss: await make({ kind: "goal", metric: "minutes", target: 61, pick: Max.id }),
+    wont: await make({ kind: "goal", metric: "points", target: 41, pick: Max.id, flip: true }),
+    win: await make({ kind: "race", race: "win", pick: Max.id }), exacta: await make({ kind: "race", race: "exacta", pick: Ned.id, rival: Max.id }),
+    box: await make({ kind: "race", race: "box", pick: Kit.id, rival: Ned.id, third: Max.id }), notwin: await make({ kind: "race", race: "win", pick: Ned.id, flip: true }),
+  };
+  on("2027-01-16T20:00:00Z");
+  const run = (p, z2, z3) => call("/api/manual", { token: p.token, body: { kind: "run", date: "2027-01-15", start: "06:00", start_ts: at("2027-01-15T06:00:00-08:00"), minutes: 60, z2, z3 } });
+  await run(Max, 0, 20); await run(Ned, 40, 0); await run(Kit, 11, 0); // Max and Ned are level on 40, and Max has the hard minutes
+  on("2027-01-18T20:00:00Z");
+  const { done } = await call("/api/bets", { token: Ned.token });
+  const by = Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, done.find((d) => d.id === id)?.winner]));
+  assert.deepEqual(by, { hit: 1, miss: 2, wont: 1, win: 1, exacta: 2, box: 1, notwin: 1 });
+  assert.deepEqual(done.find((d) => d.id === ids.win).podium.map((r) => [r.place, r.name]), [[1, "Max"], [2, "Ned"], [3, "Kit"]]);
+  const { ranking } = await call("/api/bets", { token: Ned.token });
+  assert.equal(ranking.find((p) => p.name === "Kit").net, 5 * 500 - 2 * 100);
+  assert.equal(await make({ kind: "goal", metric: "points", target: 40, pick: Max.id, length: "final" }), "Max is already there. Pick a bigger number.");
+  assert.ok(Number.isInteger(await make({ kind: "race", race: "show", pick: Max.id, length: "final" })));
+  Date.now = was;
+});
+test("streaks, variety and level places are worked out right", async () => {
+  const { METRICS, measure, standings, RACES } = await import("../src/bets.js");
+  const d = (points, x = {}) => ({ points, z3: 0, minutes: points, workouts: 1, longest: points, lifting: 0, kinds: ["run"], manuals: 0, ...x });
+  const days = { "2027-01-05": d(30, { kinds: ["ski", "run"] }), "2027-01-02": d(20), "2027-01-03": d(9), "2027-01-04": d(10, { kinds: ["yoga"] }), "2027-01-08": d(50) };
+  const m = (k, a = "2027-01-01", b = "2027-01-31") => measure(days, k, a, b);
+  assert.deepEqual([m("streak"), m("active"), m("variety"), m("bestday"), m("points"), m("streak", "2027-01-05")], [2, 4, 3, 50, 119, 1]);
+  assert.equal(METRICS.streak.goal(7), "a 7-day streak");
+  const p = (name, pts, z3 = 0) => ({ id: name, name, days: { "2027-01-02": d(pts, { z3 }) } });
+  assert.deepEqual(standings([p("A", 10), p("B", 30), p("C", 30), p("D", 0), p("E", 30, 5)], "2027-01-01", "2027-01-31").map((r) => [r.name, r.place]), [["E", 1], ["B", 2], ["C", 2], ["A", 4], ["D", Infinity]]);
+  assert.ok(RACES.exacta.yes([1, 2]) && !RACES.exacta.yes([2, 1]) && RACES.quinella.yes([2, 1]) && !RACES.box.yes([1, 2, 4]) && !RACES.show.yes([Infinity]));
 });

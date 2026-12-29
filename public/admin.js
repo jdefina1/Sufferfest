@@ -10,7 +10,7 @@ async function load() {
   $("#login").hidden = true; $("#tools").hidden = false; $("#invite").hidden = !invite; $("#invite").onclick = (e) => copy(`${location.origin}/join?code=${encodeURIComponent(invite)}`, e.target); say($("#msg"), plural(players.length, "player"));
   const { open: bets } = await api("bets");
   $("#bets").hidden = !bets.length;
-  $("#bets ul").replaceChildren(...bets.map((b) => el("li", {}, el("span", {}, `${b.from.name} vs ${b.to.name}, ${plural(b.amount, "token")}`),
+  $("#bets ul").replaceChildren(...bets.map((b) => el("li", {}, el("span", {}, `${b.from.name} vs ${b.to.name}, ${b.text}, ${b.amount} vs ${b.toAmount} tokens`),
     button("Cancel", async () => { if (!confirm("Cancel this wager for both people?")) return; await act({ action: "bet", id: b.id }); await load(); }))));
   $("#list").replaceChildren(...players.map((p) => el("li", {},
     el("strong", {}, p.name), el("span", { class: "num" }, `max ${p.hr_max}, resting ${p.hr_rest}`),

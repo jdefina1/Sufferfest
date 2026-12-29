@@ -27,11 +27,16 @@
 <dialog id="new" aria-labelledby="newtitle">
   <form id="form">
     <div class="headrow"><h2 id="newtitle">New wager</h2><button type="button" class="textbtn" id="close">Close</button></div>
+    <div class="seg" id="kinds" role="group" aria-label="Kind of wager"><button type="button" data-kind="duel">Head to head</button><button type="button" data-kind="goal">Goal</button><button type="button" data-kind="race">Race</button></div>
     <label for="to">Wager with</label><select id="to" required></select>
-    <fieldset class="bare"><legend>Who wins?</legend><div class="beats"><select id="pick" aria-label="Your pick" required></select><span>beats</span><select id="rival" aria-label="Their pick" required></select></div></fieldset>
-    <label for="metric">Most</label><select id="metric" required></select>
-    <div class="pair"><div><label for="length">For</label><select id="length" required></select></div><div><label for="start">Starting</label><input type="date" id="start" required></div></div>
-    <div class="pair"><div><label for="amount">Tokens</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="head" id="headlabel">Their head start</label><input id="head" type="number" min="0" step="1" inputmode="numeric" placeholder="Optional"></div></div>
+    <div data-for="race"><label for="race">Race wager</label><select id="race"></select></div>
+    <fieldset class="bare"><legend id="whotitle">Who wins?</legend><div class="who" id="who"><select id="pick" required></select><span data-for="duel">beats</span><select id="rival" required></select><select id="third" required></select></div></fieldset>
+    <div class="pair"><div data-for="goal"><label for="target">Reaches</label><input id="target" type="number" min="1" step="1" inputmode="numeric" required></div><div data-for="duel goal"><label for="metric" id="metriclabel">Most</label><select id="metric" required></select></div></div>
+    <div data-for="goal race"><label for="flip">You say</label><select id="flip"><option value="">Yes, it happens</option><option value="1">No, it doesn’t</option></select></div>
+    <div class="pair"><div><label for="length">For</label><select id="length" required></select></div><div id="startbox"><label for="start">Starting</label><input type="date" id="start" required></div></div>
+    <div class="pair"><div><label for="amount">You risk</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="toAmount" id="stakelabel">They risk</label><input id="toAmount" type="number" min="1" step="1" inputmode="numeric" required></div></div>
+    <p class="quiet" id="payoff"></p>
+    <div data-for="duel"><div><label for="head" id="headlabel">Their head start</label><input id="head" type="number" min="0" step="1" inputmode="numeric" placeholder="Optional"></div></div>
     <p class="msg bad" id="msg" role="alert"></p>
     <button class="btn" id="go">Send</button>
   </form>

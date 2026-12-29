@@ -228,14 +228,27 @@ export function termsText(r) {
 - Participants are responsible for following the law where they are. These Terms do not make anything legal that isn't.
 
 # How wagers work
-- A wager can be about the two people making it, or about any two Participants, such as one Participant wagering another that a third beats a fourth. The people being wagered on do not have to agree, are not part of the wager, and win or lose nothing.
+- There are three kinds of wager. In each one, two people make it and only they win or lose tokens. Anyone else it is about does not have to agree and is not part of it.
+  * Head to head: one Participant does better than another at something. A head start may be given to the challenged side.
+  * Goal: one Participant reaches a number. One person says it happens and the other says it does not.
+  * Race: Participants finish in particular places, as in a horse race. One person says it happens and the other says it does not.
 - [throw] Nobody may wager on themselves to lose, and the Site will not accept it. Doing badly on purpose to swing a wager, or asking someone else to, is unsporting and may be treated under {{ban}}.
 - If a person being wagered on leaves or is removed, the wager is cancelled and taken off the page, even if it was already decided.
 - A challenge is private to the two people until it is accepted. An accepted wager is public and cannot be changed. A challenge not accepted before the day it starts lapses. Nobody has to accept a wager, or explain why not.
-- A wager starts the day after it is offered at the earliest. "One week" means seven days from the start date.
-- Wagers are scored from the same counted minutes and Points as the Leaderboard, after the Daily Cap. "Total minutes" means Zone Minutes plus counted Weight Training. In a wager on workouts, only Workouts that earned 10 or more Points count.
+- A wager starts the day after it is offered at the earliest. "One week" means seven days from the start date. "Whole contest" counts everything from the first day of the Contest Period, whenever the wager was made, and the challenge can be accepted for up to three days.
+- Points and hard minutes are the counted ones on the Leaderboard, after the Daily Cap. For everything else, a Workout only counts if it was worth 10 or more Points before the Daily Cap, and then it counts in full, so:
+  * "activity minutes" and "longest workout" use the whole length of the Workout, start to finish;
+  * "lifting minutes" uses the whole length of Weight Training, not just the first ${lift} minutes;
+  * "workouts" is the number of Workouts, and "variety" is the number of different activity types; and
+  * an "active day" is a day that earned 10 or more Points, and a "streak" is active days in a row, inside the dates of the wager.
+- [racing] The kinds of race are:
+  * win: finishes 1st. Place: finishes in the top 2. Show: finishes in the top 3;
+  * exacta: names 1st and 2nd in the right order. Quinella: names the top 2 in any order; and
+  * trifecta: names 1st, 2nd and 3rd in the right order. Trifecta box: names the top 3 in any order.
+- A race is run on Points over its dates. Level Points are separated by the same steps as {{ties}}, for every place and not only first. Participants still level share the better place, so nobody takes the next one. Nobody places without a Point.
 - [betfinal] A wager is decided two full days after it ends, to allow for late entries. A wager that runs to the last day of the Contest Period is decided after ${long(r.disputesClose)}. A decided wager does not change, even if a Workout is later added, corrected or Voided.
-- If the two are level after any head start, the wager is a tie and nobody wins tokens.
+- Each side can risk a different number of tokens, so a long shot can pay more than it costs. The loser loses what they risked and the winner wins that same number.
+- If a head to head wager is level after any head start, active days, workouts, streaks and variety are decided on Points over the same dates. If it is still level, or it was about something else, it is a tie and nobody wins tokens. Goals and races never tie.
 - An accepted wager can be cancelled if both people agree before it is decided. Being behind is not a reason the other person has to accept.
 - The Organizer may cancel any wager, except that the Organizer may not cancel their own to avoid losing. Disputes about the Organizer's own wagers follow {{conflict}}.
 

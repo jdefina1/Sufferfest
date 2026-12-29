@@ -63,7 +63,7 @@ export function zoneSeconds(w, thr) {
 }
 
 /** Bump when the scoring code itself changes, so saved scores are worked out again. */
-export const SCORING_VERSION = 3;
+export const SCORING_VERSION = 4;
 
 /**
  * Score one player's workouts. Everything is in whole minutes and everything adds up:
@@ -112,12 +112,17 @@ export function scorePlayer(player, workouts, rules = RULES) {
     for (const w of list) if (!w.flat) w.count2 = take(w.z2);
     for (const w of list) if (w.flat) { w.countStrength = take(Math.min(w.minutes, lifting)); lifting -= w.countStrength; }
 
-    const day = { points: 0, z2: 0, z3: 0, strength: 0, workouts: 0, capped: false, manual: false };
+    const day = { points: 0, z2: 0, z3: 0, strength: 0, workouts: 0, minutes: 0, longest: 0, lifting: 0, kinds: [], manuals: 0, capped: false, manual: false };
     for (const w of list) {
       w.points = w.count2 * p.zone2 + w.count3 * p.zone3 + w.countStrength;
       day.points += w.points; day.z2 += w.count2; day.z3 += w.count3; day.strength += w.countStrength;
-      if (w.points >= MIN_WORKOUT_POINTS) day.workouts++;
-      if (w.source === "manual") day.manual = true;
+      // For wagers: whole workouts, before the daily cap, as long as they were worth something
+      if (w.worth >= MIN_WORKOUT_POINTS) {
+        day.workouts++; day.minutes += w.minutes; day.longest = Math.max(day.longest, w.minutes);
+        if (w.flat) day.lifting += w.minutes;
+        if (!day.kinds.includes(w.kind)) day.kinds.push(w.kind);
+      }
+      if (w.source === "manual") { day.manual = true; day.manuals++; }
       if (!w.flat && w.count2 + w.count3 < w.z2 + w.z3) day.capped = true;
     }
     if (left === 0 && list.some((w) => w.flat && w.countStrength < w.minutes) && lifting > 0) day.capped = true;

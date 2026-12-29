@@ -178,7 +178,7 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 .how { margin: .3rem 0; font-size: .95rem; } ul.how { padding-left: 1.2rem; margin-bottom: .6rem; } ul.how li { margin: .3rem 0; } #form h3 { margin: 1.5rem 0 .3rem; }
 .deal { display: block; margin-top: .35rem; font-weight: 400; font-size: .95rem; color: var(--dim); } #rec { color: var(--hot); }
 
-/* Bets */
+/* Wagers */
 .tabs .dot { position: relative; } .tabs .dot svg { overflow: visible; } .tabs .dot::before { content: ""; position: absolute; top: .5rem; left: calc(50% + .55rem); width: .5rem; height: .5rem; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2px var(--bg); }
 .headrow { display: flex; justify-content: space-between; align-items: center; gap: 1rem; } .headrow h2 { margin: 0; } .top.small ~ main > .headrow { margin-top: 1.1rem; } .top.small ~ main > .headrow h2 { font-size: 2.1rem; }
 .plus { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; padding: 0; border: 0; border-radius: 50%; background: var(--hot); cursor: pointer; } .plus svg { width: 1.5rem; height: 1.5rem; fill: var(--bg); }
@@ -192,4 +192,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 .score { margin: 0 0 .6rem; } .score div { display: flex; justify-content: space-between; gap: 1rem; padding: .1rem 0; } .score .num { font-weight: 650; font-size: 1.15rem; line-height: 1.3; } .score .on { color: var(--text); font-weight: 600; } .score .on .num { color: var(--hot); } .score small { font-weight: 400; color: var(--dim); }
 .tokens li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .55rem 0; } .tokens .num { font-weight: 600; }
 dialog { color: var(--text); background: var(--raise); border: 0; border-radius: 20px; width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem 1.25rem 1.4rem; overflow: auto; } dialog::backdrop { background: rgb(0 0 0 / .7); } dialog input, dialog select { background: var(--bg); } dialog .btn { width: 100%; margin-right: 0; } dialog .msg { margin: .6rem 0 0; min-height: 0; }
-#new fieldset { margin-top: 1.1rem; } #new legend { font-weight: 550; margin-bottom: .35rem; } #new select { padding-right: .3rem; } .beats { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .7rem; } .beats span { color: var(--dim); }
+#new fieldset { margin-top: 1.1rem; } #new legend { font-weight: 550; margin-bottom: .35rem; } #new select { padding-right: .3rem; } .who { display: grid; gap: .6rem; } .who.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .who.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .who.n3 select { padding-left: .6rem; }
+#new .seg { background: var(--bg); margin: 1rem 0 0; } #new .seg button { font-size: .88rem; } #new .pair:has(> [hidden]) { grid-template-columns: 1fr; } #new .pair:not(:has(> :not([hidden]))) { display: none; }
+.beats { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .7rem; } .beats span { color: var(--dim); }
