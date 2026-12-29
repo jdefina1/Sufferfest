@@ -1,5 +1,5 @@
 // Your own numbers. The server works them out from your login, and nobody else can ask for them.
-import { $, api, closeTime, el, fmt, niceDate, plural } from "./common.js";
+import { $, live, closeTime, el, fmt, niceDate, plural } from "./common.js";
 
 let data;
 const NS = "http://www.w3.org/2000/svg";
@@ -115,9 +115,7 @@ function draw() {
 
 async function load() {
   try {
-    data = await api("stats");
-    $("#problem").hidden = true;
-    draw();
+    await live("stats", (d) => { data = d; $("#problem").hidden = true; draw(); });
     if (data.catchingUp) setTimeout(load, 700);
   } catch (e) { $("#problem").textContent = e.message; $("#problem").hidden = false; }
 }

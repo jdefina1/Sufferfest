@@ -1,4 +1,4 @@
-import { $, api, avatar, copy, loginLink, logOut, niceDate, say, sendLink, showMe, squarePhoto, token } from "./common.js";
+import { $, api, live, avatar, copy, loginLink, logOut, niceDate, say, sendLink, showMe, squarePhoto, token } from "./common.js";
 import { calculator, maxLooksRight } from "./heart.js";
 const auth = token();
 let data;
@@ -19,7 +19,7 @@ function draw() {
   $("#link").value = loginLink(auth);
 }
 async function load() {
-  try { data = await api("me", { auth }); draw(); $("#app").hidden = false; $("#problem").hidden = true; }
+  try { await live("me", (d) => { data = d; draw(); $("#app").hidden = false; $("#problem").hidden = true; }); }
   catch (e) { $("#problem").textContent = e.message; $("#problem").hidden = false; }
 }
 /** Saves something, says how it went, and shows what's now on record. */

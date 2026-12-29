@@ -207,8 +207,8 @@ function readJpeg(base64, max) {
     return jpeg[0] === 0xff && jpeg[1] === 0xd8 && jpeg.length <= max ? jpeg : null;
   } catch { return null; }
 }
-const jpegResponse = (blob) => new Response(new Uint8Array(blob), { headers: {
-  "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600",
+const jpegResponse = (blob, keep = 3600) => new Response(new Uint8Array(blob), { headers: {
+  "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": `private, max-age=${keep}`,
 } });
 
 async function saveManual(req, env) {
@@ -356,7 +356,7 @@ const routes = {
     await requireMember(req, env);
     const row = await env.DB.prepare("SELECT photo FROM profiles WHERE photo_id=?").bind(url.searchParams.get("id") || "").first();
     if (!row) throw new Problem(404, "That photo is gone.");
-    return jpegResponse(row.photo);
+    return jpegResponse(row.photo, 31536000); // a new photo gets a new id
   },
 
   "GET /api/rules": async () => json({ rules: publicRules() }, 200, { "Cache-Control": "public, max-age=60" }),

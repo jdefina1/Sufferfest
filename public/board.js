@@ -1,4 +1,4 @@
-import { $, api, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, zoneText } from "./common.js";
+import { $, live, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, zoneText } from "./common.js";
 import { badge, badges } from "./badges.js";
 
 let data, open = null, view = "month";
@@ -82,11 +82,13 @@ function drawBoard() {
 
 async function load() {
   try {
-    data = await api("board");
-    const r = data.rules;
-    $("#problem").hidden = true;
-    $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end && !isOver(r) ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
-    drawBoard();
+    await live("board", (d) => {
+      data = d;
+      const r = data.rules;
+      $("#problem").hidden = true;
+      $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end && !isOver(r) ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
+      drawBoard();
+    });
     if (data.catchingUp) setTimeout(load, 700);
   } catch (e) {
     $("#problem").textContent = e.message; $("#problem").hidden = false;

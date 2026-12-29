@@ -1,4 +1,4 @@
-import { $, api, copy, el, fmt, niceDate, say, token } from "./common.js";
+import { $, api, live, copy, el, fmt, niceDate, say, token } from "./common.js";
 import { buildPrompt, parsePasted } from "./ai.js";
 const auth = token();
 let data, typing = false, fromAI = null;
@@ -24,7 +24,7 @@ function draw() {
   worth();
 }
 async function load() {
-  try { data = await api("me", { auth }); draw(); $("#app").hidden = false; $("#problem").hidden = true; }
+  try { await live("me", (d) => { data = d; draw(); $("#app").hidden = false; $("#problem").hidden = true; }); }
   catch (e) {
     if (!data) $("#hello").textContent = "";
     $("#problem").textContent = e.message; $("#problem").hidden = false;

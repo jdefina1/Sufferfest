@@ -1,4 +1,4 @@
-import { $, api, dateRange, el, fmt, HARD, MODERATE, niceDate } from "./common.js";
+import { $, live, dateRange, el, fmt, HARD, MODERATE, niceDate } from "./common.js";
 
 let data;
 const NS = "http://www.w3.org/2000/svg";
@@ -141,9 +141,7 @@ function draw() {
 
 async function load() {
   try {
-    data = await api("board");
-    $("#problem").hidden = true;
-    draw();
+    await live("board", (d) => { data = d; $("#problem").hidden = true; draw(); });
     if (data.catchingUp) setTimeout(load, 700);
   } catch (e) { $("#problem").textContent = e.message; $("#problem").hidden = false; }
 }

@@ -1,4 +1,4 @@
-import { $, api, closeTime, daysBetween, el, fmt, niceDate, plural, say, drawBars } from "./common.js";
+import { $, api, live, closeTime, daysBetween, el, fmt, niceDate, plural, say, drawBars } from "./common.js";
 let data;
 const short = (d) => niceDate(d, { month: "short", day: "numeric" });
 const tokens = (n) => plural(n, "token");
@@ -133,7 +133,7 @@ $("#form").onsubmit = async (e) => {
 };
 $("#form").oninput = (e) => { if (WHO.includes(e.target.id)) matched = true; if (e.target.id === "toAmount") odds = !!e.target.value; if (e.target.id !== "toAmount" || odds) shape(); say($("#msg"), ""); };
 async function load() {
-  try { data = await api("bets"); draw(); $("#problem").hidden = true; if (data.catchingUp) setTimeout(load, 700); }
+  try { await live("bets", (d) => { data = d; draw(); $("#problem").hidden = true; }); if (data.catchingUp) setTimeout(load, 700); }
   catch (e) { $("#problem").textContent = e.message; $("#problem").hidden = false; }
 }
 document.addEventListener("visibilitychange", () => !document.hidden && load());

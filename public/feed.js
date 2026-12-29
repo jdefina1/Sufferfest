@@ -1,4 +1,4 @@
-import { $, api, daysBetween, el, niceDate, shortName, workoutItem } from "./common.js";
+import { $, api, copyOf, keepCopy, daysBetween, el, niceDate, shortName, workoutItem } from "./common.js";
 
 let pages = 1, busy = false, preOpen = null, mine = new URLSearchParams(location.search).has("mine");
 function heading(date, today) {
@@ -21,6 +21,7 @@ const controls = (w, rules) => w.mine && !w.voided && (w.manual
   ? el("button", { class: "textbtn", onclick: () => confirm("Remove this workout?") && change("manual/delete", { id: w.id }) }, "Remove")
   : el("select", { "aria-label": `Activity type for ${w.type} on ${w.date}`, onchange: (e) => change("kind", { id: w.id, kind: e.target.value }) },
       Object.entries(rules.kinds).map(([k, v]) => el("option", { value: k, selected: k === w.kind }, v))));
+let first = true, last = null; // last: what is on the screen, so a refresh with nothing new leaves it alone
 let taps = 0, saving = Promise.resolve(); // reactions save one at a time, in the order they were tapped
 let everyone = []; // all the players' names, to tell apart two people with the same first name
 /** Just enough of a name to know who it is. Hover for the rest. */
@@ -59,24 +60,30 @@ async function load() {
   const wanted = mine;
   $("#mine").setAttribute("aria-pressed", String(mine));
   try {
+    if (first) try { await drawFeed(mine, (path) => copyOf(path) ?? Promise.reject()); } catch { /* no copy, or an old one */ }
+    first = false;
     await drawFeed(mine);
     $("#problem").hidden = true;
   } catch (e) { $("#problem").textContent = e.message; $("#problem").hidden = false; }
   busy = false;
   if (wanted !== mine) load(); // they switched while it was loading
 }
-async function drawFeed(mine) {
+const fetched = async (path) => { const got = await api(path); if (pages === 1) keepCopy(path, got); return got; };
+async function drawFeed(mine, get = fetched) {
   await saving;
   const tapped = taps;
   // Fetch every page already open, so a refresh never drops what someone scrolled to
   const days = [];
   let rules, me, before = null, more = true;
   for (let i = 0; i < pages && more; i++) {
-    const got = await api("feed?" + new URLSearchParams({ ...(mine && { mine: 1 }), ...(before && { before }) }));
+    const got = await get("feed?" + new URLSearchParams({ ...(mine && { mine: 1 }), ...(before && { before }) }));
     rules = got.rules; me = got.me; everyone = got.names; days.push(...got.days); before = got.next; more = got.more;
   }
-  const pre = more ? null : await api("feed?pre=1" + (mine ? "&mine=1" : "")); // the oldest thing in the feed, so it waits for the last page
+  const pre = more ? null : await get("feed?pre=1" + (mine ? "&mine=1" : "")); // the oldest thing in the feed, so it waits for the last page
   if (tapped !== taps) return drawFeed(mine); // someone reacted while this loaded, so it is already out of date
+  const now = JSON.stringify([days, pre, rules, more, tapped]);
+  if (now === last) return;
+  last = now;
   $("#more").hidden = !more;
   $("#feed").replaceChildren(...days.map((d) => el("section", { class: "day" },
     el("h3", {}, heading(d.date, rules.today)),

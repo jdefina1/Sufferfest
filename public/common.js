@@ -39,7 +39,7 @@ const store = {
   set(t) { try { t ? localStorage.setItem("suffer-token", t) : localStorage.removeItem("suffer-token"); } catch {} },
 };
 export const logIn = (t) => store.set(t);
-export function logOut(why = "") { store.set(null); location.replace("/welcome" + why); }
+export function logOut(why = "") { store.set(null); forgetCopies(); location.replace("/welcome" + why); }
 export function token() {
   const fromLink = location.hash.slice(1);
   if (/^[0-9a-f]{40}$/.test(fromLink)) { store.set(fromLink); return fromLink; }
@@ -77,6 +77,30 @@ async function request(path, { method = "GET", body, raw, auth } = {}) {
 }
 export const api = async (path, options) => (await request(path, options)).json();
 
+// The last answer to each question is kept on this device, so a page can draw at once and then catch up.
+const COPY = "suffer-copy:", asked = new Set();
+const forgetCopies = () => { try { for (const k of Object.keys(localStorage)) if (k.startsWith(COPY)) localStorage.removeItem(k); } catch { /* nothing kept */ } };
+/** The copy of an answer, only if it was this same person's. */
+export function copyOf(path) {
+  try { const [who, data] = JSON.parse(localStorage.getItem(COPY + path)); return !viewer && who === token().slice(0, 8) ? data : null; } catch { return null; }
+}
+export function keepCopy(path, data) {
+  if (!viewer) try { localStorage.setItem(COPY + path, JSON.stringify([token().slice(0, 8), data])); } catch { /* full or blocked: it just loads the slower way */ }
+}
+/** Shows the copy right away the first time a page asks, then the real answer if it's any different. */
+export async function live(path, show) {
+  let shown = null;
+  if (!asked.has(path)) {
+    asked.add(path);
+    const old = copyOf(path);
+    if (old) try { show(old); shown = JSON.stringify(old); } catch { /* from an older version of the site */ }
+  }
+  const data = await api(path);
+  if (JSON.stringify(data) === shown) return;
+  keepCopy(path, data);
+  show(data);
+}
+
 const photos = new Map(); // photo id -> its address on this device, or a promise of one
 /** Where to load a photo from. Photos need a login, so they are fetched once and kept while the page is open. */
 export async function squareSrc(photo) {
@@ -86,11 +110,13 @@ export async function squareSrc(photo) {
 }
 /** Someone's photo, or their initials. Decorative: their name is always beside it. */
 export function avatar({ name, photo }) {
-  const n = el("span", { class: "avatar", "aria-hidden": "true" }, name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase());
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase();
+  const n = el("span", { class: "avatar", "aria-hidden": "true" }, initials);
   const show = (src) => src && n.replaceChildren(el("img", { src, alt: "" }));
   if (!photo) return n;
+  n.textContent = ""; // rather than flash their initials first
   const have = squareSrc(photo);
-  typeof photos.get(photo) === "string" ? show(photos.get(photo)) : have.then(show, () => {});
+  typeof photos.get(photo) === "string" ? show(photos.get(photo)) : have.then(show, () => { n.textContent = initials; });
   return n;
 }
 /** The middle of a picture as a small square. Redrawing it also drops hidden data, such as location. */
@@ -173,11 +199,27 @@ export async function drawBars() {
   const tab = $('.tabs a[href="/wagers"]');
   if (!tab || !token()) return;
   try {
-    const { waiting: n, me } = await api("bets/waiting");
-    if (me) showMe(me); else $("#mini").hidden = true; // the organizer has no profile
-    tab.classList.toggle("dot", n > 0);
-    if (n) tab.setAttribute("aria-label", `Wager, ${n} waiting on you`); else tab.removeAttribute("aria-label");
+    await live("bets/waiting", ({ waiting: n, me }) => {
+      if (me) showMe(me); else $("#mini").hidden = true; // the organizer has no profile
+      tab.classList.toggle("dot", n > 0);
+      if (n) tab.setAttribute("aria-label", `Wager, ${n} waiting on you`); else tab.removeAttribute("aria-label");
+    });
   } catch (e) { if (e.status === 401 || e.status === 403) $("#mini").hidden = true; }
+}
+/** The highlight in the bar slides to a tab the moment it's tapped, while the next page is on its way. */
+function slideTabs() {
+  const pill = $(".pill"), here = $(".here");
+  if (!here) return;
+  const start = here.style.cssText, on = here.classList.contains("on");
+  pill.addEventListener("click", (e) => {
+    const a = e.target.closest("a");
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    const n = [...pill.querySelectorAll("a")].indexOf(a);
+    if (!here.classList.contains("on")) { here.style.transition = "opacity .2s"; here.style.setProperty("--n", n); here.offsetWidth; here.style.transition = ""; }
+    here.style.setProperty("--n", n); here.classList.add("on"); pill.dataset.to = n;
+  });
+  // Coming back with the back button can show this page exactly as it was left
+  addEventListener("pageshow", (e) => { if (e.persisted) { here.style.cssText = start; here.classList.toggle("on", on); delete pill.dataset.to; } });
 }
 /** The box at the top closes when you tap elsewhere or press Escape. */
 function closePicker(e) {
@@ -187,6 +229,7 @@ function closePicker(e) {
   if (e.type === "keydown") $("summary", open).focus();
 }
 if (typeof document !== "undefined") { // the terms tests load this file without a page
+  slideTabs();
   drawBars();
   for (const type of ["click", "keydown"]) document.addEventListener(type, closePicker);
   addEventListener("pageshow", () => { const open = $(".picker[open]"); if (open) open.open = false; }); // coming back to the page
