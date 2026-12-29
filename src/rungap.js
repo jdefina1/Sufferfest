@@ -48,7 +48,9 @@ function typeWords(meta) {
 function zoneOf(meta) {
   const started = field(meta, "starttime"), z = field(meta, "timezone") ?? (started && typeof started === "object" ? field(started, "timezone") : null);
   if (typeof z !== "string") return null;
-  try { new Intl.DateTimeFormat("en", { timeZone: z }); return z; } catch { return null; }
+  const m = /^(?:GMT|UTC)?\s*([+-])(\d{1,2}):?(\d\d)?$/i.exec(z.trim()); // RunGap sends "GMT-0800"
+  const zone = m ? `${m[1]}${m[2].padStart(2, "0")}:${m[3] ?? "00"}` : z;
+  try { new Intl.DateTimeFormat("en", { timeZone: zone }); return zone; } catch { return null; }
 }
 
 /** detail, if given, is filled with the shape of the delivery: names, sizes and types, no health data. */
