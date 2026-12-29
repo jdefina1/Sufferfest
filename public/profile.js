@@ -1,4 +1,5 @@
 import { $, api, avatar, copy, loginLink, logOut, niceDate, say, sendLink, squarePhoto, token } from "./common.js";
+import { calculator, maxLooksRight } from "./heart.js";
 const auth = token();
 let data;
 const changed = (id) => $(id).value !== $(id).dataset.saved;
@@ -27,7 +28,11 @@ async function save(path, body, msg, done, ids = []) {
   catch (err) { say($(msg), err.message, true); }
 }
 $("#about").onsubmit = (e) => { e.preventDefault(); save("profile", { name: $("#name").value, goal: $("#goal").value }, "#aboutmsg", "Saved.", ["#name", "#goal"]); };
-$("#hr").onsubmit = (e) => { e.preventDefault(); save("me", { hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value }, "#hrmsg", "Saved.", ["#hr_max", "#hr_rest"]); };
+$("#hr").onsubmit = (e) => {
+  e.preventDefault(); say($("#hrmsg"), "");
+  if (!maxLooksRight(+$("#hr_max").value, { again: () => $("#hr").requestSubmit(), estimate: (box) => { box.replaceChildren(calculator()); box.hidden = false; $("#hr_max").value = ""; } })) return;
+  save("me", { hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value }, "#hrmsg", "Saved.", ["#hr_max", "#hr_rest"]);
+};
 $("#watch").onchange = (e) => save("watch", { watch: e.target.value }, "#hrmsg", "Saved.");
 $("#pick").onchange = async (e) => {
   const file = e.target.files[0];

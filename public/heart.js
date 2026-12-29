@@ -1,5 +1,5 @@
 // Help for people who don't know their heart rates. Nothing typed in here leaves the page.
-import { el } from "./common.js";
+import { $, el } from "./common.js";
 
 // Max: sex-specific equations from a 2014 study of the age and max heart rate relationship
 // (J Sports Med Phys Fitness 55(10):1207-18). Fitness is left out on purpose: it doesn't change max much.
@@ -18,7 +18,7 @@ const steps = (...items) => el("ol", { class: "steps" }, items.map((i) => el("li
 const p = (...t) => el("p", {}, ...t);
 const ask = (q, ...a) => el("details", { class: "ask", name: "heart-help" }, el("summary", {}, q), el("div", {}, a));
 
-function calculator() {
+export function calculator() {
   const pick = (id, label, options) => {
     const s = el("select", { id }, el("option", { value: "" }, "Pick one"), options.map(([v, t]) => el("option", { value: v }, t)));
     return [s, el("div", {}, el("label", { for: id }, label), s)];
@@ -64,4 +64,21 @@ export function heartHelp() {
       p("A starting point if you have nothing else. Max is based on age and sex, because fitness barely changes it. Resting is based mostly on fitness."),
       calculator(),
       p("Anyone’s real max can be 10 or even 20 beats away from the estimate. If a workout later shows a higher max, tell the organizer, who can correct it.")));
+}
+
+export const LOW_MAX = 160;
+let sure = null;
+/**
+ * Someone's daily high looks like a max, and would make a walk score like a sprint. Returns true if the number
+ * is fine or they said it's right. Otherwise asks, and calls again() once they do.
+ */
+export function maxLooksRight(max, { again, estimate }) {
+  const box = $("#lowmax");
+  if (max >= LOW_MAX || (max >= 120 && sure === max)) { box.hidden = true; return true; }
+  box.replaceChildren(
+    el("p", {}, el("strong", {}, `${max} is ${max < 120 ? "too " : ""}low for a max.`), " It should be the highest your heart gets in an all-out workout, not on a normal day. Most people are between 170 and 200."),
+    el("button", { type: "button", class: "btn small", onclick: () => { box.hidden = true; estimate(box); } }, "Estimate it for me"),
+    ...(max >= 120 ? [el("button", { type: "button", class: "textbtn", onclick: () => { sure = max; again(); } }, "It’s right, I’ve gone all out")] : []));
+  box.hidden = false; box.scrollIntoView({ block: "center" });
+  return false;
 }

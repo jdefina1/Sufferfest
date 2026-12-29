@@ -33,8 +33,9 @@
       <ul class="how"><li><strong>Resting:</strong> Resting HR</li><li><strong>Max:</strong> Max. HR, or the highest number from a hard workout in Garmin Connect if that’s higher.</li></ul></div>
     <div class="pair">
       <div><label for="hr_rest">Resting</label><input id="hr_rest" required inputmode="numeric" type="number" min="30" max="100"></div>
-      <div><label for="hr_max">Max</label><input id="hr_max" required inputmode="numeric" type="number" min="120" max="230"></div>
+      <div><label for="hr_max">Max <small>The highest it gets in an all-out workout, not today’s high</small></label><input id="hr_max" required inputmode="numeric" type="number"></div>
     </div>
+    <div class="panel warn" id="lowmax" role="alert" hidden></div>
     <button type="button" class="textbtn" id="dunno" aria-expanded="false" aria-controls="calc">I don’t know it</button>
     <div class="panel" id="calc" hidden>
       <p>Answer these and we’ll estimate it.</p>

@@ -1,5 +1,5 @@
 import { $, api, logIn, say, sendLink, zoneText } from "./common.js";
-import { estimate } from "./heart.js";
+import { estimate, maxLooksRight } from "./heart.js";
 const code = new URLSearchParams(location.search).get("code");
 if (code) { $("#code").value = code; $("#codebox").hidden = true; }
 const { rules } = await api("rules").catch(() => ({}));
@@ -24,13 +24,17 @@ $("#form").addEventListener("input", (e) => {
   if (name === "watch") { $("#pickfirst").hidden = true; for (const n of document.querySelectorAll("[data-watch]")) n.hidden = n.dataset.watch !== value; }
   showZones();
 });
-$("#dunno").onclick = () => {
-  const open = $("#calc").hidden;
+const toggleCalc = (open) => {
   $("#calc").hidden = !open; $("#dunno").setAttribute("aria-expanded", String(open));
   if (open) $("#age").focus();
 };
+$("#dunno").onclick = () => toggleCalc($("#calc").hidden);
 $("#form").onsubmit = async (e) => {
   e.preventDefault();
+  if (!maxLooksRight(+$("#hr_max").value, {
+    again: () => $("#form").requestSubmit(),
+    estimate: () => { typed.delete("hr_max"); $("#hr_max").value = ""; showZones(); toggleCalc(true); fillIn(); },
+  })) return;
   $("#go").disabled = true; say($("#msg"), "Joining");
   try {
     const { rules } = await api("rules");

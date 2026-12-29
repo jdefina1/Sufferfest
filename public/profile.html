@@ -27,7 +27,7 @@
   </form>
   <details class="card" id="heart"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4l2.5-6 4.5 12 2.5-6H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>My heart rate</strong><span class="quiet" id="heartsub"></span></span></summary><div>
     <div class="pair stats"><div><span class="quiet">Moderate (zone 2)</span><strong id="z2"></strong></div><div><span class="quiet">Hard (zone 3+)</span><strong id="z3"></strong></div></div>
-    <form id="hr" hidden><div class="pair"><div><label for="hr_rest">Resting</label><input id="hr_rest" type="number" min="30" max="100" required></div><div><label for="hr_max">Max</label><input id="hr_max" type="number" min="120" max="230" required></div></div><button class="btn plain">Save</button><p class="msg" id="hrmsg" role="status"></p></form>
+    <form id="hr" hidden><div class="pair"><div><label for="hr_rest">Resting</label><input id="hr_rest" type="number" min="30" max="100" required></div><div><label for="hr_max">Max <small>The highest it gets in an all-out workout, not today’s high</small></label><input id="hr_max" type="number" inputmode="numeric" required></div></div><div class="panel warn" id="lowmax" role="alert" hidden></div><button class="btn plain">Save</button><p class="msg" id="hrmsg" role="status"></p></form>
     <label for="watch">Watch</label><select id="watch"><option value="apple">Apple Watch</option><option value="garmin">Garmin</option></select>
     <p class="quiet"><a href="/info#heart">Find your heart rates</a></p>
   </div></details>
