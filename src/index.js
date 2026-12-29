@@ -384,7 +384,8 @@ const routes = {
 
   // Only ever about whoever is asking, so there is no id to pass. Nobody else gets heart rate totals, the organizer included.
   "GET /api/stats": async (req, env) => {
-    const player = await requirePlayer(req, env);
+    const player = await requireMember(req, env);
+    if (!player) throw new Problem(403, "The organizer isn’t a player, so there are no stats to show."); // not a 401, which would log them out
     const { players, catchingUp, results, day } = await settle(env);
     const scored = await workoutsOf(env, player, true);
     const bets = results.filter((b) => b.status === "done");
