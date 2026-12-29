@@ -17,25 +17,24 @@ const active = (d) => d.points >= MIN_WORKOUT_POINTS;
 
 /**
  * Each is worked out from one person's days, as [date, day] in date order.
- * ties: level scores are common, so points decide. long: means nothing over a single day.
+ * ties: level scores are common, so points decide.
  */
 export const METRICS = {
   points: { label: "Points", group: "Main", most: "most points", goal: (n) => say(n, "point"), of: (l) => add(l, (d) => d.points) },
-  active: { label: "Active days", group: "Main", most: "most active days", goal: (n) => say(n, "active day"), ties: true, long: true, of: (l) => l.filter(([, d]) => active(d)).length },
+  active: { label: "Active days", group: "Main", most: "most active days", goal: (n) => say(n, "active day"), ties: true, of: (l) => l.filter(([, d]) => active(d)).length },
   minutes: { label: "Activity minutes", group: "Main", most: "most activity minutes", goal: (n) => say(n, "activity minute"), of: (l) => add(l, (d) => d.minutes) },
   hard: { label: "Hard minutes (zone 3+)", group: "Main", most: "most hard minutes (zone 3+)", goal: (n) => say(n, "hard minute") + " (zone 3+)", of: (l) => add(l, (d) => d.z3) },
   workouts: { label: "Workouts", group: "Main", most: "most workouts", goal: (n) => say(n, "workout"), ties: true, of: (l) => add(l, (d) => d.workouts) },
-  streak: { label: "Longest streak", group: "Fun", most: "longest streak", goal: (n) => `a ${n}-day streak`, ties: true, long: true, of: (l) => {
+  streak: { label: "Longest streak", group: "Fun", most: "longest streak", goal: (n) => `a ${n}-day streak`, ties: true, of: (l) => {
     let best = 0, run = 0, last = null;
     for (const [date, d] of l) if (active(d)) { run = last && plusDays(last, 1) === date ? run + 1 : 1; last = date; best = Math.max(best, run); }
     return best;
   } },
-  bestday: { label: "Best single day", group: "Fun", most: "best single day", goal: (n) => `${say(n, "point")} in one day`, long: true, of: (l) => max(l, (d) => d.points) },
+  bestday: { label: "Best single day", group: "Fun", most: "best single day", goal: (n) => `${say(n, "point")} in one day`, of: (l) => max(l, (d) => d.points) },
   longest: { label: "Longest workout", group: "Fun", most: "longest workout", goal: (n) => `one workout of ${say(n, "minute")}`, of: (l) => max(l, (d) => d.longest) },
   lifting: { label: "Lifting minutes", group: "Fun", most: "most lifting minutes", goal: (n) => say(n, "lifting minute"), of: (l) => add(l, (d) => d.lifting) },
   variety: { label: "Most variety", group: "Fun", most: "most different activities", goal: (n) => say(n, "different activity", "different activities"), ties: true, of: (l) => new Set(l.flatMap(([, d]) => d.kinds || [])).size },
 };
-export const LENGTHS = { day: "One day", week: "One week", month: "Rest of month", final: "Whole contest" };
 
 /** need: how many people to name. yes: whether their places make it happen. */
 export const RACES = {
@@ -48,7 +47,15 @@ export const RACES = {
   box: { label: "Trifecta box: top 3, any order", need: 3, text: (a, b, c) => `${a}, ${b} and ${c} are the top 3`, yes: (r) => r.every((x) => x <= 3) },
 };
 
-export const endOf = (start, length, rules = RULES) => (length === "day" ? start : length === "week" ? plusDays(start, 6) : rules.end);
+/**
+ * The stretches of time still open to a new wager. A week has to be agreed before it starts. The whole month
+ * can be wagered on at any point, always counts from day one, and gives the other person three days to answer.
+ */
+export function periods(today, rules = RULES) {
+  const first = today < rules.start ? rules.start : plusDays(today, 1);
+  const weeks = rules.wagerWeeks.map(([since, end], i) => ({ key: "w" + (i + 1), name: `Week ${i + 1}`, since, start: since, end })).filter((w) => w.start > today);
+  return first > rules.end ? weeks : [...weeks, { key: "month", name: "Whole month", since: rules.start, start: [plusDays(first, 2), rules.end].sort()[0], end: rules.end }];
+}
 /** The first day a wager can be called: two full days for late workouts, or once disputes close if it ran to the last day. */
 export const finalOn = (end, rules = RULES) => plusDays(end === rules.end ? rules.disputesClose : plusDays(end, 2), 1);
 
@@ -76,7 +83,7 @@ export function judge(b, players) {
   const a = measure(days(b.pick_id), b.metric, b.since, b.end_date);
   if (b.kind === "goal") return { from_score: a, ahead: a >= b.target ? side(true) : 0, over: side(a >= b.target) };
   const z = measure(days(b.rival_id), b.metric, b.since, b.end_date), points = (id) => measure(days(id), "points", b.since, b.end_date);
-  let gap = a - z - b.head;
+  let gap = a - z;
   if (!gap && METRICS[b.metric].ties) gap = points(b.pick_id) - points(b.rival_id);
   const ahead = gap > 0 ? 1 : gap < 0 ? 2 : 0;
   return { from_score: a, to_score: z, ahead, over: ahead };

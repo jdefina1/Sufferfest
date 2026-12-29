@@ -10,6 +10,9 @@ export const RULES = {
   // The site enforces the first one. Both appear in the terms.
   entriesClose: "2027-02-02",
   disputesClose: "2027-02-04",
+  // Wagers cover one of these weeks or the whole contest. Monday to Sunday, like "This week" on the
+  // leaderboard. January 1 to 3 only count toward whole-month wagers.
+  wagerWeeks: [["2027-01-04", "2027-01-10"], ["2027-01-11", "2027-01-17"], ["2027-01-18", "2027-01-24"], ["2027-01-25", "2027-01-31"]],
   // Recorded when someone joins. Raise it if you change what the terms mean.
   termsVersion: "1.0",
 

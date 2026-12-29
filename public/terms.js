@@ -18,6 +18,11 @@ export function termsText(r) {
   const extra = r.extraWeekendDays.length
     ? `The following dates also receive the Weekend Cap: ${r.extraWeekendDays.map(long).join("; ")}. No other holiday does.`
     : "Public holidays that fall on a weekday, including New Year's Day and Martin Luther King Jr. Day, are Weekdays. A day off work is not a Weekend Day. A Friday that feels like a Saturday is a Friday.";
+  // Same rule as finalOn in src/bets.js: two full days, or once disputes close
+  const later = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const decided = (end) => (end === r.end ? later(r.disputesClose, 1) : later(end, 3));
+  const before = days.filter((d) => d < r.wagerWeeks[0][0]), md = (d) => niceDate(d, { month: "long", day: "numeric" });
+  const loose = before.length > 1 ? `${md(before[0])} through ${md(before.at(-1))}` : "";
   return `
 # Preamble and acceptance
 - These Terms and Conditions (the "Terms") govern ${r.title} (the "Challenge"), a fitness competition among friends. They are long on purpose. Nearly every clause exists because somebody, at some point, was going to argue about it.
@@ -229,13 +234,12 @@ export function termsText(r) {
 
 # How wagers work
 - There are three kinds of wager. In each one, two people make it and only they win or lose tokens. Anyone else it is about does not have to agree and is not part of it.
-  * Head to head: one Participant does better than another at something. A head start may be given to the challenged side.
+  * Head to head: one Participant does better than another at something.
   * Goal: one Participant reaches a number. One person says it happens and the other says it does not.
   * Race: Participants finish in particular places, as in a horse race. One person says it happens and the other says it does not.
 - [throw] Nobody may wager on themselves to lose, and the Site will not accept it. Doing badly on purpose to swing a wager, or asking someone else to, is unsporting and may be treated under {{ban}}.
 - If a person being wagered on leaves or is removed, the wager is cancelled and taken off the page, even if it was already decided.
-- A challenge is private to the two people until it is accepted. An accepted wager is public and cannot be changed. A challenge not accepted before the day it starts lapses. Nobody has to accept a wager, or explain why not.
-- A wager starts the day after it is offered at the earliest. "One week" means seven days from the start date. "Whole contest" counts everything from the first day of the Contest Period, whenever the wager was made, and the challenge can be accepted for up to three days.
+- A challenge is private to the two people until it is accepted. An accepted wager is public and cannot be changed. A challenge not accepted in time under {{wagerdates}} lapses. Nobody has to accept a wager, or explain why not.
 - Points and hard minutes are the counted ones on the Leaderboard, after the Daily Cap. For everything else, a Workout only counts if it was worth 10 or more Points before the Daily Cap, and then it counts in full, so:
   * "activity minutes" and "longest workout" use the whole length of the Workout, start to finish;
   * "lifting minutes" uses the whole length of Weight Training, not just the first ${lift} minutes;
@@ -246,11 +250,19 @@ export function termsText(r) {
   * exacta: names 1st and 2nd in the right order. Quinella: names the top 2 in any order; and
   * trifecta: names 1st, 2nd and 3rd in the right order. Trifecta box: names the top 3 in any order.
 - A race is run on Points over its dates. Level Points are separated by the same steps as {{ties}}, for every place and not only first. Participants still level share the better place, so nobody takes the next one. Nobody places without a Point.
-- [betfinal] A wager is decided two full days after it ends, to allow for late entries. A wager that runs to the last day of the Contest Period is decided after ${long(r.disputesClose)}. A decided wager does not change, even if a Workout is later added, corrected or Voided.
+- [betfinal] Wagers are decided at the times in {{wagerdates}}, which leave room for late entries. A decided wager does not change, even if a Workout is later added, corrected or Voided.
 - Each side can risk a different number of tokens, so a long shot can pay more than it costs. The loser loses what they risked and the winner wins that same number.
-- If a head to head wager is level after any head start, active days, workouts, streaks and variety are decided on Points over the same dates. If it is still level, or it was about something else, it is a tie and nobody wins tokens. Goals and races never tie.
+- If a head to head wager is level, active days, workouts, streaks and variety are decided on Points over the same dates. If it is still level, or it was about something else, it is a tie and nobody wins tokens. Goals and races never tie.
 - An accepted wager can be cancelled if both people agree before it is decided. Being behind is not a reason the other person has to accept.
 - The Organizer may cancel any wager, except that the Organizer may not cancel their own to avoid losing. Disputes about the Organizer's own wagers follow {{conflict}}.
+
+# Wager dates
+- [wagerdates] Every wager covers one of these, and nothing else. All times are Contest Time:
+${r.wagerWeeks.map(([a, b], i) => `  * Week ${i + 1}: from 12:00 AM on ${long(a)} through 11:59 PM on ${long(b)}. It must be accepted before it starts, and is decided at 12:00 AM on ${long(decided(b))};`).join("\n")} and
+  * Whole month: from 12:00 AM on ${long(r.start)} through 11:59 PM on ${long(r.end)}. It is decided at 12:00 AM on ${long(decided(r.end))}.
+- Which one a Workout falls in goes by the calendar day it started, under {{day}} and {{tz}}. A Workout that starts at 11:50 PM on a Sunday belongs wholly to the week that is ending.
+- A week cannot be wagered on once it has started. Whole-month wagers can be made until the day before the Contest Period ends, always count from its first day, and must be accepted within three days.${loose ? ` ${loose} fall outside the numbered weeks and count only toward whole-month wagers.` : ""}
+- If this page and the dates shown on the Wagers page ever differ, this page wins.
 
 # Disputes
 - [dispute] Any Participant may dispute a Workout, a set of heart rates or a decision by raising it with the Organizer, in the Group Chat or privately. A dispute must say which Workout or matter it is about and what is wrong with it. "This feels off" is a feeling.

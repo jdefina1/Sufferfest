@@ -52,14 +52,14 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS watches (player_id INTEGER PRIMARY KEY, watch TEXT NOT NULL)`,
   // What each column means for each kind of wager is at the top of bets.js.
   // status: offered | accepted | declined | cancelled | done. winner: 1 challenger, 2 the other person, 0 tie.
-  // An offer lapses on start_date. Scores count from since, which is earlier for the whole contest.
+  // An offer lapses on start_date. Scores count from since, which is earlier for the whole month.
   `CREATE TABLE IF NOT EXISTS bets (
     id INTEGER PRIMARY KEY, from_id INTEGER NOT NULL, to_id INTEGER NOT NULL,
     kind TEXT NOT NULL, metric TEXT, race TEXT, target INTEGER, flip INTEGER NOT NULL DEFAULT 0,
     pick_id INTEGER NOT NULL, rival_id INTEGER, third_id INTEGER,
     since TEXT NOT NULL, start_date TEXT NOT NULL, end_date TEXT NOT NULL,
     amount INTEGER NOT NULL, to_amount INTEGER NOT NULL, -- what each of them loses if they lose
-    head INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL,
+    status TEXT NOT NULL,
     cancel_by INTEGER, winner INTEGER, from_score INTEGER, to_score INTEGER, podium TEXT, created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS bets_status ON bets(status)`,

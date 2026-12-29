@@ -4,7 +4,7 @@ import { KINDS, isKind } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
 import { credentials, parseDelivery, signatureOk } from "./rungap.js";
-import { LENGTHS, MAX_TOKENS, METRICS, RACES, describeBet, endOf, finalOn, judge, measure, plusDays, ranking } from "./bets.js";
+import { MAX_TOKENS, METRICS, RACES, describeBet, finalOn, judge, measure, periods, ranking } from "./bets.js";
 import { ensureSchema } from "./schema.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
@@ -405,16 +405,16 @@ const routes = {
       id: b.id, kind: b.kind, text: describeBet(b), from: { id: b.from_id, name: b.from_name, has: b.pick_name, score: b.from_score }, to: { id: b.to_id, name: b.to_name, has: b.rival_name, score: b.to_score },
       others: b.kind !== "duel" || b.pick_id !== b.from_id || b.rival_id !== b.to_id, // about somebody else
       metric: b.metric && METRICS[b.metric].label, target: b.target, flip: !!b.flip, podium: b.podium && JSON.parse(b.podium),
-      onPoints: b.kind === "duel" && !!(b.winner ?? b.ahead) && b.from_score === b.to_score + b.head,
+      onPoints: b.kind === "duel" && !!(b.winner ?? b.ahead) && b.from_score === b.to_score,
       since: b.since, start: b.start_date, end: b.end_date, final: finalOn(b.end_date),
-      amount: b.amount, toAmount: b.to_amount, head: b.head, status: b.status, ahead: b.ahead, winner: b.winner, cancelBy: b.cancel_by,
+      amount: b.amount, toAmount: b.to_amount, status: b.status, ahead: b.ahead, winner: b.winner, cancelBy: b.cancel_by,
     });
     // An offer is between two people until it's accepted, and lapses on the day it would have started
     const offer = (b) => b.start_date > day && me;
     const done = results.filter((b) => b.status === "done");
     return json({
-      rules: publicRules(), me: me?.id ?? null, banned: !!me && out.has(me.id), lengths: LENGTHS,
-      metrics: Object.entries(METRICS).map(([key, m]) => ({ key, label: m.label, group: m.group, long: !!m.long })),
+      rules: publicRules(), me: me?.id ?? null, banned: !!me && out.has(me.id), periods: periods(day),
+      metrics: Object.entries(METRICS).map(([key, m]) => ({ key, label: m.label, group: m.group })),
       races: Object.entries(RACES).map(([key, r]) => ({ key, label: r.label, need: r.need, ordered: !!r.ordered })),
       people: players.map((p) => ({ id: p.id, name: p.name, banned: out.has(p.id) })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
       waiting: results.filter((b) => b.status === "offered" && offer(b) && b.to_id === me.id).map(show),
@@ -441,8 +441,9 @@ const routes = {
     const kind = b.kind ?? "duel", flip = kind !== "duel" && !!b.flip, race = kind === "race" && Object.hasOwn(RACES, b.race) ? RACES[b.race] : null;
     if (!["duel", "goal", "race"].includes(kind)) throw new Problem(400, "Pick a kind of wager.");
     if (kind === "race" ? !race : !Object.hasOwn(METRICS, b.metric)) throw new Problem(400, "Pick what you’re wagering on.");
-    if (!Object.hasOwn(LENGTHS, b.length)) throw new Problem(400, "Pick how long the wager lasts.");
-    if (kind !== "race" && b.length === "day" && METRICS[b.metric].long) throw new Problem(400, "That one needs more than a day.");
+    const open = periods(today()), when = open.find((x) => x.key === b.period);
+    if (!open.length) throw new Problem(403, "The contest is over, so there’s nothing left to wager on.");
+    if (!when) throw new Problem(400, "Pick a week that hasn’t started yet, or the whole month.");
 
     // Who it's about, and that nobody gains by doing badly themselves
     const who = kind === "duel" ? [Number(b.pick || me.id), Number(b.rival || to.id)] : [b.pick, b.rival, b.third].slice(0, race?.need ?? 1).map(Number);
@@ -452,29 +453,20 @@ const routes = {
     const against = kind === "duel" ? who[0] === to.id || who[1] === me.id : who.includes(flip ? me.id : to.id);
     if (against) throw new Problem(400, "Nobody can wager on themselves to lose. Change your pick, or who you’re wagering with.");
 
-    const whole = b.length === "final", first = today() < RULES.start ? RULES.start : plusDays(today(), 1);
-    if (first > RULES.end) throw new Problem(403, "The contest is over, so there’s nothing left to wager on.");
-    // The whole contest has no start date to pick, so the other person gets a few days to answer
-    const start = whole ? [plusDays(first, 2), RULES.end].sort()[0] : String(b.start || "");
-    if (!/^\d{4}-\d\d-\d\d$/.test(start) || Number.isNaN(Date.parse(start))) throw new Problem(400, "Pick a start date.");
-    if (start <= today()) throw new Problem(400, "Wagers start tomorrow at the earliest, so nobody wagers on a workout they already did.");
-    if (start < RULES.start || start > RULES.end) throw new Problem(400, "Pick a start date during the contest.");
-    const end = endOf(start, b.length), since = whole ? RULES.start : start;
-    if (end > RULES.end) throw new Problem(400, "There isn’t a full week left from there. Pick a longer or shorter one.");
-    const amount = Number(b.amount), toAmount = Number(b.toAmount || b.amount), head = kind === "duel" ? Number(b.head || 0) : 0, target = kind === "goal" ? Number(b.target) : null;
+    const { since, start, end } = when;
+    const amount = Number(b.amount), toAmount = Number(b.toAmount || b.amount), target = kind === "goal" ? Number(b.target) : null;
     if ([amount, toAmount].some((n) => !Number.isInteger(n) || n < 1 || n > MAX_TOKENS)) throw new Problem(400, "Enter a whole number of tokens, 1 or more.");
-    if (!Number.isInteger(head) || head < 0 || head > 100000) throw new Problem(400, "Enter the head start as a whole number.");
     if (kind === "goal") {
       if (!Number.isInteger(target) || target < 1 || target > 1000000) throw new Problem(400, "Enter the goal as a whole number, 1 or more.");
       const span = Math.round((Date.parse(end) - Date.parse(since)) / 864e5) + 1;
       if (["active", "streak"].includes(b.metric) && target > span) throw new Problem(400, `There are only ${span} days in that. Pick a smaller number.`);
-      const p = whole && (await board(env)).players.find((x) => x.id === who[0]);
+      const p = since <= today() && (await board(env)).players.find((x) => x.id === who[0]);
       if (p && measure(p.days, b.metric, since, end) >= target) throw new Problem(400, `${p.name} is already there. Pick a bigger number.`);
     }
     const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM bets WHERE from_id=? AND status='offered' AND start_date > ?").bind(me.id, today()).first();
     if (n >= 20) throw new Problem(429, "You have 20 challenges waiting for an answer. Take one back first.");
-    await env.DB.prepare("INSERT INTO bets (from_id, to_id, kind, metric, race, target, flip, pick_id, rival_id, third_id, since, start_date, end_date, amount, to_amount, head, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'offered',?)")
-      .bind(me.id, to.id, kind, race ? null : b.metric, race ? b.race : null, target, flip ? 1 : 0, who[0], who[1] ?? null, who[2] ?? null, since, start, end, amount, toAmount, head, now()).run();
+    await env.DB.prepare("INSERT INTO bets (from_id, to_id, kind, metric, race, target, flip, pick_id, rival_id, third_id, since, start_date, end_date, amount, to_amount, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'offered',?)")
+      .bind(me.id, to.id, kind, race ? null : b.metric, race ? b.race : null, target, flip ? 1 : 0, who[0], who[1] ?? null, who[2] ?? null, since, start, end, amount, toAmount, now()).run();
     return json({ ok: true });
   },
 

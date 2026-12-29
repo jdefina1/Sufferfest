@@ -1,12 +1,10 @@
 import { $, api, daysBetween, el, fmt, niceDate, plural, say, waitingDot } from "./common.js";
 let data;
 const short = (d) => niceDate(d, { month: "short", day: "numeric" });
-const plusOne = (d) => new Date(Date.parse(d + "T12:00:00Z") + 864e5).toISOString().slice(0, 10);
 const tokens = (n) => plural(n, "token");
 const even = (b) => b.amount === b.toAmount;
 const stakes = (b) => (even(b) ? tokens(b.amount) : `${fmt(b.amount)} vs ${fmt(b.toAmount)}`);
 const dates = (b) => (b.since === b.end ? short(b.since) : `${short(b.since)} to ${short(b.end)}`);
-const head = (b) => (b.head ? ` ${b.to.has} gets a ${fmt(b.head)} head start.` : "");
 
 async function answer(id, what) {
   try { await api("bets/answer", { method: "POST", body: { id, answer: what } }); } catch (e) { alert(e.message); }
@@ -16,8 +14,8 @@ const button = (label, id, what, ask) => el("button", { class: what === "accept"
 const names = (b, lead) => [el("strong", { class: lead === 2 ? "dim" : null }, b.from.name), el("span", { class: "dim" }, " vs "), el("strong", { class: lead === 1 ? "dim" : null }, b.to.name)];
 const top = (title, amount) => el("span", { class: "what" }, el("span", {}, title), el("span", { class: "num" }, amount));
 const sub = (...t) => el("span", { class: "quiet" }, t.filter(Boolean).join(", "));
-const side = (p, on, extra) => el("div", { class: on ? "on" : null }, el("span", {}, p.has, extra ? el("small", {}, ` +${fmt(extra)}`) : null), el("span", { class: "num" }, fmt(p.score + (extra || 0))));
-const deal = (b) => `${b.text}, ${dates(b)}.${head(b)}`;
+const side = (p, on) => el("div", { class: on ? "on" : null }, el("span", {}, p.has), el("span", { class: "num" }, fmt(p.score)));
+const deal = (b) => `${b.text}, ${dates(b)}.`;
 const picks = (b) => b.others && el("p", {}, b.kind === "duel" ? `${b.from.name} has ${b.from.has}. ${b.to.name} has ${b.to.has}.` : `${b.from.name} wins with: ${b.text}. Otherwise ${b.to.name} wins.`);
 const nth = (n) => ["1st", "2nd", "3rd"][n - 1];
 /** One line on where it stands. */
@@ -25,7 +23,7 @@ function brief(b, winner) {
   if (b.kind === "race") return b.text;
   if (b.kind === "goal") return `${b.text}, ${fmt(b.from.score)}${winner == null ? " so far" : ""}`;
   const pair = winner === 2 ? [b.to, b.from] : [b.from, b.to], m = b.metric.toLowerCase();
-  const nums = pair.map((p) => fmt(p.score + (p === b.to ? b.head : 0))).join(" to ");
+  const nums = pair.map((p) => fmt(p.score)).join(" to ");
   return b.others ? `${pair[0].has} vs ${pair[1].has}, ${m}, ${nums}` : `${b.metric}, ${nums}`;
 }
 /** The numbers behind it, for when it's opened. */
@@ -33,7 +31,7 @@ function table(b, lead) {
   const line = (name, n, on) => el("div", { class: on ? "on" : null }, el("span", {}, name), el("span", { class: "num" }, n));
   if (b.kind === "race") return el("div", { class: "score" }, b.podium?.length ? b.podium.map((r) => line(`${nth(r.place)} ${r.name}`, fmt(r.points))) : el("span", {}, "Nobody has points yet"));
   if (b.kind === "goal") return el("div", { class: "score" }, line(b.from.has, `${fmt(b.from.score)} of ${fmt(b.target)}`, b.from.score >= b.target));
-  return el("div", { class: "score" }, side(b.from, lead === 1), side(b.to, lead === 2, b.head), b.onPoints && el("p", {}, "Level, so points decide."));
+  return el("div", { class: "score" }, side(b.from, lead === 1), side(b.to, lead === 2), b.onPoints && el("p", {}, "Level, so points decide."));
 }
 
 const expanded = new Set(); // so a refresh doesn't close what someone is reading
@@ -65,7 +63,7 @@ function finished(b) {
     table(b, b.winner), el("p", {}, b.winner ? `${w.name} won ${tokens(prize)} from ${l.name}.` : "Nobody won any tokens."), picks(b), el("p", {}, b.kind === "duel" ? deal(b) : dates(b) + "."));
 }
 function draw() {
-  const { rules: r, me } = data, first = r.today < r.start ? r.start : plusOne(r.today), wait = pending();
+  const { me } = data, wait = pending();
   $("#pending").hidden = !wait.length; $("#pending").replaceChildren(...wait);
   $("#open").replaceChildren(...(data.open.length ? data.open.map(active) : [el("li", { class: "quiet" }, "Nothing yet")]));
   $("#finished").hidden = !data.done.length; $("#done").replaceChildren(...data.done.map(finished));
@@ -73,7 +71,7 @@ function draw() {
   $("#rank ol").replaceChildren(...data.ranking.map((p) => el("li", {}, el("strong", {}, p.name), el("span", { class: "num" }, (p.net > 0 ? "+" : p.net < 0 ? "−" : "") + fmt(Math.abs(p.net))))));
 
   $("#banned").hidden = !data.banned;
-  $("#plus").hidden = !me || data.banned || first > r.end || data.people.filter((p) => !p.banned).length < 2;
+  $("#plus").hidden = !me || data.banned || !data.periods.length || data.people.filter((p) => !p.banned).length < 2;
   const roster = data.people.map((p) => p.id + p.name + p.banned).join();
   if ($("#to").dataset.roster !== roster) {
     const keep = ["to", ...WHO].map((id) => [id, $("#" + id).value]), option = (p) => el("option", { value: p.id }, p.id === me ? "Me" : p.name);
@@ -84,7 +82,6 @@ function draw() {
     if (!$("#race").options.length) $("#race").append(...data.races.map((x) => el("option", { value: x.key }, x.label)));
     $("#to").dataset.roster = roster; shape();
   }
-  $("#start").min = first; $("#start").max = r.end; if (!$("#start").value || $("#start").value < first) $("#start").value = first;
 }
 const WHO = ["pick", "rival", "third"];
 let kind = "duel", matched = false, odds = false; // matched: they chose who it's about, so stop filling it in. odds: same for the other stake
@@ -96,17 +93,14 @@ const setOptions = (id, sig, make, fallback) => {
 };
 /** Shows the boxes this kind of wager needs. Hidden ones are switched off, so they can't block Send. */
 function shape() {
-  const r = data.rules, race = data.races.find((x) => x.key === $("#race").value) ?? data.races[0];
+  const race = data.races.find((x) => x.key === $("#race").value) ?? data.races[0];
   for (const b of document.querySelectorAll("[data-kind]")) b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
   const show = (node, on) => { node.hidden = !on; for (const f of node.matches("select, input") ? [node] : node.querySelectorAll("select, input")) f.disabled = !on; };
   for (const n of document.querySelectorAll("[data-for]")) show(n, n.dataset.for.split(" ").includes(kind));
 
-  // Before the start, the rest of the month is the whole contest. A race over part of a month is a day or a week.
-  const lengths = Object.entries(data.lengths).filter(([k]) => k !== "month" || (kind !== "race" && r.today >= r.start));
-  setOptions("length", lengths.map(([k]) => k).join(), () => lengths.map(([k, v]) => el("option", { value: k }, v)), kind === "race" ? "final" : "week");
-  const length = $("#length").value, metrics = data.metrics.filter((m) => length !== "day" || !m.long);
-  setOptions("metric", metrics.map((m) => m.key).join(), () => ["Main", "Fun"].map((g) => el("optgroup", { label: g }, metrics.filter((m) => m.group === g).map((m) => el("option", { value: m.key }, m.label)))), "points");
-  show($("#startbox"), length !== "final");
+  const range = (p) => (p.since.slice(0, 7) === p.end.slice(0, 7) ? `${short(p.since)} to ${+p.end.slice(8)}` : `${short(p.since)} to ${short(p.end)}`);
+  setOptions("period", data.periods.map((p) => p.key).join(), () => data.periods.map((p) => el("option", { value: p.key }, `${p.name}: ${range(p)}`)), "month");
+  setOptions("metric", "all", () => ["Main", "Fun"].map((g) => el("optgroup", { label: g }, data.metrics.filter((m) => m.group === g).map((m) => el("option", { value: m.key }, m.label)))), "points");
 
   const need = kind === "duel" ? 2 : kind === "goal" ? 1 : race.need;
   WHO.forEach((id, i) => { show($("#" + id), i < need); const label = kind === "race" && race.ordered ? nth(i + 1) : "Pick one"; $("#" + id).options[0].textContent = label; $("#" + id).setAttribute("aria-label", label); });
@@ -114,14 +108,12 @@ function shape() {
   $("#whotitle").textContent = kind === "duel" ? "Who wins?" : need === 1 ? "Who?" : race.ordered ? "In order" : "Any order";
   $("#metriclabel").textContent = kind === "goal" ? "What" : "Compare";
   if (!matched) { $("#pick").value = kind === "duel" ? data.me : ""; $("#rival").value = kind === "duel" ? $("#to").value : ""; $("#third").value = ""; }
-  const name = $("#rival").value && $("#rival").selectedOptions[0].textContent;
   if (!odds) $("#toAmount").value = $("#amount").value;
   const them = $("#to").value ? $("#to").selectedOptions[0].textContent : "They", mine = +$("#amount").value, theirs = +$("#toAmount").value;
   $("#stakelabel").textContent = $("#to").value ? `${them} risks` : "They risk";
   $("#payoff").textContent = mine > 0 && theirs > 0 && mine !== theirs ? `If you’re right you win ${fmt(theirs)}. If not, you lose ${fmt(mine)}.` : "";
-  $("#headlabel").textContent = name ? `${name}’s head start` : "Their head start";
 }
-for (const b of document.querySelectorAll("[data-kind]")) b.onclick = () => { kind = b.dataset.kind; matched = false; if (kind === "race") $("#length").value = "final"; say($("#msg"), ""); shape(); };
+for (const b of document.querySelectorAll("[data-kind]")) b.onclick = () => { kind = b.dataset.kind; matched = false; if (kind === "race") $("#period").value = "month"; say($("#msg"), ""); shape(); };
 $("#plus").onclick = () => $("#new").showModal();
 $("#close").onclick = () => $("#new").close();
 $("#new").onclick = (e) => { if (e.target === $("#new")) $("#new").close(); }; // a tap outside the form. Braces matter: returning false would block Send
@@ -130,8 +122,8 @@ $("#form").onsubmit = async (e) => {
   $("#go").disabled = true;
   const v = (id) => $("#" + id).value;
   try {
-    await api("bets", { method: "POST", body: { kind, to: v("to"), pick: v("pick"), rival: v("rival"), third: v("third"), race: v("race"), target: v("target"), flip: !!v("flip"), metric: v("metric"), length: v("length"), start: v("start"), amount: v("amount"), toAmount: v("toAmount"), head: v("head") } });
-    for (const id of ["to", "amount", "toAmount", "head", "target", "flip"]) $("#" + id).value = ""; matched = odds = false; shape();
+    await api("bets", { method: "POST", body: { kind, to: v("to"), pick: v("pick"), rival: v("rival"), third: v("third"), race: v("race"), target: v("target"), flip: !!v("flip"), metric: v("metric"), period: v("period"), amount: v("amount"), toAmount: v("toAmount") } });
+    for (const id of ["to", "amount", "toAmount", "target", "flip"]) $("#" + id).value = ""; matched = odds = false; shape();
     $("#new").close(); await load(); scrollTo(0, 0);
   } catch (err) { say($("#msg"), err.message, true); }
   $("#go").disabled = false;

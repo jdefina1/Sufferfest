@@ -19,10 +19,10 @@
   <p class="fine">Tokens are just for fun and have no value. No cash side wagers. <a href="/info#tokens">Rules</a></p>
   <p id="banned" class="msg" hidden>The organizer has banned you from wagers.</p>
   <p id="problem" class="msg bad" role="alert" hidden></p>
-  <ul class="bets pending" id="pending" aria-label="Pending" hidden></ul>
-  <section><h3>Active</h3><ul class="bets" id="open"></ul></section>
+  <ul class="tiles pending" id="pending" aria-label="Pending" hidden></ul>
+  <section><h3>Active</h3><ul class="tiles" id="open"></ul></section>
   <section id="rank" hidden><h3>Tokens</h3><ol class="tokens"></ol></section>
-  <section id="finished" hidden><h3>Finished</h3><ul class="bets" id="done"></ul></section>
+  <section id="finished" hidden><h3>Finished</h3><ul class="tiles" id="done"></ul></section>
 </main>
 <dialog id="new" aria-labelledby="newtitle">
   <form id="form">
@@ -33,10 +33,10 @@
     <fieldset class="bare"><legend id="whotitle">Who wins?</legend><div class="who" id="who"><select id="pick" required></select><span data-for="duel">beats</span><select id="rival" required></select><select id="third" required></select></div></fieldset>
     <div class="pair"><div data-for="goal"><label for="target">Reaches</label><input id="target" type="number" min="1" step="1" inputmode="numeric" required></div><div data-for="duel goal"><label for="metric" id="metriclabel">Most</label><select id="metric" required></select></div></div>
     <div data-for="goal race"><label for="flip">You say</label><select id="flip"><option value="">Yes, it happens</option><option value="1">No, it doesn’t</option></select></div>
-    <div class="pair"><div><label for="length">For</label><select id="length" required></select></div><div id="startbox"><label for="start">Starting</label><input type="date" id="start" required></div></div>
+    <label for="period">When</label><select id="period" required></select>
+    <p class="quiet when"><a href="/info#wagerdates" target="_blank">Exact dates and times</a></p>
     <div class="pair"><div><label for="amount">You risk</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="toAmount" id="stakelabel">They risk</label><input id="toAmount" type="number" min="1" step="1" inputmode="numeric" required></div></div>
     <p class="quiet" id="payoff"></p>
-    <div data-for="duel"><div><label for="head" id="headlabel">Their head start</label><input id="head" type="number" min="0" step="1" inputmode="numeric" placeholder="Optional"></div></div>
     <p class="msg bad" id="msg" role="alert"></p>
     <button class="btn" id="go">Send</button>
   </form>
