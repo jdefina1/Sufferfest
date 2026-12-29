@@ -1,5 +1,5 @@
 import { $, api, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, zoneText } from "./common.js";
-import { MEANING, badge, badges } from "./badges.js";
+import { badge, badges } from "./badges.js";
 
 let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
@@ -74,11 +74,6 @@ function drawBoard() {
   }));
   if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody here yet.")));
   if (hadFocus) $(`[data-id="${hadFocus}"]`)?.focus();
-  const seen = new Set([...earned.values()].flat().map((b) => b.key));
-  $("#icons").hidden = !seen.size;
-  $("#icons").replaceChildren(...Object.keys(MEANING).filter((k) => seen.has(k)).map((key) => badge({ key, text: MEANING[key] }, true)));
-  $("#legend").hidden = !players.length;
-  $("#key").replaceChildren("Points", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Manual"));
 }
 
 function drawRace() {

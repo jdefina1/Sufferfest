@@ -17,11 +17,6 @@ const ICONS = {
   better: line("M2.5 17.5 9 11l4 4 8-8.5M15 6.5h6v6"),
   crown: '<path d="M2.5 7 7.7 11 12 3.5 16.3 11l5.2-4-2 12.5h-15z"/>',
 };
-/** For the key under the board, in the order they show. */
-export const MEANING = {
-  streak: "Days in a row", up: "Places gained today", crown: "Won last week", best: "Best day yet, today", better: "Beating their last week",
-  hard: "Most hard minutes", easy: "Most moderate minutes", time: "Most time", bestday: "Biggest single day", lifting: "Most lifting", variety: "Most variety",
-};
 const sum = (list, f) => list.reduce((n, d) => n + (f(d) || 0), 0), top = (list, f) => list.reduce((n, d) => Math.max(n, f(d) || 0), 0);
 const TITLES = {
   hard: [(l) => sum(l, (d) => d.z3), (n) => `Most hard minutes, ${fmt(n)}`],

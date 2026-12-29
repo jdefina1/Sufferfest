@@ -56,13 +56,11 @@ footer { margin-top: 2.5rem; padding-bottom: 1.5rem; }
 .under { grid-column: 3 / -1; display: flex; align-items: center; justify-content: space-between; gap: .2rem .8rem; margin-top: .15rem; min-height: 1.35rem; } .under small { font-size: .85rem; color: var(--dim); white-space: nowrap; }
 .total { font-weight: 650; font-size: 1.65rem; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .strip { grid-column: 1 / -1; display: flex; gap: 2px; margin-top: .75rem; }
-.strip i, .key i { display: block; height: 1.6rem; flex: 1 1 0; background: var(--none); border-radius: 3px; }
+.strip i { display: block; height: 1.6rem; flex: 1 1 0; background: var(--none); border-radius: 3px; }
 .strip i.mon { margin-left: 5px; }
 .strip i.future { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-.strip i.l1, .key .l1 { background: var(--e1); } .strip i.l2, .key .l2 { background: var(--e2); } .strip i.l3, .key .l3 { background: var(--e3); } .strip i.l4, .key .l4 { background: var(--e4); }
+.strip i.l1 { background: var(--e1); } .strip i.l2 { background: var(--e2); } .strip i.l3 { background: var(--e3); } .strip i.l4 { background: var(--e4); }
 .hand { clip-path: polygon(0 0, calc(100% - .4rem) 0, 100% .4rem, 100% 100%, 0 100%); }
-.key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; margin: 1rem 0 0; font-size: .82rem; color: var(--dim); }
-.key span { display: inline-flex; align-items: center; gap: .4rem; } .key i { flex: none; width: .85rem; height: .85rem; }
 .detail { padding: 0 0 1.25rem; font-size: .93rem; } .detail p { margin: .1rem 0 .5rem; }
 
 /* Race chart */
@@ -206,9 +204,8 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .badges { display: flex; flex-wrap: wrap; gap: .1rem .55rem; } .badge { display: inline-flex; align-items: center; gap: .15rem; color: #8fc4ff; } .badge svg { width: 1.05rem; height: 1.05rem; fill: currentColor; flex: none; }
 .badges .badge { font-size: .85rem; line-height: 1; } .badge b { font-weight: 700; font-variant-numeric: tabular-nums; padding-right: .1rem; }
 .badge.b-streak { color: var(--hot); } .badge.b-up { color: #8fd8ff; } .badge.b-crown, .badge.b-best, .badge.b-better { color: #dcefff; }
-.earned { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0 0 .7rem; } .earned .badge { gap: .4rem; } #icons .badge { gap: .35rem; } .key .badge svg { width: .95rem; height: .95rem; }
-.key .badge, .earned .badge { color: var(--dim); } .key .badge svg, .earned .badge svg { color: #8fc4ff; } .earned .badge { color: var(--text); } .key .b-streak svg, .earned .b-streak svg { color: var(--hot); }
-.legend { border: 0; } .legend > summary { justify-content: flex-start; gap: .6rem; color: var(--dim); font-size: .9rem; } .legend .key { margin: 0 0 1rem; }
+.earned { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0 0 .7rem; } .earned .badge { gap: .4rem; }
+.earned .badge { color: var(--text); } .earned .badge svg { color: #8fc4ff; } .earned .b-streak svg { color: var(--hot); }
 
 /* The Log and Profile pages: matching tiles that open */
 .card { background: var(--raise); border-radius: var(--r); margin: .7rem 0; } .card > summary { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .95rem; padding: 1.05rem 1.15rem; text-decoration: none; list-style: none; } .card > summary strong { font-size: 1.08rem; letter-spacing: -.01em; } .card > summary .quiet { display: block; line-height: 1.4; margin-top: .1rem; } .card .bad { color: var(--bad); }
