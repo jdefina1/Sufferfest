@@ -99,7 +99,8 @@ footer { margin-top: 2.5rem; padding-bottom: 1.5rem; }
 #charts h2 + .quiet, #charts .headrow + .quiet { margin: .2rem 0 0; }
 .mix { padding: .5rem 0; } .mix > div { display: flex; justify-content: space-between; gap: 1rem; font-size: .95rem; } .mix.on > div { font-weight: 650; } .mix.on > div > :first-child { color: var(--hot); }
 .mix .bar { gap: 2px; justify-content: flex-start; height: .85rem; margin-top: .25rem; border-radius: 0 4px 4px 0; overflow: hidden; } .mix .bar i { flex-basis: 0; }
-.bar .hard, .zones i.hard { background: var(--e4); } .bar .moderate, .zones i.moderate { background: var(--e3); } .bar .lifting, .zones i.lifting { background: var(--e2); }
+#charts #versus + section .headrow { margin-top: 2.75rem; flex-wrap: wrap; gap: .5rem 1rem; } #split { margin: 0; padding: 2px; border-radius: 999px; } #split button { padding: .45rem .8rem; border-radius: 999px; font-size: .82rem; }
+.tip.zones { display: block; width: max-content; max-width: 100%; } .tip.zones div { gap: 1.25rem; } .tip.zones .num { white-space: nowrap; } .tip b { font-weight: 650; color: var(--text); }
 #mix + .ask { margin-top: 1rem; }
 
 /* Segmented control */

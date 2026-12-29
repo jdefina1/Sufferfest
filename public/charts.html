@@ -20,9 +20,9 @@
   <div id="charts" hidden>
     <section><div class="headrow"><h2>Race</h2><select id="kind" aria-label="Activity"></select></div>
       <p class="quiet" id="racenote"></p><div class="race" id="race"></div></section>
-    <section id="versus"><h2>Place</h2><p class="quiet">Where everyone stood each day. +1 means someone else is level.</p><div class="race" id="place"></div>
-      <h2>Gap to the leader</h2><p class="quiet">Points behind whoever was first that day.</p><div class="race" id="gap"></div></section>
-    <section><h2>Where points come from</h2><p class="zones" id="mixkey"></p><div class="race" id="mix"></div>
+    <section id="versus"><h2>Place</h2><p class="quiet">Where everyone stood each day. +1 means someone else is level.</p><div class="race" id="place"></div></section>
+    <section><div class="headrow"><h2>Points breakdown</h2><div class="seg two" id="split" role="group" aria-label="Split points by"><button type="button" value="zones" aria-pressed="true">Zones</button><button type="button" value="kinds" aria-pressed="false">Activities</button></div></div>
+      <p class="zones" id="mixkey"></p><div class="race" id="mix"></div>
       <details class="ask"><summary>See the points</summary><div id="mixtable"></div></details></section>
   </div>
 </main>

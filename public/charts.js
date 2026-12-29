@@ -84,27 +84,38 @@ function drawVersus(dates, all) {
   const n = all.length, skip = Math.ceil(n / 12);
   drawLines($("#place"), { dates, series: place, from: 1, to: n, ticks: Array.from({ length: n }, (_, i) => i + 1).filter((v) => (v - 1) % skip === 0),
     height: Math.min(460, Math.max(180, 38 + (n - 1) * 28)), label: `Place by day. Now: ${place.map((q) => `${q.p.name} ${q.v.at(-1)}`).join(", ")}.` });
-
-  const lead = dates.map((_, i) => Math.max(...all.map((q) => q.v[i])));
-  const gap = all.map(({ p, v }) => ({ p, v: v.map((t, i) => lead[i] - t) }));
-  const max = Math.max(1, ...gap.flatMap((q) => q.v)), step = niceStep(max), yMax = Math.ceil(max / step) * step;
-  drawLines($("#gap"), { dates, series: gap, from: 0, to: yMax, ticks: Array.from({ length: yMax / step + 1 }, (_, i) => i * step),
-    label: `Points behind the leader by day. Now: ${gap.map((q) => `${q.p.name} ${fmt(q.v.at(-1))}`).join(", ")}.` });
 }
 
-const PARTS = [["hard", HARD], ["moderate", MODERATE], ["lifting", "Weight training"]];
-/** Each person's total, split by how it was earned. The parts add up to their points on the leaderboard. */
+const COLORS = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef"]; // told apart by colorblind readers too, in this order
+const REST = "#6b7789"; // every activity past those
+let split = "zones"; // or "kinds"
+
+/** What the bars are cut into: {name, color, of: a person's points from it}, in the order they're drawn. */
+function partsOf(players) {
+  if (split === "zones") {
+    const rate = data.rules.pointsPerMinute, part = (name, color, minutes, per) => ({ name, color, of: (p) => minutes(p) * per, sum: (p) => `${fmt(minutes(p))} min × ${per} = ` });
+    return [part(HARD, "var(--e4)", (p) => p.z3, rate.zone3), part(MODERATE, "var(--e3)", (p) => p.z2, rate.zone2), part("Weight training", "var(--e2)", (p) => p.strength, 1)];
+  }
+  const from = (p, k) => Object.values(p.days).reduce((s, d) => s + (d.by?.[k] || 0), 0), group = (k) => players.reduce((s, p) => s + from(p, k), 0);
+  return Object.entries(data.rules.kinds).map(([k, name]) => ({ name, of: (p) => from(p, k), all: group(k) }))
+    .filter((k) => k.all).sort((a, b) => b.all - a.all).map((k, i) => ({ ...k, color: COLORS[i] ?? REST }));
+}
+
+/** Each person's total, split by zone or by activity. Either way the parts add up to their points on the leaderboard. */
 function drawMix(players) {
-  const box = $("#mix"), rate = data.rules.pointsPerMinute, me = highlight(players), max = players[0].total;
-  const rows = players.map((p) => ({ p, hard: p.z3 * rate.zone3, moderate: p.z2 * rate.zone2, lifting: p.strength }));
-  const tip = el("div", { class: "tip", hidden: true });
-  $("#mixkey").replaceChildren(...PARTS.map(([k, name]) => el("span", {}, el("i", { class: k }), name)));
-  box.replaceChildren(...rows.map((r) => {
-    const bar = el("div", { class: "bar", "aria-hidden": "true" }, PARTS.filter(([k]) => r[k]).map(([k]) => { const i = el("i", { class: k }); i.style.flexGrow = r[k]; return i; }));
-    bar.style.width = (r.p.total / max) * 100 + "%";
-    const row = el("div", { class: r.p === me ? "mix on" : "mix" }, el("div", {}, el("span", {}, r.p.name), el("span", { class: "num" }, fmt(r.p.total))), bar);
+  const box = $("#mix"), me = highlight(players), max = players[0].total, parts = partsOf(players), zones = split === "zones";
+  const dot = (color) => { const i = el("i"); i.style.background = color; return i; };
+  const tip = el("div", { class: "tip zones", hidden: true });
+  const named = parts.filter((k) => k.color !== REST), rest = parts.length - named.length;
+  $("#mixkey").replaceChildren(...named.map((k) => el("span", {}, dot(k.color), k.name)), ...(rest ? [el("span", {}, dot(REST), rest > 1 ? "Everything else" : parts.at(-1).name)] : []));
+  const rows = players.map((p) => ({ p, has: parts.map((k) => ({ ...k, points: k.of(p) })).filter((k) => k.points > 0) }));
+  box.replaceChildren(...rows.map(({ p, has }) => {
+    const bar = el("div", { class: "bar", "aria-hidden": "true" }, has.map((k) => { const i = dot(k.color); i.style.flexGrow = k.points; return i; }));
+    bar.style.width = (p.total / max) * 100 + "%";
+    const row = el("div", { class: p === me ? "mix on" : "mix" }, el("div", {}, el("span", {}, p.name), el("span", { class: "num" }, fmt(p.total))), bar);
     const show = () => {
-      tip.replaceChildren(r.p.name, ...PARTS.map(([k, name]) => el("div", {}, el("span", {}, name), el("span", { class: "num" }, `${fmt(r[k])} (${Math.round((r[k] / r.p.total) * 100)}%)`))));
+      tip.replaceChildren(p.name, ...has.toSorted((a, b) => (zones ? 0 : b.points - a.points)).map((k) => el("div", {}, el("span", {}, dot(k.color), k.name),
+        el("span", { class: "num" }, zones && k.sum(p), el("b", {}, fmt(k.points))))));
       tip.hidden = false;
       tip.style.left = Math.max(0, (box.clientWidth - tip.offsetWidth) / 2) + "px";
       tip.style.top = row.offsetTop + row.offsetHeight + "px";
@@ -112,8 +123,11 @@ function drawMix(players) {
     row.addEventListener("pointerenter", show); row.addEventListener("pointerdown", show); row.addEventListener("pointerleave", () => { tip.hidden = true; });
     return row;
   }), tip);
-  $("#mixtable").replaceChildren(el("table", {}, el("thead", {}, el("tr", {}, ["Player", "Hard", "Moderate", "Lifting"].map((h) => el("th", { scope: "col" }, h)))),
-    el("tbody", {}, rows.map((r) => el("tr", {}, el("td", {}, r.p.name), PARTS.map(([k]) => el("td", {}, fmt(r[k]))))))));
+  // Zones fit side by side. There can be too many activities for that, so each gets a row.
+  const table = (heads, body) => el("table", {}, el("thead", {}, el("tr", {}, heads.map((h) => el("th", { scope: "col" }, h)))), el("tbody", {}, body));
+  $("#mixtable").replaceChildren(zones
+    ? table(["Player", "Hard", "Moderate", "Lifting"], players.map((p) => el("tr", {}, el("td", {}, p.name), parts.map((k) => el("td", {}, fmt(k.of(p)))))))
+    : table(["Player", "Activity", "Points"], rows.flatMap(({ p, has }) => has.map((k, i) => el("tr", {}, el("td", {}, i ? el("span", { class: "sr" }, p.name) : p.name), el("td", {}, k.name), el("td", {}, fmt(k.points)))))));
 }
 
 function draw() {
@@ -134,6 +148,11 @@ async function load() {
   } catch (e) { $("#problem").textContent = e.message; $("#problem").hidden = false; }
 }
 $("#kind").addEventListener("change", () => data && draw());
+for (const b of document.querySelectorAll("#split button")) b.addEventListener("click", () => {
+  split = b.value;
+  for (const o of document.querySelectorAll("#split button")) o.setAttribute("aria-pressed", o === b);
+  if (data) draw();
+});
 addEventListener("resize", () => data && draw());
 document.addEventListener("visibilitychange", () => !document.hidden && load());
 setInterval(() => !document.hidden && load(), 60000);
