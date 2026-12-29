@@ -1,11 +1,17 @@
-import { $, api, live, closeTime, daysBetween, el, fmt, niceDate, plural, say, drawBars } from "./common.js";
-let data;
+import { $, api, avatar, live, closeTime, daysBetween, el, fmt, niceDate, plural, say, drawBars } from "./common.js";
+let data, view = "open";
 const short = (d) => niceDate(d, { month: "short", day: "numeric" });
 const tokens = (n) => plural(n, "token");
 const ending = (b) => (b.end === data.rules.end ? closeTime(data.rules) : "midnight");
 const even = (b) => b.amount === b.toAmount;
-const stakes = (b) => (even(b) ? tokens(b.amount) : `${fmt(b.amount)} vs ${fmt(b.toAmount)}`);
-const dates = (b) => (b.since === b.end ? short(b.since) : `${short(b.since)} to ${short(b.end)}`);
+const stakes = (b) => (even(b) ? fmt(b.amount) : `${fmt(b.amount)} vs ${fmt(b.toAmount)}`);
+const span = (a, z) => (a === z ? short(a) : a.slice(0, 7) === z.slice(0, 7) ? `${short(a)} to ${+z.slice(8)}` : `${short(a)} to ${short(z)}`);
+const dates = (b) => span(b.since, b.end);
+const face = (p) => avatar(data.people.find((x) => x.id === p.id) ?? p);
+const faces = (b) => el("span", { class: "faces", "aria-hidden": "true" }, (b.winner === 2 ? [b.to, b.from] : [b.from, b.to]).map(face));
+const CHIP = $('.tabs a[href="/wagers"] g').outerHTML; // the same chip as the tab
+/** A number of tokens, with a chip instead of the word. */
+const chips = (text) => { const n = el("span", { class: "num chips" }); n.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${CHIP}</svg>`; n.append(text, el("span", { class: "sr" }, " tokens")); return n; };
 
 async function answer(id, what) {
   try { await api("bets/answer", { method: "POST", body: { id, answer: what } }); } catch (e) { alert(e.message); }
@@ -13,8 +19,6 @@ async function answer(id, what) {
 }
 const button = (label, id, what, ask) => el("button", { class: what === "accept" ? "btn small" : "textbtn", onclick: () => (!ask || confirm(ask)) && answer(id, what) }, label);
 const names = (b, lead) => [el("strong", { class: lead === 2 ? "dim" : null }, b.from.name), el("span", { class: "dim" }, " vs "), el("strong", { class: lead === 1 ? "dim" : null }, b.to.name)];
-const top = (title, amount) => el("span", { class: "what" }, el("span", {}, title), el("span", { class: "num" }, amount));
-const sub = (...t) => el("span", { class: "quiet" }, t.filter(Boolean).join(", "));
 const side = (p, on) => el("div", { class: on ? "on" : null }, el("span", {}, p.has), el("span", { class: "num" }, fmt(p.score)));
 const deal = (b) => `${b.text}, ${dates(b)}.`;
 const picks = (b) => b.others && el("p", {}, b.kind === "duel" ? `${b.from.name} has ${b.from.has}. ${b.to.name} has ${b.to.has}.` : `${b.from.name} wins with: ${b.text}. Otherwise ${b.to.name} wins.`);
@@ -36,40 +40,46 @@ function table(b, lead) {
 }
 
 const expanded = new Set(); // so a refresh doesn't close what someone is reading
-const row = (b, title, line, amount, ...more) => el("li", {},
+const row = (b, title, line, when, amount, ...more) => el("li", {},
   el("details", { open: expanded.has(b.id), ontoggle: (e) => (e.target.open ? expanded.add(b.id) : expanded.delete(b.id)) },
-    el("summary", {}, top(title, amount ?? stakes(b)), line), el("div", { class: "more" }, more)));
+    el("summary", {}, faces(b), el("span", { class: "title" }, title), chips(amount), el("span", { class: "quiet" }, line), el("span", { class: "quiet time" }, when)), el("div", { class: "more" }, more)));
 
 /** Everything between you and one other person that still needs an answer. */
 function pending() {
-  const mine = (b) => [b.from.id, b.to.id].includes(data.me), item = (title, line, ...buttons) => el("li", {}, el("strong", {}, title), line, el("div", { class: "acts" }, buttons));
+  const mine = (b) => [b.from.id, b.to.id].includes(data.me);
+  const item = (who, title, line, ...buttons) => el("li", { class: buttons.length < 2 ? "sent" : null }, face(who), el("div", {}, el("strong", {}, title), el("span", { class: "quiet" }, line)), el("div", { class: "acts" }, buttons));
+  const no = (label, id, what) => el("button", { class: "btn plain small", onclick: () => answer(id, what) }, label), yes = (label, id, what) => el("button", { class: "btn small", onclick: () => answer(id, what) }, label);
   return [
-    ...data.waiting.map((b) => item(even(b) ? `${b.from.name} wagers you ${tokens(b.amount)}` : `${b.from.name} wagers ${fmt(b.amount)} tokens to your ${fmt(b.toAmount)}`, el("span", { class: "quiet" }, deal(b)), button("Accept", b.id, "accept"), button("Decline", b.id, "decline"))),
-    ...data.open.filter((b) => mine(b) && b.cancelBy && b.cancelBy !== data.me).map((b) => item(`${(b.cancelBy === b.from.id ? b.from : b.to).name} wants to cancel your wager`, el("span", { class: "quiet" }, `${stakes(b)}. ${deal(b)}`), button("Agree", b.id, "cancel"), button("Keep it", b.id, "keep"))),
-    ...data.sent.map((b) => item(even(b) ? `You wagered ${b.to.name} ${tokens(b.amount)}` : `You wagered ${fmt(b.amount)} tokens to ${b.to.name}’s ${fmt(b.toAmount)}`, el("span", { class: "quiet" }, deal(b)),
-      ...(b.status === "declined" ? [el("span", {}, "Declined")] : [el("span", { class: "quiet" }, "Waiting for an answer"), button("Take it back", b.id, "cancel")]))),
+    ...data.waiting.map((b) => item(b.from, even(b) ? `${b.from.name} wagers you ${tokens(b.amount)}` : `${b.from.name} wagers ${fmt(b.amount)} tokens to your ${fmt(b.toAmount)}`, deal(b), yes("Accept", b.id, "accept"), no("Decline", b.id, "decline"))),
+    ...data.open.filter((b) => mine(b) && b.cancelBy && b.cancelBy !== data.me).map((b) => { const who = b.cancelBy === b.from.id ? b.from : b.to; return item(who, `${who.name} wants to cancel your wager`, `${stakes(b)}${even(b) ? " tokens" : ""}. ${deal(b)}`, yes("Agree", b.id, "cancel"), no("Keep it", b.id, "keep")); }),
+    ...data.sent.map((b) => item(b.to, even(b) ? `You wagered ${b.to.name} ${tokens(b.amount)}` : `You wagered ${fmt(b.amount)} tokens to ${b.to.name}’s ${fmt(b.toAmount)}`, `${deal(b)} ${b.status === "declined" ? "Declined." : "Waiting."}`,
+      ...(b.status === "declined" ? [] : [no("Take back", b.id, "cancel")]))),
   ];
 }
 function active(b) {
   const today = data.rules.today, started = today >= b.since;
   const when = !started ? `starts ${short(b.since)}` : today < b.end ? `${plural(daysBetween(today, b.end), "day")} left` : `ends at ${ending(b)}`;
-  return row(b, names(b, b.ahead), sub(started ? brief(b) : b.text, when), null,
+  return row(b, names(b, b.ahead), started ? brief(b) : b.text, when, stakes(b),
     started && table(b, b.ahead), picks(b), !even(b) && el("p", {}, `${b.from.name} risks ${fmt(b.amount)} to win ${fmt(b.toAmount)}. ${b.to.name} risks ${fmt(b.toAmount)} to win ${fmt(b.amount)}.`), el("p", {}, b.kind === "duel" ? deal(b) : dates(b)), started && el("p", {}, `Ends at ${ending(b)} Pacific on ${short(b.end)}. Only workouts on the site by then count.`),
     [b.from.id, b.to.id].includes(data.me) && (!b.cancelBy ? button("Cancel wager", b.id, "cancel", "Ask to cancel? The other person has to agree.")
       : b.cancelBy === data.me && el("div", { class: "acts" }, el("span", {}, "You asked to cancel."), button("Never mind", b.id, "keep"))));
 }
 function finished(b) {
   const [w, l] = b.winner === 1 ? [b.from, b.to] : [b.to, b.from], prize = b.winner === 1 ? b.toAmount : b.amount;
-  return row(b, b.winner ? [el("strong", {}, w.name), el("span", { class: "dim" }, " beat "), el("strong", { class: "dim" }, l.name)] : [...names(b), el("span", { class: "dim" }, " tied")], sub(brief(b, b.winner), dates(b)), b.winner ? tokens(prize) : stakes(b),
+  return row(b, b.winner ? [el("strong", {}, w.name), el("span", { class: "dim" }, " beat "), el("strong", { class: "dim" }, l.name)] : [...names(b), el("span", { class: "dim" }, " tied")], brief(b, b.winner), dates(b), b.winner ? fmt(prize) : stakes(b),
     table(b, b.winner), el("p", {}, b.winner ? `${w.name} won ${tokens(prize)} from ${l.name}.` : "Nobody won any tokens."), picks(b), el("p", {}, b.kind === "duel" ? deal(b) : dates(b) + "."));
 }
 function draw() {
   const { me } = data, wait = pending();
   $("#pending").hidden = !wait.length; $("#pending").replaceChildren(...wait);
-  $("#open").replaceChildren(...(data.open.length ? data.open.map(active) : [el("li", { class: "quiet" }, "Nothing yet")]));
-  $("#finished").hidden = !data.done.length; $("#done").replaceChildren(...data.done.map(finished));
-  $("#rank").hidden = !data.ranking.length;
-  $("#rank ol").replaceChildren(...data.ranking.map((p) => el("li", {}, el("strong", {}, p.name), el("span", { class: "num" }, (p.net > 0 ? "+" : p.net < 0 ? "−" : "") + fmt(Math.abs(p.net))))));
+  // Nothing to switch between until a wager has finished
+  if (!data.done.length) view = "open";
+  $("#views").hidden = !data.done.length;
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
+  for (const id of ["open", "done", "rank"]) $("#" + id).hidden = id !== view;
+  $("#open").replaceChildren(...(data.open.length ? data.open.map(active) : [el("li", { class: "quiet" }, data.done.length ? "No active wagers" : "No wagers yet")]));
+  $("#done").replaceChildren(...data.done.map(finished));
+  $("#rank").replaceChildren(...data.ranking.map((p) => el("li", {}, face(p), el("strong", {}, p.name), el("span", { class: "num" }, (p.net > 0 ? "+" : p.net < 0 ? "−" : "") + fmt(Math.abs(p.net))))));
 
   $("#banned").hidden = !data.banned;
   $("#plus").hidden = !me || data.banned || !data.periods.length;
@@ -99,16 +109,15 @@ function shape() {
   const race = data.races.find((x) => x.key === $("#race").value) ?? data.races[0];
   for (const b of document.querySelectorAll("[data-kind]")) b.setAttribute("aria-pressed", String(b.dataset.kind === kind));
   const show = (node, on) => { node.hidden = !on; for (const f of node.matches("select, input") ? [node] : node.querySelectorAll("select, input")) f.disabled = !on; };
-  for (const n of document.querySelectorAll("[data-for]")) show(n, n.dataset.for.split(" ").includes(kind));
+  for (const n of document.querySelectorAll("#form [data-for]")) show(n, n.dataset.for.split(" ").includes(kind));
 
-  const range = (p) => (p.since.slice(0, 7) === p.end.slice(0, 7) ? `${short(p.since)} to ${+p.end.slice(8)}` : `${short(p.since)} to ${short(p.end)}`);
-  setOptions("period", data.periods.map((p) => p.key).join(), () => data.periods.map((p) => el("option", { value: p.key }, `${p.name}: ${range(p)}`)), "month");
+  setOptions("period", data.periods.map((p) => p.key).join(), () => data.periods.map((p) => el("option", { value: p.key }, `${p.name}: ${span(p.since, p.end)}`)), "month");
   setOptions("metric", "all", () => ["Main", "Fun"].map((g) => el("optgroup", { label: g }, data.metrics.filter((m) => m.group === g).map((m) => el("option", { value: m.key }, m.label)))), "points");
 
   const need = kind === "duel" ? 2 : kind === "goal" ? 1 : race.need;
   WHO.forEach((id, i) => { show($("#" + id), i < need); const label = kind === "race" && race.ordered ? nth(i + 1) : "Pick one"; $("#" + id).options[0].textContent = label; $("#" + id).setAttribute("aria-label", label); });
   $("#who").className = "who " + (kind === "duel" ? "beats" : "n" + need);
-  $("#whotitle").textContent = kind === "duel" ? "Who wins?" : need === 1 ? "Who?" : race.ordered ? "In order" : "Any order";
+  $("#whotitle").textContent = kind === "duel" ? "Who wins?" : need === 1 ? "Who" : race.ordered ? "In order" : "Any order";
   $("#metriclabel").textContent = kind === "goal" ? "What" : "Compare";
   if (!matched) { $("#pick").value = kind === "duel" ? data.me : ""; $("#rival").value = kind === "duel" ? $("#to").value : ""; $("#third").value = ""; }
   if (!odds) $("#toAmount").value = $("#amount").value;
@@ -116,6 +125,7 @@ function shape() {
   $("#stakelabel").textContent = $("#to").value ? `${them} risks` : "They risk";
   $("#payoff").textContent = mine > 0 && theirs > 0 && mine !== theirs ? `If you’re right you win ${fmt(theirs)}. If not, you lose ${fmt(mine)}.` : "";
 }
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => { view = b.dataset.view; draw(); };
 for (const b of document.querySelectorAll("[data-kind]")) b.onclick = () => { kind = b.dataset.kind; matched = false; if (kind === "race") $("#period").value = "month"; say($("#msg"), ""); shape(); };
 $("#plus").onclick = () => $("#new").showModal();
 $("#close").onclick = () => $("#new").close();
