@@ -230,4 +230,4 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 #about { margin-bottom: 1.75rem; } #about textarea { margin-top: 0; }
 .detail .goal { margin: 0 0 .8rem; font-size: 1.02rem; overflow-wrap: anywhere; } .goal .quiet { display: block; font-size: .82rem; }
 .headrow .btn { margin-right: 0; }
-.under .badges { justify-content: flex-end; } .row:not(:has(.under)) :is(.name, .total) { grid-row: 1 / 3; }
+.under { flex-wrap: wrap; } .under .badges { justify-content: flex-end; margin-left: auto; } .row:not(:has(.under)) :is(.name, .total) { grid-row: 1 / 3; }
