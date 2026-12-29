@@ -23,6 +23,9 @@ async function load() {
       button("New link", async () => {
         if (!confirm(`Make a new link for ${p.name}? The old link and their RunGap setup stop working until they set it up again.`)) return;
         const { token } = await act({ action: "link", id: p.id }); prompt(`Send this to ${p.name}:`, `${location.origin}/add#${token}`); }),
+      button(p.wagerBan ? "Allow wagers" : "Ban from wagers", async () => {
+        if (!p.wagerBan && !confirm(`Ban ${p.name} from wagers? This also cancels all their pending and active wagers.`)) return;
+        await act({ action: "ban", id: p.id, on: !p.wagerBan }); await load(); }),
       button("Remove", async () => {
         if (!confirm(`Remove ${p.name} and all their workouts? This can't be undone.`)) return;
         await act({ action: "remove", id: p.id }); await load(); })),

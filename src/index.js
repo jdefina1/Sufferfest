@@ -159,6 +159,8 @@ async function board(env) {
   return { rules: publicRules(), players: rows, catchingUp: stale.length > SCORE_AT_ONCE };
 }
 
+const banned = (env, id) => env.DB.prepare("SELECT 1 FROM wager_bans WHERE player_id=?").bind(id).first();
+const BANNED = "The organizer has banned you from wagers. Ask them about it.";
 const BETS = "SELECT b.*, f.name AS from_name, t.name AS to_name FROM bets b JOIN players f ON f.id = b.from_id JOIN players t ON t.id = b.to_id";
 
 async function workoutsOf(env, player, monthOnly) {
@@ -385,6 +387,7 @@ const routes = {
 
   "GET /api/bets": async (req, env) => {
     const me = await requireMember(req, env);
+    const out = new Set((await env.DB.prepare("SELECT player_id FROM wager_bans").all()).results.map((r) => r.player_id));
     const [{ players, catchingUp }, { results }] = [await board(env), await env.DB.prepare(BETS + " WHERE b.status IN ('offered','accepted','declined','done') ORDER BY b.id DESC").all()];
     const days = new Map(players.map((p) => [p.id, p.days])), day = today();
     const calls = [];
@@ -407,8 +410,8 @@ const routes = {
     const offer = (b) => b.start_date > day && me;
     const done = results.filter((b) => b.status === "done");
     return json({
-      rules: publicRules(), me: me?.id ?? null, metrics: Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [k, m.label])), lengths: LENGTHS,
-      people: players.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
+      rules: publicRules(), me: me?.id ?? null, banned: !!me && out.has(me.id), metrics: Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [k, m.label])), lengths: LENGTHS,
+      people: players.filter((p) => !out.has(p.id)).map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
       waiting: results.filter((b) => b.status === "offered" && offer(b) && b.to_id === me.id).map(show),
       sent: results.filter((b) => ["offered", "declined"].includes(b.status) && offer(b) && b.from_id === me.id).map(show),
       open: results.filter((b) => b.status === "accepted").sort((a, b) => a.end_date.localeCompare(b.end_date)).map(show),
@@ -426,8 +429,10 @@ const routes = {
 
   "POST /api/bets": async (req, env) => {
     const me = await requirePlayer(req, env), b = await readJson(req);
+    if (await banned(env, me.id)) throw new Problem(403, BANNED);
     const to = await env.DB.prepare("SELECT id FROM players WHERE id=?").bind(Number(b.to) || 0).first();
     if (!to || to.id === me.id) throw new Problem(400, "Pick someone to wager against.");
+    if (await banned(env, to.id)) throw new Problem(400, "That person can’t take wagers right now.");
     if (!Object.hasOwn(METRICS, b.metric)) throw new Problem(400, "Pick what you’re wagering on.");
     if (!Object.hasOwn(LENGTHS, b.length)) throw new Problem(400, "Pick how long the wager lasts.");
     const start = String(b.start || "");
@@ -451,6 +456,7 @@ const routes = {
     const me = await requirePlayer(req, env), { id, answer } = await readJson(req);
     const b = await env.DB.prepare("SELECT * FROM bets WHERE id=? AND (from_id=? OR to_id=?)").bind(Number(id) || 0, me.id, me.id).first();
     if (!b) throw new Problem(404, "That wager isn’t there anymore.");
+    if (answer === "accept" && await banned(env, me.id)) throw new Problem(403, BANNED);
     const change = (set, was) => env.DB.prepare(`UPDATE bets SET ${set} WHERE id=? AND status='${was}'`);
     if (b.status === "offered" && b.start_date <= today()) throw new Problem(409, "Too late. That wager would have started already.");
     if (b.status === "offered" && b.to_id === me.id && ["accept", "decline"].includes(answer)) await change(answer === "accept" ? "status='accepted'" : "status='declined'", "offered").bind(b.id).run();
@@ -472,6 +478,7 @@ const routes = {
       const { results } = await env.DB.prepare(
         `SELECT p.id, p.name, p.hr_max, p.hr_rest, COUNT(w.ext_id) AS workouts, MAX(w.updated_at) AS updated,
                 COALESCE(SUM(w.source='manual'), 0) AS manual,
+                EXISTS (SELECT 1 FROM wager_bans g WHERE g.player_id = p.id) AS wagerBan,
                 (SELECT version FROM acceptances a WHERE a.player_id = p.id) AS termsVersion,
                 (SELECT at FROM acceptances a WHERE a.player_id = p.id) AS termsAt,
                 (SELECT note FROM sync_log l WHERE l.player_id = p.id AND l.ok = 0
@@ -506,12 +513,20 @@ const routes = {
         });
       return json({ rows });
     }
+    // A ban also cancels everything of theirs that isn't decided yet
+    if (b.action === "ban") {
+      await env.DB.batch(b.on
+        ? [env.DB.prepare("INSERT OR IGNORE INTO wager_bans (player_id, at) SELECT id, ? FROM players WHERE id=?").bind(now(), id),
+          env.DB.prepare("UPDATE bets SET status='cancelled' WHERE status IN ('offered','accepted') AND (from_id=?1 OR to_id=?1)").bind(id)]
+        : [env.DB.prepare("DELETE FROM wager_bans WHERE player_id=?").bind(id)]);
+      return json({ ok: true });
+    }
     if (b.action === "bet") {
       await env.DB.prepare("UPDATE bets SET status='cancelled' WHERE id=?").bind(id).run();
       return json({ ok: true });
     }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM bets WHERE from_id=?1 OR to_id=?1").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }

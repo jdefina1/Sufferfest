@@ -250,3 +250,22 @@ test("a bet to the last day waits for disputes to close", async () => {
   assert.equal(finalOn("2027-01-31"), "2027-02-05");
   assert.equal(finalOn("2027-01-30"), "2027-02-02");
 });
+test("a wager ban cancels what's undecided and blocks new wagers until it's lifted", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-05T20:00:00Z");
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } })).token;
+  const [a, b] = [await join("Eve"), await join("Fay")];
+  const [ea, eb] = [(await call("/api/bets", { token: a })).me, (await call("/api/bets", { token: b })).me];
+  const bet = (token, to) => call("/api/bets", { token, body: { to, metric: "points", length: "day", start: "2027-01-06", amount: 1 } });
+  await bet(a, eb); await bet(b, ea);
+  await call("/api/bets/answer", { token: b, body: { id: (await call("/api/bets", { token: b })).waiting[0].id, answer: "accept" } });
+  assert.equal((await call("/api/admin", { token: a, body: { action: "ban", id: eb, on: true } })).status, 401);
+  await call("/api/admin", { token: "admin", body: { action: "ban", id: eb, on: true } });
+  const seen = await call("/api/bets", { token: a });
+  assert.ok(!seen.open.some((x) => x.from.id === ea) && !seen.waiting.length && !seen.people.some((p) => p.id === eb));
+  assert.equal((await bet(b, ea)).status, 403);
+  assert.equal((await bet(a, eb)).status, 400);
+  assert.equal((await call("/api/bets", { token: b })).banned, true);
+  await call("/api/admin", { token: "admin", body: { action: "ban", id: eb, on: false } });
+  assert.equal((await bet(b, ea)).status, 200);
+  Date.now = was;
+});

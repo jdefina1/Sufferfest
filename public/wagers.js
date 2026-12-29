@@ -56,7 +56,8 @@ function draw() {
   $("#rank").hidden = !data.ranking.length;
   $("#rank ol").replaceChildren(...data.ranking.map((p) => el("li", {}, el("strong", {}, p.name), el("span", { class: "num" }, (p.net > 0 ? "+" : p.net < 0 ? "−" : "") + fmt(Math.abs(p.net))))));
 
-  $("#plus").hidden = !me || first > r.end || data.people.length < 2;
+  $("#banned").hidden = !data.banned;
+  $("#plus").hidden = !me || data.banned || first > r.end || data.people.length < 2;
   if ($("#to").options.length !== data.people.length) $("#to").replaceChildren(el("option", { value: "" }, "Pick one"), ...data.people.filter((p) => p.id !== me).map((p) => el("option", { value: p.id }, p.name)));
   if (!$("#metric").options.length) {
     $("#metric").append(...Object.entries(data.metrics).map(([k, v]) => el("option", { value: k }, v)));

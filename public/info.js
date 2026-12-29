@@ -116,7 +116,8 @@ function terms(r) {
   const count = articles.reduce((n, a) => n + a.clauses.length, 0);
   // Turn "clause 5.1" into a link to it
   const linked = (t) => t.split(/(clause \d+\.\d+)/).map((s) => (/^clause \d/.test(s) ? el("a", { href: "#c" + s.slice(7) }, s) : s));
-  const body = el("div", { id: "termtext" }, articles.map((a) => el("section", {},
+  const body = el("div", { id: "termtext" }, articles.map((a) => el("section", { id: a.title === "Tokens are worthless" ? "tokens" : null }, // the Wagers page links here
+
     el("h3", { id: "a" + a.n }, `${a.n}. ${a.title}`),
     a.clauses.map((c) => el("div", { class: "clause", id: "c" + c.n },
       el("a", { href: "#c" + c.n, "aria-label": `Link to clause ${c.n}` }, c.n),

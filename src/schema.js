@@ -58,6 +58,7 @@ const TABLES = [
     cancel_by INTEGER, winner INTEGER, from_score INTEGER, to_score INTEGER, created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS bets_status ON bets(status)`,
+  `CREATE TABLE IF NOT EXISTS wager_bans (player_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 
