@@ -17,6 +17,12 @@ export function parseShortcut(body) {
   }
   const kind = kindFromText(body.kind) || "other";
   const hist = histogram(samples, start.t, end.t);
+  const mins = (s) => Math.round(s / 60), length = end.t - start.t;
+  const covered = Object.values(hist).reduce((a, b) => a + b, 0);
+  // If the start automation didn't run, the saved start is from an earlier workout and this would take in the hours between.
+  // A watch reads heart rate every few seconds in a workout, but only every few minutes the rest of the day.
+  if (length > (kind === "strength" ? 4 : 3) * 3600 && covered < length / 2)
+    throw new Error(`That is ${mins(length)} minutes, with heart rate for only ${mins(covered)}. The saved start time is probably old.`);
   // Weight training scores without heart rate, so a lift is kept even with none
   if (kind !== "strength" && !Object.keys(hist).length) throw new Error("No heart rate arrived for that time.");
   return {

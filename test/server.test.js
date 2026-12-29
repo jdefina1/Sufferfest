@@ -67,6 +67,9 @@ test("an Apple Shortcut upload saves once, and only at the private address", asy
   assert.equal((await call(path, { body })).status, 200);
   assert.equal(await total("Ann"), before + 20);
   assert.equal((await call(path, { body: { ...body, end: "2027-01-25T07:10:00-08:00", start: "2027-01-25T07:00:00-08:00" } })).status, 400);
+  // The start automation didn't run, so a later lift arrives with the run's start time
+  assert.equal((await call(path, { body: { ...body, kind: "Traditional Strength Training", end: "2027-01-17T09:00:00-08:00" } })).status, 409);
+  assert.equal(await total("Ann"), before + 20);
   env.DB.raw.prepare("DELETE FROM workouts WHERE source = 'shortcut'").run();
   env.DB.raw.prepare("UPDATE scores SET rev = rev + 1").run(); // so the board is worked out again
 });

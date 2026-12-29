@@ -628,6 +628,10 @@ async function shortcut(req, env, url) {
   try { w = parseShortcut(body); }
   catch (e) { throw new Problem(400, e.message); }
   if (w.end_ts > now() + 300) throw new Problem(400, "That workout ends in the future. Check the phone's clock.");
+  // Same start, different end: the start automation didn't run, and this would replace the earlier workout
+  const before = await env.DB.prepare("SELECT end_ts FROM workouts WHERE player_id=? AND ext_id=?").bind(player.id, w.ext_id).first();
+  if (before && Math.abs(before.end_ts - w.end_ts) > 300)
+    throw new Problem(409, "A workout with that start time is already saved. The start automation probably didn't run this time.");
   await env.DB.batch([saveWorkout(env, player, w), touch(env, player.id)]);
   const z = scorePlayer(player, [w]).workouts[0];
   return json({ ok: true, message: `Saved ${KINDS[w.kind]} on ${w.local_date}: ${z.z3} min hard, ${z.z2} min moderate.` });

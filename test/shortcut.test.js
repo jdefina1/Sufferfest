@@ -25,3 +25,10 @@ test("bad input is refused", () => {
 });
 test("a lift is kept without heart rate", () =>
   assert.equal(parseShortcut(body({ kind: "Traditional Strength Training", samples: "" })).kind, "strength"));
+test("an old start time is refused, but a real long workout is kept", () => {
+  const every = (sec, hours) => Array.from({ length: hours * 3600 / sec }, (_, i) => `${new Date(Date.parse("2027-01-04T07:00:00-08:00") + i * sec * 1000).toISOString().replace(".000", "")},140`).join("\n");
+  const end = "2027-01-04T17:00:00-08:00";
+  assert.throws(() => parseShortcut(body({ end, samples: every(300, 10) })), /probably old/);
+  assert.throws(() => parseShortcut(body({ end, kind: "Traditional Strength Training", samples: "" })), /probably old/);
+  assert.equal(parseShortcut(body({ end, samples: every(60, 10) })).hist[140], 36000);
+});

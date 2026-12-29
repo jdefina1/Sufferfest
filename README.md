@@ -49,6 +49,7 @@ The terms live in `public/terms.js` and take their numbers from `src/rules.js`. 
 | .fit upload | No | Garmin |
 | Garmin script | If scheduled | Each person uses their own Garmin key on their own computer. `public/garmin_sync.py` |
 | Health Auto Export | Yes | Backup for Apple Watch |
+| Apple Shortcut | If the phone is unlocked | Free, experimental, Apple Watch. Each person builds their own. `src/shortcut.js`, by JR |
 
 If the same session arrives twice, it counts once: a synced copy beats a manual one, and a weight training label beats any other.
 
