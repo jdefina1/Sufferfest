@@ -62,6 +62,12 @@ async function requireOpenPlayer(req, env) {
 async function requireMember(req, env) {
   return (await same(bearer(req), env.ADMIN_KEY?.trim())) ? null : requirePlayer(req, env); // null for the organizer
 }
+/** For pages about yourself. The organizer gets a 403, because the site logs people out on a 401. */
+async function requireSelf(req, env) {
+  const player = await requireMember(req, env);
+  if (!player) throw new Problem(403, "The organizer isn’t a player, so there’s nothing to show here.");
+  return player;
+}
 
 async function readBytes(req, max = MAX_BODY) {
   if (+(req.headers.get("Content-Length") || 0) > max) throw new Problem(413, "That file is too big.");
@@ -360,7 +366,7 @@ const routes = {
   },
 
   "GET /api/me": async (req, env, url) => {
-    const player = await requirePlayer(req, env);
+    const player = await requireSelf(req, env);
     // Picks up anyone who joined before links were kept
     await env.DB.prepare("INSERT OR IGNORE INTO links (player_id, token) VALUES (?,?)").bind(player.id, bearer(req)).run();
     const [s, log, c, detail, watch, profile] = await Promise.all([
@@ -384,7 +390,7 @@ const routes = {
 
   // Only ever about whoever is asking, so there is no id to pass. Nobody else gets heart rate totals, the organizer included.
   "GET /api/stats": async (req, env) => {
-    const player = await requirePlayer(req, env);
+    const player = await requireSelf(req, env);
     const { players, catchingUp, results, day } = await settle(env);
     const scored = await workoutsOf(env, player, true);
     const bets = results.filter((b) => b.status === "done");
