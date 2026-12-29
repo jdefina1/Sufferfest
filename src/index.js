@@ -261,10 +261,10 @@ function changesFrom(read, entry, flat) {
 }
 
 /** Rows from several people, each scored with their own zones, newest first. */
-const feedItems = (rows) => [...Map.groupBy(rows, (w) => w.player_id).values()]
+const feedItems = (rows, me) => [...Map.groupBy(rows, (w) => w.player_id).values()]
   .flatMap((list) => {
     const s = scorePlayer(list[0], list), d = describe(s.thresholds);
-    return s.workouts.filter((w) => !w.duplicate).map((w) => ({ name: w.name, photo: w.photo, ...d(w) }));
+    return s.workouts.filter((w) => !w.duplicate).map((w) => ({ name: w.name, photo: w.photo, mine: w.player_id === me || undefined, ...d(w) }));
   })
   .sort((a, b) => b.start - a.start);
 
@@ -283,27 +283,29 @@ const routes = {
   },
 
   // Everyone's workouts, a few active days at a time. ?before=2027-01-10 gets the days earlier than that.
+  // ?mine=1 leaves only the workouts of whoever is asking.
   // ?pre=1 gets the newest test workouts from before the contest instead.
   "GET /api/feed": async (req, env, url) => {
-    await requireMember(req, env);
+    const me = (await requireMember(req, env))?.id ?? null, only = url.searchParams.has("mine") ? me : null;
     if (url.searchParams.has("pre")) {
       const { results } = await env.DB.prepare(
         `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
-         WHERE w.local_date < ? ORDER BY w.start_ts DESC LIMIT ${PRE_LIMIT + 1}`).bind(RULES.start).all();
-      return json({ workouts: feedItems(results.slice(0, PRE_LIMIT)), more: results.length > PRE_LIMIT });
+         WHERE w.local_date < ?1 AND (?2 IS NULL OR w.player_id = ?2) ORDER BY w.start_ts DESC LIMIT ${PRE_LIMIT + 1}`).bind(RULES.start, only).all();
+      return json({ workouts: feedItems(results.slice(0, PRE_LIMIT), me), more: results.length > PRE_LIMIT });
     }
     const asked = url.searchParams.get("before");
     const before = /^\d{4}-\d\d-\d\d$/.test(asked || "") ? asked : "9999-12-31";
     const { results: days } = await env.DB.prepare(
-      `SELECT DISTINCT local_date AS d FROM workouts WHERE local_date BETWEEN ? AND ? AND local_date < ?
-       ORDER BY d DESC LIMIT ${FEED_DAYS + 1}`).bind(RULES.start, RULES.end, before).all();
+      `SELECT DISTINCT local_date AS d FROM workouts WHERE local_date BETWEEN ?1 AND ?2 AND local_date < ?3 AND (?4 IS NULL OR player_id = ?4)
+       ORDER BY d DESC LIMIT ${FEED_DAYS + 1}`).bind(RULES.start, RULES.end, before, only).all();
     const shown = days.slice(0, FEED_DAYS).map((r) => r.d);
     if (!shown.length) return json({ rules: publicRules(), days: [], more: false });
     const { results } = await env.DB.prepare(
       `SELECT w.*, w.kind AS device_kind, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
-       WHERE w.local_date BETWEEN date(?1, '-1 day') AND date(?2, '+1 day') AND w.local_date BETWEEN ?3 AND ?4`)
-      .bind(shown.at(-1), shown[0], RULES.start, RULES.end).all(); // a day either side, to catch copies that straddle midnight
-    const by = Map.groupBy(feedItems(results), (w) => w.date);
+       WHERE w.local_date BETWEEN date(?1, '-1 day') AND date(?2, '+1 day') AND w.local_date BETWEEN ?3 AND ?4
+         AND (?5 IS NULL OR w.player_id = ?5)`)
+      .bind(shown.at(-1), shown[0], RULES.start, RULES.end, only).all(); // a day either side, to catch copies that straddle midnight
+    const by = Map.groupBy(feedItems(results, me), (w) => w.date);
     return json({
       rules: publicRules(),
       days: shown.filter((d) => by.has(d)).map((d) => ({ date: d, workouts: by.get(d) })),

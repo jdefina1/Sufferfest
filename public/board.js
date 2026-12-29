@@ -52,6 +52,7 @@ function drawBoard() {
   const earned = badges(data.players, r, days);
   const list = $("#board");
   const hadFocus = document.activeElement?.dataset?.id;
+  list.classList.toggle("unranked", !players.some((p) => p.total)); // no numbers yet, so no gap for them
   let last = null, place = 0;
   list.replaceChildren(...players.map((p, i) => {
     if (p.total !== last) { place = i + 1; last = p.total; }
@@ -65,7 +66,7 @@ function drawBoard() {
     const isOpen = open === p.id;
     return el("li", {},
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); } },
-        el("span", { class: "rank num" }, p.total ? place : "–"),
+        el("span", { class: "rank num" }, p.total ? place : ""),
         avatar(p),
         el("span", { class: "name" }, p.name),
         el("span", { class: "total" }, fmt(p.total)),
