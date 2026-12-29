@@ -1,4 +1,4 @@
-import { $, api, copy, el, fmt, logOut, niceDate, say, sendLink, token, workoutItem, zoneText } from "./common.js";
+import { $, api, copy, el, fmt, logOut, niceDate, plural, say, sendLink, token, workoutItem } from "./common.js";
 import { buildPrompt, parsePasted } from "./ai.js";
 const auth = token();
 let data, typing = false, fromAI = null;
@@ -6,7 +6,9 @@ let data, typing = false, fromAI = null;
 function draw() {
   const d = data, r = d.rules;
   $("#hello").textContent = `${d.player.name}, ${fmt(d.total)} points`;
-  $("#zones").textContent = `${zoneText(d.thresholds.zone2, d.thresholds.zone3)} ${d.canEditHeartRates ? `Locks ${niceDate(r.start, { month: "long", day: "numeric" })}.` : ""}`;
+  $("#z2").textContent = `${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm`; $("#z3").textContent = `${d.thresholds.zone3}+ bpm`;
+  $("#heartsub").textContent = `Resting ${d.player.hr_rest}, max ${d.player.hr_max}${d.canEditHeartRates ? `. Locks ${niceDate(r.start, { month: "long", day: "numeric" })}` : ""}`;
+  $("#minesub").textContent = d.workouts.length ? plural(d.workouts.length, "workout") : "Nothing yet";
   $("#hr").hidden = !d.canEditHeartRates;
   if (!$("#hr").contains(document.activeElement)) { $("#hr_max").value = d.player.hr_max; $("#hr_rest").value = d.player.hr_rest; }
   for (const n of document.querySelectorAll("[data-watch]")) n.hidden = n.dataset.watch !== d.player.watch;
@@ -15,13 +17,13 @@ function draw() {
 
   $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey;
   const last = d.rungap.log[0], at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  $("#syncstate").textContent = !last ? "" : last.ok ? `Last synced ${at(last)}` : `Failed ${at(last)}. ${last.note}`;
-  $("#syncstate").classList.toggle("bad", !!last && !last.ok);
-  // Recommended and first until it works, then out of the way
-  const synced = d.rungap.log.some((l) => l.ok);
-  $("#rec").hidden = $("#deal").hidden = $("#byhand").hidden = synced;
-  if (synced && $("#syncbox").nextElementSibling === $("#manual")) $("#manual").after($("#syncbox"));
-  $("#syncdetail").hidden = !last || !!last.ok;
+  const synced = d.rungap.log.some((l) => l.ok), broken = !!last && !last.ok;
+  $("#synctitle").textContent = synced ? "Sync" : "Set up sync";
+  $("#syncsub").textContent = broken ? `Didn’t work, ${at(last)}. Tap to see why` : synced ? `On. Last synced ${at(last)}` : "$5 for 3 months, cancel any time. A few steps to set up, then your workouts post here automatically.";
+  $("#syncsub").classList.toggle("bad", broken);
+  $("#sync").classList.toggle("first", !synced); // stands out until it works
+  $("#syncstate").textContent = broken ? last.note : "";
+  $("#syncdetail").hidden = !broken;
 
   if (!$("#mkind").options.length) $("#mkind").append(el("option", { value: "" }, "Pick one"), ...Object.entries(r.kinds).map(([k, v]) => el("option", { value: k }, v)));
   $("#mdate").max = r.today; if (!fromAI) $("#mdate").value ||= r.today;

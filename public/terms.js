@@ -33,7 +33,7 @@ export function termsText(r) {
 # Definitions
 - "Organizer" means the person running the Challenge, who holds the organizer key to the Site.
 - "Participant" means a person who has joined through the Site, accepted these Terms, and not withdrawn or been removed. The Organizer may also be a Participant.
-- "Site" means the Challenge website, including the Leaderboard, Feed, Add, Wagers and Info pages.
+- "Site" means the Challenge website, including the Leaderboard, Feed, Add, Wager and Info pages.
 - "Contest Period" means ${long(r.start)} through ${long(r.end)}, both included, closing early on the last day under {{deadline}}.
 - "Contest Time" means the time in the ${r.timezone} time zone, whatever a Participant's own clock, phone or mood says.
 - "Workout" means one recording of Eligible Activity with a start and an end, or one Manual Entry.
@@ -208,16 +208,16 @@ export function termsText(r) {
 - [prizes] There is no prize, entry fee, pot or stake unless the Organizer announced one in the Group Chat before the Contest Period began, including how it is paid out. Otherwise the reward is winning.
 
 # Tokens are worthless
-- [tokens] Two Participants may wager each other tokens on the Wagers page. Tokens exist purely for fun. They are completely worthless, on purpose and forever.
+- [tokens] Two Participants may wager each other tokens on the Wager page. Tokens exist purely for fun. They are completely worthless, on purpose and forever.
 - Tokens are not dollars. They do not stand for dollars, are not pegged to dollars, and are not a nickname, code word or wink for dollars. The same goes for any other currency, cryptocurrency, gift card, goods, services, meals, drinks or favors.
 - There is no way to exchange currency on the Site. The Site does not take, hold, send, track or pay out money, and has no feature for doing so.
 - Tokens cannot be bought, sold, sent, traded, redeemed, cashed in, inherited or used to pay for anything, on the Site or off it. There is no exchange rate. The exchange rate is not zero. There isn't one.
-- There is no token balance. The Wagers page only counts who won and lost. A Participant who is down a million tokens has lost nothing except standing.
+- There is no token balance. The Wager page only counts who won and lost. A Participant who is down a million tokens has lost nothing except standing.
 - A finished wager records who won how many tokens from whom. It is a record of what happened and not a debt. Nobody owes anybody anything, and nobody may ask to be paid.
 - Tokens have no effect on Points, the Leaderboard, who wins the Challenge, or anything announced under {{prizes}}. They stop meaning anything at all when the Challenge ends, which is a small change.
 
 # No cash side wagers
-- [nocash] Using the Wagers page, or tokens, to arrange, record, settle or disguise a wager for money or anything else of value is not allowed. This applies whether it is agreed on the Site, in the Group Chat, in another chat, in person, or by meaningful eye contact.
+- [nocash] Using the Wager page, or tokens, to arrange, record, settle or disguise a wager for money or anything else of value is not allowed. This applies whether it is agreed on the Site, in the Group Chat, in another chat, in person, or by meaningful eye contact.
 - Agreeing in advance that a token is worth something, or deciding it afterward, breaks {{nocash}} equally. So does "just between us", "as a joke", and "whoever loses gets dinner".
 - The Organizer does not run, approve, hold money for, or take a cut of any wager for value, and does not agree to the Site being used for one.
 - A Participant who learns that tokens are being used this way should tell the Organizer. Nobody will be penalized for reporting it honestly.
@@ -226,7 +226,7 @@ export function termsText(r) {
   * cancel the wager, and any other wager involving the same people;
   * ban anyone involved from wagers, for a time or for the rest of the Challenge;
   * remove anyone involved from the Challenge;
-  * shut down the Wagers page for everybody; and
+  * shut down the Wager page for everybody; and
   * say so in the Group Chat.
 - A cancelled wager counts for nothing. No tokens are won or lost, and no replacement, refund or sympathy is due. Tokens being worthless, the damages are easy to calculate.
 - A person who thinks they were banned unfairly may ask the Organizer to look again. {{conflict}} applies if the Organizer is one of the people in the wager.
@@ -263,7 +263,7 @@ ${r.wagerWeeks.map(([a, b], i) => `  * Week ${i + 1}: from 12:00 AM on ${long(a)
   * Whole month: from 12:00 AM on ${long(r.start)} through ${close}. It is decided right then.
 - Which one a Workout falls in goes by the calendar day it started, under {{day}} and {{tz}}. A Workout that starts at 11:50 PM on a Sunday belongs wholly to the week that is ending.
 - A week cannot be wagered on once it has started. Whole-month wagers can be made until the day before the Contest Period ends, always count from its first day, and must be accepted within three days.${loose ? ` ${loose} fall outside the numbered weeks and count only toward whole-month wagers.` : ""}
-- If this page and the dates shown on the Wagers page ever differ, this page wins.
+- If this page and the dates shown on the Wager page ever differ, this page wins.
 
 # Disputes
 - [dispute] Any Participant may dispute a Workout, a set of heart rates or a decision by raising it with the Organizer, in the Group Chat or privately. A dispute must say which Workout or matter it is about and what is wrong with it. "This feels off" is a feeling.

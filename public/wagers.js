@@ -72,7 +72,9 @@ function draw() {
   $("#rank ol").replaceChildren(...data.ranking.map((p) => el("li", {}, el("strong", {}, p.name), el("span", { class: "num" }, (p.net > 0 ? "+" : p.net < 0 ? "−" : "") + fmt(Math.abs(p.net))))));
 
   $("#banned").hidden = !data.banned;
-  $("#plus").hidden = !me || data.banned || !data.periods.length || data.people.filter((p) => !p.banned).length < 2;
+  $("#plus").hidden = !me || data.banned || !data.periods.length;
+  const alone = data.people.filter((p) => !p.banned).length < 2;
+  $("#alone").hidden = !alone; $("#new").classList.toggle("alone", alone);
   const roster = data.people.map((p) => p.id + p.name + p.banned).join();
   if ($("#to").dataset.roster !== roster) {
     const keep = ["to", ...WHO].map((id) => [id, $("#" + id).value]), option = (p) => el("option", { value: p.id }, p.id === me ? "Me" : p.name);
