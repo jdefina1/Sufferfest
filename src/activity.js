@@ -1,7 +1,7 @@
 // One list of activity types for every source, so "Traditional Strength Training" from an
 // Apple Watch, strength_training from a Garmin and a manual entry all hit the same rule.
 export const KINDS = {
-  run: "Run", ride: "Ride", swim: "Swim", walk: "Walk", hike: "Hike", row: "Row",
+  run: "Run", ride: "Ride", swim: "Swim", walk: "Walk", hike: "Hike", row: "Row", elliptical: "Elliptical",
   strength: "Weight training", hiit: "HIIT", ski: "Ski or snowboard", skitour: "Ski tour or nordic",
   climb: "Climb", surf: "Surf or paddle", yoga: "Yoga or mobility", sport: "Sport", other: "Other workout",
 };
@@ -13,6 +13,7 @@ const PATTERNS = [
   ["skitour", /nordic|cross[\s_-]*country[\s_-]*ski|back[\s_-]*country|ski[\s_-]*tour|skin(ning)?\b|snowshoe/],
   ["ski", /ski(?!p)|snowboard|snow[\s_-]*sport/],
   ["run", /run|jog|treadmill/],
+  ["elliptical", /elliptical|cross[\s_-]*trainer|arc[\s_-]*trainer/],
   ["swim", /swim/],
   ["surf", /surf|paddl|kayak|canoe|\bsup\b/],
   ["row", /\brow|rowing|\berg\b/],
@@ -43,6 +44,7 @@ export function kindFromFit(sport, sub) {
   if (sub === 43 || sub === 44 || sub === 19) return "yoga";
   if (sub === 37) return "skitour"; // backcountry
   if (sub === 14) return "row"; // indoor rowing
+  if (sub === 15) return "elliptical";
   return FIT_SPORT[sport] || null;
 }
 

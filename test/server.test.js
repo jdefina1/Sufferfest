@@ -380,3 +380,24 @@ test("the organizer can copy someone's login link, including for people who join
   for (const path of ["/api/board", "/api/feed", "/api/bets"]) assert.ok(!JSON.stringify(await call(path, { token: fresh })).includes(fresh), path);
   Date.now = was;
 });
+test("a manual entry shows exactly what was changed after the AI read it", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+  const { token } = await call("/api/join", { body: { code: "code", name: "Editor", hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } });
+  const read = { date: "2027-01-19", start: "18:10", minutes: 60, z2: 5, z3: 45 };
+  const note = async (over, from = read) => {
+    const e = { kind: "elliptical", ...read, start: "18:10", ...over };
+    const { id } = await call("/api/manual", { token, body: { ...e, start_ts: Date.parse(`${e.date}T${e.start}:00-08:00`) / 1000, ai: true, confidence: "medium", read: from } });
+    const w = (await call("/api/me", { token })).workouts.find((x) => x.id === id);
+    await call("/api/manual/delete", { token, body: { id } });
+    assert.equal(w.type, e.kind === "strength" ? "Weight training" : "Elliptical");
+    return w.note.replace("Read from a screenshot by AI, medium confidence", "");
+  };
+  assert.equal(await note({}), "");
+  assert.equal(await note({ z3: "47", z2: "3" }), ", then edited by hand: moderate minutes 5 → 3, hard minutes 45 → 47");
+  assert.equal(await note({ date: "2027-01-18", start: "00:05", minutes: 61 }), ", then edited by hand: date 1/19 → 1/18, start time 6:10 PM → 12:05 AM, length 60 → 61");
+  assert.equal(await note({}, { ...read, start: undefined }), ". Not in the AI’s answer, added by hand: start time");
+  assert.equal(await note({ z3: 46 }, { ...read, start: undefined }), ", then edited by hand: hard minutes 45 → 46. Not in the AI’s answer, added by hand: start time");
+  assert.equal(await note({ kind: "strength", z2: 0, z3: 0 }), "");
+  assert.ok(!(await note({}, { ...read, z3: "<b>x</b>" })).includes("<b>"));
+  Date.now = was;
+});

@@ -60,7 +60,7 @@ function worth() {
   const pts = isFlat() ? Math.min(n("#mmin"), r.flatStrengthMinutes) : n("#m2") * r.pointsPerMinute.zone2 + n("#m3") * r.pointsPerMinute.zone3;
   $("#worth").textContent = pts ? `${fmt(pts)} points` : "";
 }
-$("#manual").oninput = (e) => { if (e.target.id === "mkind") say($("#manmsg"), ""); if (e.target.id === "paste") return; if (fromAI && !["mproof", "mkind"].includes(e.target.id)) fromAI.edited = true; worth(); };
+$("#manual").oninput = (e) => { if (e.target.id === "mkind") say($("#manmsg"), ""); if (e.target.id === "paste") return; worth(); };
 $("#typeit").onclick = () => { typing = true; worth(); $("#mstart").focus(); };
 $("#copyprompt").onclick = (e) => copy(buildPrompt(data), e.target);
 $("#paste").oninput = () => {
@@ -74,7 +74,7 @@ $("#paste").oninput = () => {
     $(sel).value = got[k] ?? "";
     if (got[k] == null) missing.push($(`label[for="${sel.slice(1)}"]`).firstChild.textContent.trim().toLowerCase());
   }
-  fromAI = { confidence: got.confidence, edited: false };
+  fromAI = { confidence: got.confidence, read: got };
   worth();
   say($("#pastemsg"), missing.length ? `Filled in. Still needs ${missing.join(", ")}.` : "Filled in. Check it against your chart.");
 };
@@ -98,7 +98,7 @@ $("#manual").onsubmit = async (e) => {
     const { id } = await api("manual", { method: "POST", auth, body: {
       kind: $("#mkind").value, date, start, start_ts: new Date(`${date}T${start}`).getTime() / 1000,
       minutes: $("#mmin").value, z2: isFlat() ? 0 : $("#m2").value, z3: isFlat() ? 0 : $("#m3").value,
-      ai: !!fromAI, confidence: fromAI?.confidence, edited: fromAI?.edited, proof: file ? await shrink(file) : null,
+      ai: !!fromAI, confidence: fromAI?.confidence, read: fromAI?.read, proof: file ? await shrink(file) : null,
     } });
     e.target.reset(); say($("#pastemsg"), ""); fromAI = null; typing = false;
     await load(); await celebrate(id);

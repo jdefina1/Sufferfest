@@ -220,9 +220,10 @@ async function saveManual(req, env) {
     await env.DB.prepare("INSERT INTO proofs (id, player_id, jpeg, created_at) VALUES (?,?,?,?)")
       .bind(proof_id, player.id, jpeg, now()).run();
   }
+  const changes = b.ai ? changesFrom(b.read, { ...b, minutes, z2, z3 }, flat) : "";
   const confidence = ["high", "medium", "low"].includes(b.confidence) ? b.confidence : null;
   const note = b.ai
-    ? `Read from a screenshot by AI${confidence ? `, ${confidence} confidence` : ""}${b.edited ? ", then edited by hand" : ""}`
+    ? `Read from a screenshot by AI${confidence ? `, ${confidence} confidence` : ""}${changes}`
     : "Typed in by hand";
   const ext_id = "manual:" + crypto.randomUUID();
   await env.DB.batch([saveWorkout(env, player, {
@@ -230,6 +231,22 @@ async function saveManual(req, env) {
     local_date: b.date, start_ts, end_ts: start_ts + minutes * 60, manual_z2: z2, manual_z3: z3, note, proof_id,
   }), touch(env, player.id)]);
   return json({ ok: true, id: ext_id });
+}
+
+/** What someone changed after the AI filled in the form, such as ", then edited by hand: hard minutes 45 → 47". */
+function changesFrom(read, entry, flat) {
+  if (!read || typeof read !== "object") return entry.edited ? ", then edited by hand" : ""; // a page loaded before this existed
+  const day = (v) => /^\d{4}-\d\d-\d\d$/.test(v) ? `${+v.slice(5, 7)}/${+v.slice(8)}` : null;
+  const clock = (v) => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(v); return m && `${m[1] % 12 || 12}:${m[2]} ${m[1] < 12 ? "AM" : "PM"}`; };
+  const whole = (v) => /^\d{1,4}$/.test(v) ? String(+v) : null;
+  const edited = [], added = [];
+  for (const [key, name, show] of [["date", "date", day], ["start", "start time", clock], ["minutes", "length", whole],
+    ...(flat ? [] : [["z2", "moderate minutes", whole], ["z3", "hard minutes", whole]])]) {
+    const was = show(String(read[key] ?? "")), is = show(String(entry[key]));
+    if (was == null) added.push(name);
+    else if (was !== is) edited.push(`${name} ${was} → ${is}`);
+  }
+  return (edited.length ? `, then edited by hand: ${edited.join(", ")}` : "") + (added.length ? `. Not in the AI’s answer, added by hand: ${added.join(", ")}` : "");
 }
 
 /** Rows from several people, each scored with their own zones, newest first. */

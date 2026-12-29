@@ -4,7 +4,7 @@ import { makeFit } from "./make-fit.js";
 import { RULES } from "../src/rules.js";
 import { histogram, scorePlayer, thresholds } from "../src/scoring.js";
 import { parseDate, parseHealthExport } from "../src/health.js";
-import { kindFromText, pickKind } from "../src/activity.js";
+import { kindFromFit, kindFromText, pickKind } from "../src/activity.js";
 import { credentials, parseDelivery, signatureOk } from "../src/rungap.js";
 import { parsePasted, buildPrompt } from "../public/ai.js";
 import { createHmac } from "node:crypto";
@@ -214,4 +214,10 @@ test("over the cap, a later hard workout pushes out earlier easy minutes", () =>
   const s = scorePlayer(me, [w(MON, { 140: 6000 }, 5e8, 100), w(MON, { 160: 3600 }, 6e8, 60)], lifting);
   assert.deepEqual(s.workouts.map((x) => x.points), [60, 120]);
   assert.equal(s.days[MON].points, 180);
+});
+
+test("elliptical is recognized from a watch file or an app's words", () => {
+  for (const t of ["Elliptical", "HKWorkoutActivityTypeElliptical", "indoor_elliptical", "Cross trainer"]) assert.equal(kindFromText(t), "elliptical", t);
+  assert.equal(kindFromFit(4, 15), "elliptical");
+  assert.equal(kindFromText("Cross training"), kindFromText("cross train"));
 });

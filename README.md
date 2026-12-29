@@ -58,7 +58,7 @@ Two people can wager each other any number of tokens on `/wagers`: head to head,
 
 ## Settling disputes
 
-Open anyone's row on the leaderboard, or scroll the feed, to see every workout. Manual ones show whether AI read them, how confident it was, whether the numbers were edited afterward, when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
+Open anyone's row on the leaderboard, or scroll the feed, to see every workout. Manual ones show whether AI read them, how confident it was, exactly what was changed afterward ("hard minutes 45 → 47"), when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
 
 ## What is stored
 
