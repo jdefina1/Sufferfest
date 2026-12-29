@@ -15,23 +15,25 @@
 <header class="top small"><h1><a href="/">SUFFERFEST 2027</a></h1></header>
 <nav class="tabs" aria-label="Pages"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Leaderboard</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Add</span></a><a href="/bets" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm-1.5 2.5h3v7h-3z"/></svg><span>Bets</span></a><a href="/info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4h3.2v3.2h-3.2zM10.4 9.6h3.2V20h-3.2z"/></svg><span>Info</span></a></nav>
 <main>
-  <h2>Bets</h2>
-  <p class="quiet">Tokens are just for fun and have no value. No cash side bets.</p>
+  <div class="headrow"><h2>Bets</h2><button class="plus" id="plus" aria-label="New bet" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.75 4h2.5v6.75H20v2.5h-6.75V20h-2.5v-6.75H4v-2.5h6.75z"/></svg></button></div>
+  <p class="fine">Tokens are just for fun and have no value. No cash side bets.</p>
   <p id="problem" class="msg bad" role="alert" hidden></p>
-  <section id="waiting" hidden><h3>Waiting on you</h3><ul class="bets"></ul></section>
-  <details class="fold help" id="new" hidden><summary><strong>Challenge someone</strong></summary><div>
-    <form id="form">
-      <label for="to">Who?</label><select id="to" required></select>
-      <label for="metric">Most</label><select id="metric" required></select>
-      <div class="pair"><div><label for="length">For</label><select id="length" required></select></div><div><label for="start">Starting</label><input type="date" id="start" required></div></div>
-      <div class="pair"><div><label for="amount">Tokens</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="head">Their head start <small>Optional</small></label><input id="head" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div></div>
-      <button class="btn" id="go">Send challenge</button><p class="msg" id="msg" role="status"></p>
-    </form></div></details>
-  <section id="sent" hidden><h3>Your challenges</h3><ul class="bets"></ul></section>
-  <section id="open"><h3>Open bets</h3><ul class="bets"></ul></section>
-  <section id="rank" hidden><h3>Tokens won and lost</h3><ol class="tokens"></ol></section>
-  <section id="done" hidden><h3>Finished</h3><ul class="bets"></ul></section>
+  <ul class="bets pending" id="pending" aria-label="Pending" hidden></ul>
+  <section><h3>Active</h3><ul class="bets" id="open"></ul></section>
+  <section id="rank" hidden><h3>Tokens</h3><ol class="tokens"></ol></section>
+  <section id="finished" hidden><h3>Finished</h3><ul class="bets" id="done"></ul></section>
 </main>
+<dialog id="new" aria-labelledby="newtitle">
+  <form id="form">
+    <div class="headrow"><h2 id="newtitle">New bet</h2><button type="button" class="textbtn" id="close">Close</button></div>
+    <label for="to">Who?</label><select id="to" required></select>
+    <label for="metric">Most</label><select id="metric" required></select>
+    <div class="pair"><div><label for="length">For</label><select id="length" required></select></div><div><label for="start">Starting</label><input type="date" id="start" required></div></div>
+    <div class="pair"><div><label for="amount">Tokens</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="head">Their head start</label><input id="head" type="number" min="0" step="1" inputmode="numeric" placeholder="Optional"></div></div>
+    <p class="msg bad" id="msg" role="alert"></p>
+    <button class="btn" id="go">Send</button>
+  </form>
+</dialog>
 <script type="module" src="/bets.js"></script>
 </body>
 </html>

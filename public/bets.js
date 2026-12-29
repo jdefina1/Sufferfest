@@ -11,43 +11,52 @@ async function answer(id, what) {
   await load(); waitingDot();
 }
 const button = (label, id, what, ask) => el("button", { class: what === "accept" ? "btn small" : "textbtn", onclick: () => (!ask || confirm(ask)) && answer(id, what) }, label);
-const card = (title, b, ...rest) => el("li", { class: "bet" }, el("p", { class: "what" }, title), ...rest);
+const names = (b, lead) => [el("strong", { class: lead === 2 ? "dim" : null }, b.from.name), el("span", { class: "dim" }, " vs "), el("strong", { class: lead === 1 ? "dim" : null }, b.to.name)];
+const top = (title, amount) => el("span", { class: "what" }, el("span", {}, title), el("span", { class: "num" }, amount));
+const sub = (...t) => el("span", { class: "quiet" }, t.filter(Boolean).join(", "));
+const score = (b) => `${fmt(b.from.score)} to ${fmt(b.to.score + b.head)}`;
 const side = (p, on, extra) => el("div", { class: on ? "on" : null }, el("span", {}, p.name, extra ? el("small", {}, ` +${fmt(extra)}`) : null), el("span", { class: "num" }, fmt(p.score + (extra || 0))));
-const terms = (b) => el("p", { class: "quiet" }, `Most ${b.metric.toLowerCase()}, ${dates(b)}.${head(b)}`);
+const deal = (b) => `Most ${b.metric.toLowerCase()}, ${dates(b)}.${head(b)}`;
 
-function openCard(b) {
-  const today = data.rules.today, mine = [b.from.id, b.to.id].includes(data.me), started = today >= b.start;
-  const when = !started ? `Starts ${short(b.start)}` : today <= b.end ? (today === b.end ? "Last day" : `${plural(daysBetween(today, b.end), "day")} left`) : `Over. Final on ${short(b.final)}, after late workouts`;
-  const asked = b.cancelBy && (b.cancelBy === b.from.id ? b.from : b.to);
-  return card([el("strong", {}, `${b.from.name} vs ${b.to.name}`), el("span", { class: "num" }, tokens(b.amount))], b,
+const expanded = new Set(); // so a refresh doesn't close what someone is reading
+const row = (b, title, line, ...more) => el("li", {},
+  el("details", { open: expanded.has(b.id), ontoggle: (e) => (e.target.open ? expanded.add(b.id) : expanded.delete(b.id)) },
+    el("summary", {}, top(title, tokens(b.amount)), line), el("div", { class: "more" }, more)));
+
+/** Everything between you and one other person that still needs an answer. */
+function pending() {
+  const mine = (b) => [b.from.id, b.to.id].includes(data.me), item = (title, line, ...buttons) => el("li", {}, el("strong", {}, title), line, el("div", { class: "acts" }, buttons));
+  return [
+    ...data.waiting.map((b) => item(`${b.from.name} bets you ${tokens(b.amount)}`, el("span", { class: "quiet" }, deal(b)), button("Accept", b.id, "accept"), button("Decline", b.id, "decline"))),
+    ...data.open.filter((b) => mine(b) && b.cancelBy && b.cancelBy !== data.me).map((b) => item(`${(b.cancelBy === b.from.id ? b.from : b.to).name} wants to cancel your bet`, el("span", { class: "quiet" }, `${tokens(b.amount)}. ${deal(b)}`), button("Agree", b.id, "cancel"), button("Keep it", b.id, "keep"))),
+    ...data.sent.map((b) => item(`You bet ${b.to.name} ${tokens(b.amount)}`, el("span", { class: "quiet" }, deal(b)),
+      ...(b.status === "declined" ? [el("span", {}, "Declined")] : [el("span", { class: "quiet" }, "Waiting for an answer"), button("Take it back", b.id, "cancel")]))),
+  ];
+}
+function active(b) {
+  const today = data.rules.today, started = today >= b.start;
+  const when = !started ? `starts ${short(b.start)}` : today < b.end ? `${plural(daysBetween(today, b.end), "day")} left` : today === b.end ? "last day" : `final ${short(b.final)}`;
+  return row(b, names(b, b.ahead), sub(b.metric, started && score(b), when),
     started && el("div", { class: "score" }, side(b.from, b.ahead === 1), side(b.to, b.ahead === 2, b.head)),
-    terms(b), el("p", { class: "quiet" }, when),
-    mine && el("div", { class: "acts" },
-      !asked ? button("Cancel bet", b.id, "cancel", "Ask to cancel? The other person has to agree.")
-        : asked.id === data.me ? [el("span", { class: "quiet" }, "You asked to cancel."), button("Never mind", b.id, "keep")]
-        : [el("span", {}, `${asked.name} wants to cancel.`), button("Agree", b.id, "cancel"), button("Keep it", b.id, "keep")]));
+    el("p", {}, deal(b)), today > b.end && el("p", {}, "Late workouts still count until it’s final."),
+    [b.from.id, b.to.id].includes(data.me) && (!b.cancelBy ? button("Cancel bet", b.id, "cancel", "Ask to cancel? The other person has to agree.")
+      : b.cancelBy === data.me && el("div", { class: "acts" }, el("span", {}, "You asked to cancel."), button("Never mind", b.id, "keep"))));
 }
-function doneCard(b) {
+function finished(b) {
   const [w, l] = b.winner === 1 ? [b.from, b.to] : [b.to, b.from];
-  return card(el("strong", {}, b.winner ? `${w.name} won ${tokens(b.amount)} from ${l.name}` : `${b.from.name} and ${b.to.name} tied. Nobody won.`), b,
-    el("div", { class: "score" }, side(b.from, b.winner === 1), side(b.to, b.winner === 2, b.head)), terms(b));
-}
-function fill(id, list, make, empty) {
-  $("#" + id).hidden = !list.length && !empty;
-  $(`#${id} ul`).replaceChildren(...(list.length ? list.map(make) : [el("li", { class: "quiet" }, empty)]));
+  return row(b, b.winner ? [el("strong", {}, w.name), el("span", { class: "dim" }, " beat "), el("strong", { class: "dim" }, l.name)] : [...names(b), el("span", { class: "dim" }, " tied")], sub(b.metric, b.winner === 2 ? `${fmt(b.to.score + b.head)} to ${fmt(b.from.score)}` : score(b), dates(b)),
+    el("div", { class: "score" }, side(b.from, b.winner === 1), side(b.to, b.winner === 2, b.head)),
+    el("p", {}, b.winner ? `${w.name} won ${tokens(b.amount)} from ${l.name}.` : "Nobody won any tokens."), el("p", {}, deal(b)));
 }
 function draw() {
-  const { rules: r, me } = data, first = r.today < r.start ? r.start : plusOne(r.today);
-  fill("waiting", data.waiting, (b) => card(el("strong", {}, `${b.from.name} bets you ${tokens(b.amount)}`), b, terms(b),
-    el("div", { class: "acts" }, button("Accept", b.id, "accept"), button("Decline", b.id, "decline"))));
-  fill("sent", data.sent, (b) => card(el("strong", {}, `${tokens(b.amount)} against ${b.to.name}`), b, terms(b),
-    b.status === "declined" ? el("p", {}, `${b.to.name} declined.`) : el("div", { class: "acts" }, el("span", { class: "quiet" }, "Waiting for an answer"), button("Take it back", b.id, "cancel"))));
-  fill("open", data.open, openCard, "Nothing yet");
-  fill("done", data.done, doneCard);
+  const { rules: r, me } = data, first = r.today < r.start ? r.start : plusOne(r.today), wait = pending();
+  $("#pending").hidden = !wait.length; $("#pending").replaceChildren(...wait);
+  $("#open").replaceChildren(...(data.open.length ? data.open.map(active) : [el("li", { class: "quiet" }, "Nothing yet")]));
+  $("#finished").hidden = !data.done.length; $("#done").replaceChildren(...data.done.map(finished));
   $("#rank").hidden = !data.ranking.length;
-  $("#rank ol").replaceChildren(...data.ranking.map((p) => el("li", {}, el("span", {}, el("strong", {}, p.name), el("small", {}, `${fmt(p.won)} won, ${fmt(p.lost)} lost`)), el("span", { class: "num" }, (p.net > 0 ? "+" : p.net < 0 ? "−" : "") + fmt(Math.abs(p.net))))));
+  $("#rank ol").replaceChildren(...data.ranking.map((p) => el("li", {}, el("strong", {}, p.name), el("span", { class: "num" }, (p.net > 0 ? "+" : p.net < 0 ? "−" : "") + fmt(Math.abs(p.net))))));
 
-  $("#new").hidden = !me || first > r.end || data.people.length < 2;
+  $("#plus").hidden = !me || first > r.end || data.people.length < 2;
   if ($("#to").options.length !== data.people.length) $("#to").replaceChildren(el("option", { value: "" }, "Pick one"), ...data.people.filter((p) => p.id !== me).map((p) => el("option", { value: p.id }, p.name)));
   if (!$("#metric").options.length) {
     $("#metric").append(...Object.entries(data.metrics).map(([k, v]) => el("option", { value: k }, v)));
@@ -55,14 +64,17 @@ function draw() {
   }
   $("#start").min = first; $("#start").max = r.end; if (!$("#start").value || $("#start").value < first) $("#start").value = first;
 }
+$("#plus").onclick = () => $("#new").showModal();
+$("#close").onclick = () => $("#new").close();
+$("#new").onclick = (e) => { if (e.target === $("#new")) $("#new").close(); }; // a tap outside the form. Braces matter: returning false would block Send
 $("#form").onsubmit = async (e) => {
   e.preventDefault();
   $("#go").disabled = true;
-  const to = $("#to").selectedOptions[0].textContent, v = (id) => $("#" + id).value;
+  const v = (id) => $("#" + id).value;
   try {
     await api("bets", { method: "POST", body: { to: v("to"), metric: v("metric"), length: v("length"), start: v("start"), amount: v("amount"), head: v("head") } });
     $("#to").value = $("#amount").value = $("#head").value = "";
-    await load(); say($("#msg"), `Sent. ${to} has until it starts to accept.`);
+    $("#new").close(); await load(); scrollTo(0, 0);
   } catch (err) { say($("#msg"), err.message, true); }
   $("#go").disabled = false;
 };

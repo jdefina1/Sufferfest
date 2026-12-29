@@ -4,7 +4,7 @@ import { KINDS, isKind } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
 import { credentials, parseDelivery, signatureOk } from "./rungap.js";
-import { LENGTHS, MAX_TOKENS, METRICS, endOf, finalOn, leader, plusDays, ranking, tally } from "./bets.js";
+import { LENGTHS, MAX_TOKENS, METRICS, endOf, finalOn, leader, ranking, tally } from "./bets.js";
 import { ensureSchema } from "./schema.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
@@ -435,7 +435,7 @@ const routes = {
     if (start <= today()) throw new Problem(400, "Bets start tomorrow at the earliest, so nobody bets on a workout they already did.");
     if (start < RULES.start || start > RULES.end) throw new Problem(400, "Pick a start date during the contest.");
     const end = endOf(start, b.length);
-    if (end > RULES.end) throw new Problem(400, `A week has to start by ${plusDays(RULES.end, -6)}. Pick Rest of the month instead.`);
+    if (end > RULES.end) throw new Problem(400, `There isn’t a full week left from there. Pick Rest of the month instead.`);
     const amount = Number(b.amount), head = Number(b.head || 0);
     if (!Number.isInteger(amount) || amount < 1 || amount > MAX_TOKENS) throw new Problem(400, "Enter a whole number of tokens, 1 or more.");
     if (!Number.isInteger(head) || head < 0 || head > 100000) throw new Problem(400, "Enter the head start as a whole number.");

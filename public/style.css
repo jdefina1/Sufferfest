@@ -180,9 +180,15 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 
 /* Bets */
 .tabs .dot { position: relative; } .tabs .dot svg { overflow: visible; } .tabs .dot::before { content: ""; position: absolute; top: .5rem; left: calc(50% + .55rem); width: .5rem; height: .5rem; border-radius: 50%; background: var(--hot); box-shadow: 0 0 0 2px var(--bg); }
-.bets, .tokens { list-style: none; margin: .6rem 0 0; padding: 0; } .bet { background: var(--raise); border-radius: var(--r); padding: 1rem 1.15rem; margin: .6rem 0; }
-.bet p { margin: .3rem 0 0; } .bet .what { display: flex; justify-content: space-between; gap: 1rem; margin: 0; overflow-wrap: anywhere; } .bet .what .num { white-space: nowrap; color: var(--dim); }
-.score { margin: .6rem 0; } .score div { display: flex; justify-content: space-between; gap: 1rem; padding: .2rem 0; color: var(--dim); } .score .num { font-weight: 650; font-size: 1.25rem; line-height: 1.2; } .score .on { color: var(--text); font-weight: 600; } .score .on .num { color: var(--hot); }
-.score small { font-weight: 400; color: var(--dim); }
-.bet .acts { align-items: center; margin-top: .4rem; } .btn.small { padding: .6rem 1.1rem; margin: .2rem .3rem .2rem 0; }
-.tokens li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .75rem 0; border-bottom: 1px solid var(--line); } .tokens small { display: block; color: var(--dim); } .tokens .num { font-weight: 650; font-size: 1.25rem; }
+.headrow { display: flex; justify-content: space-between; align-items: center; gap: 1rem; } .headrow h2 { margin: 0; } .top.small ~ main > .headrow { margin-top: 1.1rem; } .top.small ~ main > .headrow h2 { font-size: 2.1rem; }
+.plus { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; padding: 0; border: 0; border-radius: 50%; background: var(--hot); cursor: pointer; } .plus svg { width: 1.5rem; height: 1.5rem; fill: var(--bg); }
+.fine { font-size: .8rem; font-style: italic; color: var(--dim); margin: .35rem 0 0; }
+.dim { color: var(--dim); }
+.bets, .tokens { list-style: none; margin: .2rem 0 0; padding: 0; } .bets > li { border-bottom: 1px solid var(--line); padding: .85rem 0; } .bets > li:last-child { border-bottom: 0; } .bets .quiet { display: block; }
+.bets summary { display: block; padding: 0; text-decoration: none; list-style: none; } .bets .what { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; overflow-wrap: anywhere; } .bets .what .num { white-space: nowrap; font-weight: 600; }
+.bets .more { padding: .7rem 0 .1rem; font-size: .9rem; color: var(--dim); } .bets .more p { margin: .35rem 0; } .bets .more .textbtn { color: var(--text); }
+.pending { margin-top: 1.25rem; padding: 0 1.15rem; background: var(--raise); border-radius: var(--r); box-shadow: inset 0 0 0 1px var(--line); } .pending .acts { align-items: center; margin-top: .35rem; } .pending .acts .quiet { display: inline; }
+.btn.small { padding: .6rem 1.1rem; margin: .2rem .3rem .2rem 0; }
+.score { margin: 0 0 .6rem; } .score div { display: flex; justify-content: space-between; gap: 1rem; padding: .1rem 0; } .score .num { font-weight: 650; font-size: 1.15rem; line-height: 1.3; } .score .on { color: var(--text); font-weight: 600; } .score .on .num { color: var(--hot); } .score small { font-weight: 400; color: var(--dim); }
+.tokens li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .55rem 0; } .tokens .num { font-weight: 600; }
+dialog { color: var(--text); background: var(--raise); border: 0; border-radius: 20px; width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem 1.25rem 1.4rem; overflow: auto; } dialog::backdrop { background: rgb(0 0 0 / .7); } dialog input, dialog select { background: var(--bg); } dialog .btn { width: 100%; margin-right: 0; } dialog .msg { margin: .6rem 0 0; min-height: 0; }
