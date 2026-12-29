@@ -72,15 +72,14 @@ One picture with the winner, the biggest effort, the longest streak and the rank
 ## How it's built
 
 ```mermaid
-flowchart LR
+flowchart TB
   W[Apple Watch or Garmin] --> R[RunGap on iPhone]
-  R -- ".fit file by webhook" --> P
-  S[Screenshot read by any AI] -- "pasted text" --> P
-  subgraph Cloudflare
-    P[Worker: parse and score] <--> D[(D1 database)]
-    C[Cron timers] -- settle wagers --> P
-  end
-  P --> B[Website]
+  W --> S[Screenshot read by any AI]
+  R -- ".fit file" --> P[Cloudflare Worker: parse and score]
+  S -- "pasted text" --> P
+  C[Timers] -- "settle wagers" --> P
+  P <--> D[(D1 database)]
+  P <--> B[Website]
 ```
 
 | Part | What it uses |
