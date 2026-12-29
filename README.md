@@ -57,6 +57,10 @@ If the same session arrives twice, it counts once: a synced copy beats a manual 
 
 Two people can wager each other any number of tokens on `/wagers`: head to head, on a goal, or on a race. Each side can risk a different amount. Add a type to `METRICS` or `RACES` in `src/bets.js` and it shows up in the form. Tokens are worth nothing: there are no balances and no way to send, buy or cash one in. Wagers are decided at midnight Pacific as they end, and at `closesAt` on the last day, by the timers in `wrangler.jsonc`. You can cancel one from `/admin`. The logic is in `src/bets.js`.
 
+## Weekly recap
+
+`/recap` writes itself from the scores: a picture to share and a text version to edit. It has the winner, the biggest effort and longest streak, two people's goals, something good about everyone else who worked out, and both rankings. It works for the opening weekend and each wager week. The logic is in `public/recap-data.js`.
+
 ## Settling disputes
 
 Scroll the feed to see every workout. Manual ones show whether AI read them, how confident it was, exactly what was changed afterward ("hard minutes 45 → 47"), when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.

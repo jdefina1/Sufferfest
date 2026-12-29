@@ -72,15 +72,19 @@ async function request(path, { method = "GET", body, raw, auth } = {}) {
 export const api = async (path, options) => (await request(path, options)).json();
 
 const photos = new Map(); // photo id -> its address on this device, or a promise of one
+/** Where to load a photo from. Photos need a login, so they are fetched once and kept while the page is open. */
+export async function squareSrc(photo) {
+  if (!photos.has(photo)) photos.set(photo, request("photo?id=" + photo).then((r) => r.blob()).then((b) => { const src = URL.createObjectURL(b); photos.set(photo, src); return src; })
+    .catch((e) => { photos.delete(photo); throw e; }));
+  return photos.get(photo);
+}
 /** Someone's photo, or their initials. Decorative: their name is always beside it. */
 export function avatar({ name, photo }) {
   const n = el("span", { class: "avatar", "aria-hidden": "true" }, name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase());
   const show = (src) => src && n.replaceChildren(el("img", { src, alt: "" }));
   if (!photo) return n;
-  if (!photos.has(photo)) photos.set(photo, request("photo?id=" + photo).then((r) => r.blob()).then((b) => { const src = URL.createObjectURL(b); photos.set(photo, src); return src; })
-    .catch(() => { photos.delete(photo); }));
-  const have = photos.get(photo);
-  typeof have === "string" ? show(have) : have.then(show);
+  const have = squareSrc(photo);
+  typeof photos.get(photo) === "string" ? show(photos.get(photo)) : have.then(show, () => {});
   return n;
 }
 /** The middle of a picture as a small square. Redrawing it also drops hidden data, such as location. */

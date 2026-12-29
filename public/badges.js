@@ -4,7 +4,7 @@ import { dateRange, el, fmt, plural } from "./common.js";
 
 export const STREAK_FROM = 3;
 const line = (d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-const ICONS = {
+export const ICONS = {
   streak: '<path d="M12.6 1.8c.5 4.2 5.9 6.3 5.9 12.2a6.5 6.5 0 0 1-13 .2c0-2.9 1.3-4.7 2.7-6.3.3 1.7 1 2.7 1.9 3.1-.2-3.5.4-6.7 2.5-9.2z"/>',
   up: '<path d="M12 3.5 19.5 12H15v8.5H9V12H4.5z"/>',
   hard: '<path d="M13.8 1.8 4.8 13.8h5.7l-1.3 8.4 9.6-12.4h-6z"/>',
