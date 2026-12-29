@@ -63,6 +63,8 @@ function drawBoard() {
   const list = $("#board");
   const hadFocus = document.activeElement?.dataset?.id;
   let last = null, place = 0;
+  // Your total in this view, so everyone above you can show how far ahead they are. null for the organizer.
+  const myTotal = players.find((p) => p.id === data.me)?.total ?? null;
   list.replaceChildren(...players.map((p, i) => {
     if (p.total !== last) { place = i + 1; last = p.total; }
     const t = p.days[r.today]?.points;
@@ -89,7 +91,9 @@ function drawBoard() {
           el("span", { class: "name" }, p.name),
           earned.get(p.id).length > 0 && el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b))),
           sub && el("small", {}, sub)),
-        el("span", { class: "total" }, fmt(p.total)), strip),
+        el("span", { class: "total" },
+          myTotal != null && p.total > myTotal && el("small", { class: "ahead", title: `${plural(p.total - myTotal, "point")} ahead of you` }, `+${fmt(p.total - myTotal)}`),
+          fmt(p.total)), strip),
       isOpen && detail(p, r, earned.get(p.id)));
   }));
   if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody here yet.")));
