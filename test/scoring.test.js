@@ -150,7 +150,7 @@ test("RunGap: signed form with a file and a description", async () => {
 test("RunGap: bare file, and a helpful message for the wrong format", async () => {
   assert.equal((await parseDelivery(makeFit({ start, seconds: 600, bpm: 150 }), "application/octet-stream", "UTC")).kind, "run");
   const [body, type] = await form([["file", "<gpx/>", "run.gpx", "application/gpx+xml"]]);
-  await assert.rejects(parseDelivery(body, type, "UTC"), /got run.gpx.*FIT/);
+  await assert.rejects(parseDelivery(body, type, "UTC"), /run\.gpx.*Copy error details/);
 });
 test("RunGap address changes when a personal link is replaced", async () => {
   assert.notEqual((await credentials("s", player)).path, (await credentials("s", { ...player, token_hash: "new" })).path);
