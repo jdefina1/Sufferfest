@@ -15,7 +15,7 @@ function draw() {
   $("#watch").value = d.player.watch;
   $("#r2").textContent = `${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm`; $("#r3").textContent = `${d.thresholds.zone3}+ bpm`;
 
-  $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey;
+  $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey; $("#sc-url").value = d.shortcut.url;
   const last = d.rungap.log[0], at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const synced = d.rungap.log.some((l) => l.ok), broken = !!last && !last.ok;
   $("#synctitle").textContent = synced ? "Sync" : "Set up sync";

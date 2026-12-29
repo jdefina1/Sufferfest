@@ -13,7 +13,7 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS workouts (
     player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     ext_id TEXT NOT NULL,
-    source TEXT NOT NULL,          -- rungap | garmin | file | apple | manual
+    source TEXT NOT NULL,          -- rungap | garmin | file | apple | shortcut | manual
     kind TEXT NOT NULL,            -- activity type from the device, see activity.js
     kind_override TEXT,            -- activity type if the player corrected it
     title TEXT,
