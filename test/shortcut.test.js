@@ -32,3 +32,12 @@ test("an old start time is refused, but a real long workout is kept", () => {
   assert.throws(() => parseShortcut(body({ end, kind: "Traditional Strength Training", samples: "" })), /probably old/);
   assert.equal(parseShortcut(body({ end, samples: every(60, 10) })).hist[140], 36000);
 });
+test("each refusal has a code the phone can tell apart", () => {
+  const code = (b) => { try { parseShortcut(b); } catch (e) { return e.code; } return null; };
+  assert.equal(code(body({ start: "" })), "bad_time");
+  assert.equal(code(body({ end: "2027-01-04T06:00:00-08:00" })), "bad_time");
+  assert.equal(code(body({ end: "2027-01-06T07:00:00-08:00" })), "over_24h");
+  assert.equal(code(body({ samples: "junk" })), "no_heart_rate");
+  assert.equal(code(body({ end: "2027-01-04T17:00:00-08:00", kind: "Traditional Strength Training", samples: "" })), "stale_start");
+  assert.equal(code(body()), null);
+});
