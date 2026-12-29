@@ -234,3 +234,4 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 /* The way to Info: a small mark at the top, with room around it for a thumb */
 .i { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -.75rem -.7rem -.75rem auto; color: var(--dim); } .i svg { width: 1.45rem; height: 1.45rem; fill: currentColor; }
 .top.small:has(.i) { display: flex; align-items: center; } .top:not(.small) .status { align-items: center; } .status .i { color: var(--dim); }
+@media (min-width: 40rem) { .tabs .dot::before { left: .95rem; top: .35rem; } } /* on the icon, since the word sits beside it here */
