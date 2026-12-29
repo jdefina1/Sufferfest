@@ -19,7 +19,7 @@ function draw() {
   const last = d.rungap.log[0], at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const synced = d.rungap.log.some((l) => l.ok), broken = !!last && !last.ok;
   $("#synctitle").textContent = synced ? "Sync" : "Set up sync";
-  $("#syncsub").textContent = broken ? `Didn’t work, ${at(last)}. Tap to see why` : synced ? `On. Last synced ${at(last)}` : "$5 for 3 months, cancel any time. A few steps to set up, then your workouts post here automatically.";
+  $("#syncsub").textContent = broken ? `Didn’t work, ${at(last)}. Tap to see why` : synced ? `On. Last synced ${at(last)}` : "$5 for 3 months, paid to RunGap, not us. Cancel any time. A few steps to set up, then your workouts post here automatically.";
   $("#syncsub").classList.toggle("bad", broken);
   $("#sync").classList.toggle("first", !synced); // stands out until it works
   $("#syncstate").textContent = broken ? last.note : "";

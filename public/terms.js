@@ -296,7 +296,7 @@ ${r.wagerWeeks.map(([a, b], i) => `  * Week ${i + 1}: from 12:00 AM on ${long(a)
 - [bug] If the Site scores something differently from these Terms, the Terms describe the intended result. The Organizer will fix the Site and score the whole Contest Period again for everyone, whoever it helps or hurts.
 - Participants must report errors they notice, including ones in their favor.
 - RunGap, Health Auto Export, Garmin, Apple, any AI app and other services belong to other companies. Their prices, outages, changes and mistakes are not the Organizer's responsibility.
-- Participants pay for their own apps, subscriptions, devices and memberships, and are responsible for cancelling anything that renews. Nothing is reimbursed.
+- Participants pay for their own apps, subscriptions, devices and memberships. RunGap's subscription is between the Participant, RunGap and the App Store. The Organizer is not paid any of it. Participants are responsible for cancelling anything that renews. Nothing is reimbursed.
 - If a sync route stops working, Participants must use another route or Manual Entries. A Participant is never owed Points for a Workout that did not reach the Site by the entry deadline.
 - If the Site loses data, Workouts will be restored from the most recent backup, and Participants may add anything missing again. The entry deadline will be extended as reasonable.
 - Participants may not probe, overload, scrape or attack the Site, or try to open anyone else's private page.

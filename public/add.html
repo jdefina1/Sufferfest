@@ -21,13 +21,14 @@
     <p id="syncstate" class="state bad" role="status"></p>
     <p id="syncdetail" hidden><button class="textbtn" id="copydetail">Copy error details</button></p>
     <ol class="steps">
-      <li>Install <a href="https://apps.apple.com/us/app/rungap-workout-data-manager/id534460198" rel="noopener">RunGap</a> and start the Quarterly Swag Bag ($4.99). It renews every 3 months until you cancel it.</li>
-      <li>In Accounts &amp; Settings, connect <strong data-watch="apple">Apple Health</strong><strong data-watch="garmin">Garmin Connect</strong>. Turn on Update Activities and Use As Source.</li>
-      <li>Open <strong>Webhook</strong>, choose <strong>FIT</strong>, and paste these.
+      <li>Install <a href="https://apps.apple.com/us/app/rungap-workout-data-manager/id534460198" rel="noopener">RunGap</a> and start its Quarterly Swag Bag. <strong>You pay RunGap, through the App Store.</strong> None of it goes to this site or the organizer. It’s $4.99 and renews every 3 months until you cancel it.</li>
+      <li>In RunGap, open Accounts &amp; Settings and connect <strong data-watch="apple">Apple Health</strong><strong data-watch="garmin">Garmin Connect</strong>. Turn on Update Activities, then open its Advanced Settings and turn on <strong>Use As Source</strong>.</li>
+      <li>Back in Accounts &amp; Settings, open <strong>Webhook</strong> and paste these.
         <label for="rg-url">URL <small>Keep this private</small></label><div class="copyrow"><input id="rg-url" readonly><button class="btn copy" data-from="rg-url">Copy</button></div>
         <label for="rg-key">Passkey</label><div class="copyrow"><input id="rg-key" readonly><button class="btn copy" data-from="rg-key">Copy</button></div></li>
-      <li>Turn on Use As Destination and Background Refresh.</li>
-      <li>Share a workout to Webhook to test it.</li>
+      <li>For Webhook, turn on <strong>Use As Destination</strong>. If you don’t see it, look in Advanced Settings.</li>
+      <li>Turn on Background Refresh for RunGap.</li>
+      <li>Test it: open a workout in RunGap, tap Share and pick Webhook.</li>
     </ol>
     <details class="ask"><summary>Other ways to sync</summary><div>
       <div data-watch="garmin">

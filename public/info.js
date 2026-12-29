@@ -34,16 +34,16 @@ function about(r) {
 
 function posting(r) {
   return [
-    p("There are two ways to post. Syncing is recommended: it takes a few steps to set up and costs about $5 for 3 months, then it posts your workouts for you. Adding a workout yourself is free and takes a minute or two each time."),
+    p("There are two ways to post. Syncing is recommended: it takes a few steps to set up and costs about $5 for 3 months, paid to RunGap, then it posts your workouts for you. Adding a workout yourself is free and takes a minute or two each time."),
     el("h3", {}, "Before anything else"),
     steps("Record every workout on your Apple Watch or Garmin. A chest strap is fine if it’s paired to one of them. Without heart rate, only weight training can score.", "Start the recording when you start and stop it when you stop.", "Pick the right activity on your watch, especially for weight training, which is scored differently."),
     el("h3", {}, "Sync with RunGap"),
     p("RunGap is a paid iPhone app that reads your workouts from Apple Health or Garmin and sends them here."),
-    steps("Install RunGap and start its Quarterly Swag Bag, which sending needs. It’s $4.99 in the US and renews every 3 months until you cancel it.",
+    steps("Install RunGap and start its Quarterly Swag Bag, which sending needs. You pay RunGap through the App Store, not this site or the organizer. It’s $4.99 in the US and renews every 3 months until you cancel it.",
       "In Accounts & Settings, connect Apple Health for an Apple Watch or Garmin Connect for a Garmin. Connect only one, or you’ll send everything twice.",
-      "Turn on Update Activities and Use As Source for it.",
-      ["Open the Webhook service, choose the FIT format, and paste in the URL and passkey from Set up sync on your ", link("/add", "Add"), " page."],
-      "Turn on Use As Destination for Webhook, and turn on Background Refresh.",
+      "Turn on Update Activities for it, then Use As Source, which is in its Advanced Settings.",
+      ["In Accounts & Settings, open Webhook and paste in the URL and passkey from Set up sync on your ", link("/add", "Add"), " page."],
+      "Turn on Use As Destination for Webhook. Your watch’s service is the source and Webhook is the destination, never the other way around. Turn on Background Refresh for RunGap.",
       "Share one recent workout to Webhook, then look for it on your Add page. Workouts from before the start date go under Pre-period in the feed and never count, so test as much as you like."),
     el("h3", {}, "Add one yourself, with help from AI"),
     p("Your own AI app can read a heart rate chart and count the minutes for you."),

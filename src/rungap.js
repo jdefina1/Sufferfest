@@ -1,4 +1,4 @@
-// Receives workouts from the iPhone app RunGap (its "Webhook" destination, format FIT).
+// Receives workouts from the iPhone app RunGap (its "Webhook" destination, which sends a FIT file).
 // A delivery is either the bare file or a multipart form with the file plus a JSON description.
 // RunGap signs the body with the passkey: X-RunGap-HMAC-SHA256.
 import { looksLikeFit, looksLikeZip, openFit, parseFit } from "./fit.js";
@@ -60,7 +60,7 @@ export async function parseDelivery(bytes, contentType, fallbackZone, detail = {
     }
   } else if (looksLikeFit(bytes) || looksLikeZip(bytes)) file = bytes;
 
-  if (!file) throw new Error(`No .fit file arrived${seen.length ? ` (got ${seen.join(", ").slice(0, 80)})` : ""}. In RunGap, set the Webhook format to FIT.`);
+  if (!file) throw new Error(`No .fit file arrived${seen.length ? ` (got ${seen.join(", ").slice(0, 80)})` : ""}. Tap Copy error details and send them to the organizer.`);
 
   if (meta) Object.assign(detail, { fields: Object.keys(meta).slice(0, 40), activityType: JSON.stringify(meta.activityType ?? null).slice(0, 200) });
   let zone = fallbackZone;
