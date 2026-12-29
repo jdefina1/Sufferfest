@@ -454,3 +454,15 @@ test("people can change their name, goal and photo, and everyone who joined sees
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM profiles WHERE player_id=?").get(p.id).n, 0);
   Date.now = was;
 });
+test("the feed can show only your own workouts, and marks which ones are yours", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+  const { token } = await call("/api/join", { body: { code: "code", name: "Solo", hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } });
+  for (const date of ["2027-01-19", "2026-12-28"]) await call("/api/manual", { token, body: { kind: "run", date, start: "07:00", minutes: 30, z2: 0, z3: 30, start_ts: at(date + "T07:00:00-08:00") } });
+  const flat = (r) => (r.days ? r.days.flatMap((d) => d.workouts) : r.workouts), pick = (w) => [w.name, w.mine, w.points];
+  const all = flat(await call("/api/feed", { token }));
+  assert.ok(all.length > 1 && all.every((w) => !!w.mine === (w.name === "Solo")));
+  assert.deepEqual(flat(await call("/api/feed?mine=1", { token })).map(pick), [["Solo", true, 60]]);
+  assert.deepEqual(flat(await call("/api/feed?pre=1&mine=1", { token })).map((w) => w.name), ["Solo"]);
+  assert.ok(flat(await call("/api/feed")).every((w) => !w.mine)); // the organizer key belongs to nobody
+  Date.now = was;
+});

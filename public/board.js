@@ -50,6 +50,7 @@ function drawBoard() {
   const earned = badges(data.players, r, days);
   const list = $("#board");
   const hadFocus = document.activeElement?.dataset?.id;
+  list.classList.toggle("unranked", !players.some((p) => p.total)); // no numbers yet, so no gap for them
   let last = null, place = 0;
   // Your total in this view, so everyone above you can show how far ahead they are. null for the organizer.
   // At 0 the gap would just repeat their score, so it isn't shown.
@@ -75,7 +76,7 @@ function drawBoard() {
     const sub = [mine && "You", gap, t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(" · ");
     return el("li", { class: mine ? "mine" : null },
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; drawBoard(); } },
-        el("span", { class: "rank num" }, p.total ? place : "–"),
+        el("span", { class: "rank num" }, p.total ? place : ""),
         avatar(p),
         el("span", { class: "name" }, p.name),
         el("span", { class: "total" },
