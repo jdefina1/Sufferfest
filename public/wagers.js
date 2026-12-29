@@ -1,4 +1,4 @@
-import { $, api, closeTime, daysBetween, el, fmt, niceDate, plural, say, waitingDot } from "./common.js";
+import { $, api, closeTime, daysBetween, el, fmt, niceDate, plural, say, drawBars } from "./common.js";
 let data;
 const short = (d) => niceDate(d, { month: "short", day: "numeric" });
 const tokens = (n) => plural(n, "token");
@@ -9,7 +9,7 @@ const dates = (b) => (b.since === b.end ? short(b.since) : `${short(b.since)} to
 
 async function answer(id, what) {
   try { await api("bets/answer", { method: "POST", body: { id, answer: what } }); } catch (e) { alert(e.message); }
-  await load(); waitingDot();
+  await load(); drawBars();
 }
 const button = (label, id, what, ask) => el("button", { class: what === "accept" ? "btn small" : "textbtn", onclick: () => (!ask || confirm(ask)) && answer(id, what) }, label);
 const names = (b, lead) => [el("strong", { class: lead === 2 ? "dim" : null }, b.from.name), el("span", { class: "dim" }, " vs "), el("strong", { class: lead === 1 ? "dim" : null }, b.to.name)];

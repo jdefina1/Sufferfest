@@ -433,6 +433,9 @@ test("people can change their name, goal and photo, and everyone who joined sees
   const p = await row("Patty");
   assert.deepEqual([p.goal, p.total], ["Run 50 miles", 60]); // the photo is still there, and so are the points
   assert.match(p.photo, /^[0-9a-f]{32}$/);
+  assert.deepEqual((await call("/api/bets/waiting", { token })).me, { name: "Patty", photo: p.photo }); // for the top bar
+  assert.deepEqual(await call("/api/bets/waiting", { token: "admin" }), { status: 200, waiting: 0, me: null }); // the organizer stays logged in
+  assert.equal((await call("/api/bets/waiting", { token: "nope" })).status, 401);
   assert.equal((await call("/api/feed", { token: other })).days.flatMap((d) => d.workouts).find((w) => w.name === "Patty").photo, p.photo);
   const get = (headers) => worker.fetch(new Request("https://x.test/api/photo?id=" + p.photo, { headers }), env);
   const res = await get({ Authorization: "Bearer " + other });

@@ -493,12 +493,14 @@ const routes = {
     });
   },
 
-  // How many challenges need this person's answer, for the dot on the tab
+  // What every page's bars need: how many challenges wait on this person's answer, and their photo
   "GET /api/bets/waiting": async (req, env) => {
-    const me = await requirePlayer(req, env);
+    const me = await requireMember(req, env);
+    if (!me) return json({ waiting: 0, me: null }); // the organizer has no wagers or profile
     const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM bets WHERE (to_id=?1 AND status='offered' AND start_date > ?2)
       OR (status='accepted' AND cancel_by IS NOT NULL AND cancel_by <> ?1 AND (from_id=?1 OR to_id=?1))`).bind(me.id, today()).first();
-    return json({ waiting: r.n });
+    const f = await env.DB.prepare("SELECT photo_id FROM profiles WHERE player_id=?").bind(me.id).first();
+    return json({ waiting: r.n, me: { name: me.name, photo: f?.photo_id ?? null } });
   },
 
   "POST /api/bets": async (req, env) => {

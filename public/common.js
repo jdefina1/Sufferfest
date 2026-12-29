@@ -156,13 +156,28 @@ export function workoutItem(w, r, { who, extra, test } = {}) {
     flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(". ")));
 }
 
-/** A dot on the Wager tab when a challenge needs an answer, since nothing else would tell them. */
-export async function waitingDot() {
+/** Your photo in the top bar, which leads to your profile. */
+export const showMe = (player) => $("#mini")?.replaceChildren(avatar(player));
+/** The top bar and tabs: your photo, and a dot on Wager when a challenge needs an answer, since nothing else would tell them. */
+export async function drawBars() {
   const tab = $('.tabs a[href="/wagers"]');
   if (!tab || !token()) return;
-  const n = await api("bets/waiting").then((r) => r.waiting, () => 0);
-  tab.classList.toggle("dot", n > 0);
-  tab.toggleAttribute("aria-label", false);
-  if (n) tab.setAttribute("aria-label", `Wager, ${n} waiting on you`);
+  try {
+    const { waiting: n, me } = await api("bets/waiting");
+    if (me) showMe(me); else $("#mini").hidden = true; // the organizer has no profile
+    tab.classList.toggle("dot", n > 0);
+    if (n) tab.setAttribute("aria-label", `Wager, ${n} waiting on you`); else tab.removeAttribute("aria-label");
+  } catch (e) { if (e.status === 401 || e.status === 403) $("#mini").hidden = true; }
 }
-if (typeof document !== "undefined") waitingDot(); // the terms tests load this file without a page
+/** The box at the top closes when you tap elsewhere or press Escape. */
+function closePicker(e) {
+  const open = $(".picker[open]");
+  if (!open || (e.type === "keydown" ? e.key !== "Escape" : open.contains(e.target))) return;
+  open.open = false;
+  if (e.type === "keydown") $("summary", open).focus();
+}
+if (typeof document !== "undefined") { // the terms tests load this file without a page
+  drawBars();
+  for (const type of ["click", "keydown"]) document.addEventListener(type, closePicker);
+  addEventListener("pageshow", () => { const open = $(".picker[open]"); if (open) open.open = false; }); // coming back to the page
+}

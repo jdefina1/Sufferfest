@@ -1,9 +1,7 @@
 import { $, api, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, zoneText } from "./common.js";
 import { badge, badges } from "./badges.js";
 
-let data, open = null, focus = null, view = "month";
-const NS = "http://www.w3.org/2000/svg";
-const svg = (t, a = {}, text) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (text != null) n.textContent = text; return n; };
+let data, open = null, view = "month";
 
 /** The days being ranked. Weeks run Monday to Sunday, and only days inside the contest count. */
 function windowDays(r) {
@@ -54,6 +52,7 @@ function drawBoard() {
   const hadFocus = document.activeElement?.dataset?.id;
   let last = null, place = 0;
   // Your total in this view, so everyone above you can show how far ahead they are. null for the organizer.
+  // At 0 the gap would just repeat their score, so it isn't shown.
   const myTotal = players.find((p) => p.id === data.me)?.total ?? null;
   list.replaceChildren(...players.map((p, i) => {
     if (p.total !== last) { place = i + 1; last = p.total; }
@@ -75,12 +74,12 @@ function drawBoard() {
     }
     const sub = [mine && "You", gap, t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(" · ");
     return el("li", { class: mine ? "mine" : null },
-      el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); } },
+      el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; drawBoard(); } },
         el("span", { class: "rank num" }, p.total ? place : "–"),
         avatar(p),
         el("span", { class: "name" }, p.name),
         el("span", { class: "total" },
-          myTotal != null && p.total > myTotal && el("small", { class: "ahead", title: `${plural(p.total - myTotal, "point")} ahead of you` }, `+${fmt(p.total - myTotal)}`),
+          myTotal > 0 && p.total > myTotal && el("small", { class: "ahead", title: `${plural(p.total - myTotal, "point")} ahead of you` }, `+${fmt(p.total - myTotal)}`),
           fmt(p.total)),
         (sub || earned.get(p.id).length > 0) && el("span", { class: "under" }, el("small", {}, sub), el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))), strip),
       isOpen && detail(p, r, earned.get(p.id)));
@@ -89,63 +88,19 @@ function drawBoard() {
   if (hadFocus) $(`[data-id="${hadFocus}"]`)?.focus();
 }
 
-function drawRace() {
-  const { rules: r, players } = data, box = $("#race"), shown = players.filter((p) => p.total > 0);
-  const dates = dateRange(r.start, r.end), upto = dates.filter((d) => d <= r.today);
-  $("#race-section").hidden = shown.length < 1 || upto.length < 2;
-  if ($("#race-section").hidden) return;
-  const me = shown.find((p) => p.id === focus) || shown[0];
-  const series = shown.map((p) => { let s = 0; return { p, v: upto.map((d) => (s += p.days[d]?.points || 0)) }; });
-  const W = box.clientWidth, H = Math.min(340, Math.max(240, W * 0.55)), top = 12, bottom = 26, left = 40;
-  const right = Math.min(120, 16 + Math.max(...shown.map((p) => Math.min(p.name.length, 14))) * 7.2);
-  const max = shown[0].total, step = [50, 100, 200, 250, 500, 1000, 2000].find((s) => max / s <= 5) || 5000, yMax = Math.ceil(max / step) * step;
-  const x = (i) => left + (i / Math.max(1, upto.length - 1)) * (W - left - right), y = (v) => H - bottom - (v / yMax) * (H - top - bottom);
-  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Total points by day. Daily numbers are in each person's row above." });
-  for (let v = 0; v <= yMax; v += step) s.append(svg("line", { x1: left, x2: W - right, y1: y(v), y2: y(v), class: v ? "grid" : "axis" }), svg("text", { x: left - 6, y: y(v) + 4, "text-anchor": "end" }, fmt(v)));
-  const every = Math.ceil(upto.length / Math.max(2, Math.floor((W - left - right) / 60)));
-  upto.forEach((d, i) => i % every === 0 && s.append(svg("text", { x: x(i), y: H - 6, "text-anchor": i ? "middle" : "start" }, niceDate(d, { month: "short", day: "numeric" }))));
-  const order = [...series].sort((a, b) => (a.p === me) - (b.p === me));
-  for (const { p, v } of order) s.append(svg("path", { d: v.map((n, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(n).toFixed(1)}`).join(""), class: p === me ? "on" : "" }));
-  // Name line ends, highlighted person first, skipping any that would collide
-  const used = [];
-  for (const { p, v } of [...order].reverse().sort((a, b) => (b.p === me) - (a.p === me) || b.p.total - a.p.total)) {
-    const at = y(v.at(-1));
-    if (used.some((u) => Math.abs(u - at) < 14)) continue;
-    used.push(at);
-    s.append(svg("text", { x: W - right + 7, y: at + 4, class: p === me ? "who" : "" }, p.name.length > 14 ? p.name.slice(0, 13) + "…" : p.name));
-  }
-  const rule = svg("line", { y1: top, y2: H - bottom, class: "cursor", visibility: "hidden" });
-  s.append(rule);
-  const tip = el("div", { class: "tip", hidden: true });
-  const move = (e) => {
-    const px = e.clientX - box.getBoundingClientRect().left;
-    const i = Math.max(0, Math.min(upto.length - 1, Math.round(((px - left) / (W - left - right)) * (upto.length - 1))));
-    rule.setAttribute("x1", x(i)); rule.setAttribute("x2", x(i)); rule.setAttribute("visibility", "visible");
-    const rows = [...series].sort((a, b) => b.v[i] - a.v[i]);
-    let top8 = rows.slice(0, 8); if (!top8.some((q) => q.p === me)) top8 = [...rows.slice(0, 7), rows.find((q) => q.p === me)];
-    tip.replaceChildren(niceDate(upto[i]), ...top8.map((q) => el("div", { class: q.p === me ? "on" : null }, el("span", {}, q.p.name), el("span", { class: "num" }, fmt(q.v[i])))));
-    tip.hidden = false;
-    tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, x(i) > W / 2 ? x(i) - tip.offsetWidth - 10 : x(i) + 10)) + "px";
-  };
-  const leave = () => { tip.hidden = true; rule.setAttribute("visibility", "hidden"); };
-  s.addEventListener("pointermove", move); s.addEventListener("pointerdown", move); s.addEventListener("pointerleave", leave);
-  box.replaceChildren(s, tip);
-}
-
 async function load() {
   try {
     data = await api("board");
     const r = data.rules;
     $("#problem").hidden = true;
     $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end && !isOver(r) ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
-    drawBoard(); drawRace();
+    drawBoard();
     if (data.catchingUp) setTimeout(load, 700);
   } catch (e) {
     $("#problem").textContent = e.message; $("#problem").hidden = false;
     if (!data) $("#when").textContent = "";
   }
 }
-addEventListener("resize", () => data && drawRace());
 document.addEventListener("visibilitychange", () => !document.hidden && load());
 setInterval(() => !document.hidden && load(), 60000);
 load();
