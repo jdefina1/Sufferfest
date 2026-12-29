@@ -52,9 +52,6 @@ function drawBoard() {
   const hadFocus = document.activeElement?.dataset?.id;
   list.classList.toggle("unranked", !players.some((p) => p.total)); // no numbers yet, so no gap for them
   let last = null, place = 0;
-  // Your total in this view, so everyone above you can show how far ahead they are. null for the organizer.
-  // At 0 the gap would just repeat their score, so it isn't shown.
-  const myTotal = players.find((p) => p.id === data.me)?.total ?? null;
   list.replaceChildren(...players.map((p, i) => {
     if (p.total !== last) { place = i + 1; last = p.total; }
     const t = p.days[r.today]?.points;
@@ -63,25 +60,14 @@ function drawBoard() {
       const manual = p.days[d]?.manual;
       return el("i", { class: [manual && "hand", d > r.today ? "future" : pts ? "l" + level(pts) : "", new Date(d + "T12:00:00Z").getUTCDay() === 1 && "mon"].filter(Boolean).join(" ") || null, title: d > r.today ? null : `${niceDate(d)}: ${plural(pts, "point")}${manual ? ", includes a manual entry" : ""}` });
     }));
-    const isOpen = open === p.id, mine = p.id === data.me;
-    // How far your row is from the next total up, or how far ahead you are
-    let gap = null;
-    if (mine && players.length > 1) {
-      const above = players.slice(0, i).reverse().find((q) => q.total > p.total);
-      const next = players.find((q) => q.id !== p.id && q.total <= p.total);
-      gap = above ? `${fmt(above.total - p.total)} behind ${above.name}`
-        : next?.total === p.total ? (p.total ? "Tied for the lead" : null)
-        : `Leading by ${fmt(p.total - next.total)}`;
-    }
-    const sub = [mine && "You", gap, t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(" · ");
-    return el("li", { class: mine ? "mine" : null },
+    const isOpen = open === p.id;
+    const sub = [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ");
+    return el("li", {},
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; drawBoard(); } },
         el("span", { class: "rank num" }, p.total ? place : ""),
         avatar(p),
         el("span", { class: "name" }, p.name),
-        el("span", { class: "total" },
-          myTotal > 0 && p.total > myTotal && el("small", { class: "ahead", title: `${plural(p.total - myTotal, "point")} ahead of you` }, `+${fmt(p.total - myTotal)}`),
-          fmt(p.total)),
+        el("span", { class: "total" }, fmt(p.total)),
         (sub || earned.get(p.id).length > 0) && el("span", { class: "under" }, el("small", {}, sub), el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))), strip),
       isOpen && detail(p, r, earned.get(p.id)));
   }));

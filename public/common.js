@@ -143,7 +143,7 @@ function math(w, r) {
 const expanded = new Set(); // so a refresh doesn't close what someone is reading
 
 /** One workout, the same way everywhere. Tap it for the math and where it came from. */
-export function workoutItem(w, r, { who, extra, test, below } = {}) {
+export function workoutItem(w, r, { who, extra, test, reacts } = {}) {
   const flags = [
     w.voided && `Voided: ${w.voided}`,
     w.duplicate && "Duplicate",
@@ -156,14 +156,14 @@ export function workoutItem(w, r, { who, extra, test, below } = {}) {
       el("summary", { class: who ? "pic" : null }, who && avatar(w),
         el("span", {}, who ? [el("strong", {}, who), " ", el("span", { class: "did" }, w.type)] : el("strong", {}, w.type), w.manual && el("span", { class: "tag" }, "Manual")),
         el("span", { class: "num" }, plural(w.points, "point")),
-        el("span", { class: "quiet" }, `${who && !test ? "" : niceDate(w.date) + " at "}${clock(w.start)}, ${plural(w.minutes, "minute")}`)),
+        el("span", { class: "quiet" }, `${who && !test ? "" : niceDate(w.date) + " at "}${clock(w.start)}, ${plural(w.minutes, "minute")}`), reacts?.tally),
       el("div", { class: "why" }, math(w, r),
         el("p", { class: "quiet" },
           w.manual ? `${w.note}. Added ${new Date(w.entered * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}. ` : SOURCE[w.source],
           w.manual && (w.proof ? proofButton(w.proof) : "No screenshot"),
           w.typeWas && `. Changed from ${w.typeWas}`),
-        extra && el("div", { class: "quiet" }, extra))),
-    flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(". ")), below);
+        reacts?.picker, extra && el("div", { class: "quiet" }, extra))),
+    flags.length > 0 && el("p", { class: "quiet flag" }, flags.join(". ")));
 }
 
 /** Your photo in the top bar, which leads to your profile. */

@@ -10,7 +10,7 @@ const prePeriod = (pre, rules) =>
   el("details", { class: "fold pre", open: preOpen ?? rules.today < rules.start, ontoggle: (e) => { preOpen = e.target.open; } },
     el("summary", {}, el("h3", {}, "Pre-period")),
     pre.workouts.length
-      ? el("ul", { class: "log" }, pre.workouts.map((w) => workoutItem(w, rules, { who: w.name, test: true, extra: controls(w, rules), below: reactions(w, rules, pre.me) })))
+      ? el("ul", { class: "log" }, pre.workouts.map((w) => workoutItem(w, rules, { who: w.name, test: true, extra: controls(w, rules), reacts: reactions(w, rules, pre.me) })))
       : el("p", { class: "quiet" }, "Nothing yet"));
 async function change(path, body) {
   try { await api(path, { method: "POST", body }); } catch (e) { alert(e.message); }
@@ -25,36 +25,33 @@ let taps = 0, saving = Promise.resolve(); // reactions save one at a time, in th
 let everyone = []; // all the players' names, to tell apart two people with the same first name
 /** Just enough of a name to know who it is. Hover for the rest. */
 const nameTag = (name) => { const short = shortName(name, everyone); return el("span", { title: short !== name && name }, short); };
-/** The reactions under a workout, and who left them. The organizer isn't a player, so they only see the names. */
+/**
+ * Reactions to a workout. tally is what people have left, shown on the closed row, or nothing at all.
+ * picker is inside the open one: a button for each, and who left them. The organizer isn't a player, so gets no buttons.
+ */
 function reactions(w, rules, me) {
-  const who = el("p", { class: "quiet" }), all = Object.entries(rules.reactions).map(([kind, [emoji, label]]) => {
-    const r = { mine: false, names: [], ...w.reactions[kind] };
+  const tally = el("span", { class: "tally" }), who = el("p", { class: "quiet" });
+  const all = Object.entries(rules.reactions).map(([kind, [emoji, label]]) => {
+    const r = { emoji, label, mine: false, names: [], ...w.reactions[kind] };
     r.saved = r.mine;
     r.count = () => r.names.length + r.mine;
-    const count = el("b", {});
-    const button = el("button", { type: "button", title: label, onclick: () => {
+    r.button = el("button", { type: "button", title: label, "aria-label": label, onclick: () => {
       const on = (r.mine = !r.mine);
       taps++; draw();
       saving = saving.then(() => api("react", { method: "POST", body: { owner: w.owner, id: w.id, kind, on } }))
         .then(() => { r.saved = on; }, (e) => { r.mine = r.saved; draw(); alert(e.message); });
-    } }, el("span", { "aria-hidden": "true" }, emoji), count);
-    r.draw = () => {
-      const n = r.count();
-      count.textContent = n || "";
-      button.setAttribute("aria-pressed", String(r.mine));
-      button.setAttribute("aria-label", `${label}, ${n}`);
-    };
-    return { r, emoji, button };
+    } }, emoji);
+    return r;
   });
   function draw() {
-    for (const { r } of all) r.draw();
-    const some = all.filter(({ r }) => r.count());
-    who.replaceChildren(...some.flatMap(({ r, emoji }, i) => [`${i ? "  " : ""}${emoji} `,
-      ...[...(r.mine ? ["You"] : []), ...r.names.map(nameTag)].flatMap((n, j) => (j ? [", ", n] : [n]))]));
-    who.hidden = !some.length;
+    for (const r of all) r.button.setAttribute("aria-pressed", String(r.mine));
+    const some = all.filter((r) => r.count());
+    tally.replaceChildren(...some.map((r) => el("span", { "aria-label": `${r.label}, ${r.count()}` }, el("span", { "aria-hidden": "true" }, r.emoji), String(r.count()))));
+    who.replaceChildren(...some.map((r) => el("span", {}, `${r.emoji} `, [...(r.mine ? ["You"] : []), ...r.names.map(nameTag)].flatMap((n, j) => (j ? [", ", n] : [n])))));
+    tally.hidden = who.hidden = !some.length;
   }
   draw();
-  return (me != null || !who.hidden) && el("div", { class: "reacts" }, me != null && all.map((x) => x.button), who);
+  return { tally, picker: (me != null || !who.hidden) && el("div", { class: "reacts" }, me != null && el("div", { role: "group", "aria-label": "React" }, all.map((r) => r.button)), who) };
 }
 async function load() {
   if (busy) return;
@@ -83,7 +80,7 @@ async function drawFeed(mine) {
   $("#more").hidden = !more;
   $("#feed").replaceChildren(...days.map((d) => el("section", { class: "day" },
     el("h3", {}, heading(d.date, rules.today)),
-    el("ul", { class: "log" }, d.workouts.map((w) => workoutItem(w, rules, { who: w.name, extra: controls(w, rules), below: reactions(w, rules, me) }))))));
+    el("ul", { class: "log" }, d.workouts.map((w) => workoutItem(w, rules, { who: w.name, extra: controls(w, rules), reacts: reactions(w, rules, me) }))))));
   if (!days.length && rules.today >= rules.start) $("#feed").append(el("p", { class: "quiet" }, "Nothing yet"));
   if (pre && (pre.workouts.length || rules.today < rules.start)) $("#feed").append(prePeriod(pre, rules));
 }
