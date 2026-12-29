@@ -11,7 +11,7 @@ async function load() {
   const { open: bets } = await api("bets");
   $("#bets").hidden = !bets.length;
   $("#bets ul").replaceChildren(...bets.map((b) => el("li", {}, el("span", {}, `${b.from.name} vs ${b.to.name}, ${plural(b.amount, "token")}`),
-    button("Cancel", async () => { if (!confirm("Cancel this bet for both people?")) return; await act({ action: "bet", id: b.id }); await load(); }))));
+    button("Cancel", async () => { if (!confirm("Cancel this wager for both people?")) return; await act({ action: "bet", id: b.id }); await load(); }))));
   $("#list").replaceChildren(...players.map((p) => el("li", {},
     el("strong", {}, p.name), el("span", { class: "num" }, `max ${p.hr_max}, resting ${p.hr_rest}`),
     el("span", { class: "quiet" }, `${plural(p.workouts, "workout")}, ${p.manual} manual. ${p.updated ? "Updated " + new Date(p.updated * 1000).toLocaleString() : "No workouts"}. ${p.termsAt ? `Accepted terms ${p.termsVersion}, ${new Date(p.termsAt * 1000).toLocaleString()}` : "Terms not accepted"}. ${p.problem ? `RunGap problem: ${p.problem}` : ""}`),

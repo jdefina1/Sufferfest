@@ -52,9 +52,9 @@ The terms live in `public/terms.js` and take their numbers from `src/rules.js`. 
 
 If the same session arrives twice, it counts once: a synced copy beats a manual one, and a weight training label beats any other.
 
-## Bets
+## Wagers
 
-Two people can bet each other any number of tokens on `/bets`. Tokens are worth nothing: there are no balances and no way to send, buy or cash one in. Bets are decided when someone opens the page two days after they end. You can cancel one from `/admin`. The logic is in `src/bets.js`.
+Two people can wager each other any number of tokens on `/wagers`. Tokens are worth nothing: there are no balances and no way to send, buy or cash one in. Wagers are decided when someone opens the page two days after they end. You can cancel one from `/admin`. The logic is in `src/bets.js`.
 
 ## Settling disputes
 
@@ -62,7 +62,7 @@ Open anyone's row on the leaderboard, or scroll the feed, to see every workout. 
 
 ## What is stored
 
-Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach, and bets. Never GPS or a full heart rate trace. Only people who have joined can see names, zone cutoffs, workouts and attached screenshots. The server checks the login on every request. The Join and Info pages are public. Personal links are logins, and only a hash of each is kept.
+Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach, and wagers. Never GPS or a full heart rate trace. Only people who have joined can see names, zone cutoffs, workouts and attached screenshots. The server checks the login on every request. The Join and Info pages are public. Personal links are logins, and only a hash of each is kept.
 
 ## Which Cloudflare plan
 

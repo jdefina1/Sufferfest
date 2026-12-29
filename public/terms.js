@@ -29,7 +29,7 @@ export function termsText(r) {
 # Definitions
 - "Organizer" means the person running the Challenge, who holds the organizer key to the Site.
 - "Participant" means a person who has joined through the Site, accepted these Terms, and not withdrawn or been removed. The Organizer may also be a Participant.
-- "Site" means the Challenge website, including the Leaderboard, Feed, Add, Bets and Info pages.
+- "Site" means the Challenge website, including the Leaderboard, Feed, Add, Wagers and Info pages.
 - "Contest Period" means ${long(r.start)} through ${long(r.end)}, both included.
 - "Contest Time" means the time in the ${r.timezone} time zone, whatever a Participant's own clock, phone or mood says.
 - "Workout" means one recording of Eligible Activity with a start and an end, or one Manual Entry.
@@ -202,18 +202,18 @@ export function termsText(r) {
 - If the winner is removed or disqualified, everyone below moves up.
 - [prizes] There is no prize, entry fee, pot or stake unless the Organizer announced one in the Group Chat before the Contest Period began, including how it is paid out. Otherwise the reward is winning.
 
-# Bets and tokens
-- [tokens] Two Participants may bet each other tokens on the Bets page. Tokens are for fun. They have no value and cannot be bought, sold, sent, cashed in, or exchanged for money or anything else, on the Site or off it.
-- [nocash] Cash side bets on the Challenge are not allowed, and neither is agreeing that a token stands for money, goods or favors. The Organizer will cancel any bet found to involve them and may remove the people involved from the Bets page or the Challenge.
-- A finished bet records who won how many tokens from whom. It is a record of what happened and not a debt. Nobody owes anybody anything.
+# Wagers and tokens
+- [tokens] Two Participants may wager each other tokens on the Wagers page. Tokens are for fun. They have no value and cannot be bought, sold, sent, cashed in, or exchanged for money or anything else, on the Site or off it.
+- [nocash] Cash side wagers on the Challenge are not allowed, and neither is agreeing that a token stands for money, goods or favors. The Organizer will cancel any wager found to involve them and may remove the people involved from the Wagers page or the Challenge.
+- A finished wager records who won how many tokens from whom. It is a record of what happened and not a debt. Nobody owes anybody anything.
 - Tokens have no effect on Points, the Leaderboard or who wins the Challenge.
-- A challenge is private to the two people until it is accepted. An accepted bet is public and cannot be changed. A challenge not accepted before the day it starts lapses. Nobody has to accept a bet, or explain why not.
-- A bet starts the day after it is offered at the earliest. "One week" means seven days from the start date.
-- Bets are scored from the same counted minutes and Points as the Leaderboard, after the Daily Cap. "Total minutes" means Zone Minutes plus counted Weight Training. In a bet on workouts, only Workouts that earned 10 or more Points count.
-- [betfinal] A bet is decided two full days after it ends, to allow for late entries. A bet that runs to the last day of the Contest Period is decided after ${long(r.disputesClose)}. A decided bet does not change, even if a Workout is later added, corrected or Voided.
-- If the two are level after any head start, the bet is a tie and nobody wins tokens.
-- An accepted bet can be cancelled if both people agree before it is decided. Being behind is not a reason the other person has to accept.
-- The Organizer may cancel any bet, except that the Organizer may not cancel their own to avoid losing. Disputes about the Organizer's own bets follow {{conflict}}.
+- A challenge is private to the two people until it is accepted. An accepted wager is public and cannot be changed. A challenge not accepted before the day it starts lapses. Nobody has to accept a wager, or explain why not.
+- A wager starts the day after it is offered at the earliest. "One week" means seven days from the start date.
+- Wagers are scored from the same counted minutes and Points as the Leaderboard, after the Daily Cap. "Total minutes" means Zone Minutes plus counted Weight Training. In a wager on workouts, only Workouts that earned 10 or more Points count.
+- [betfinal] A wager is decided two full days after it ends, to allow for late entries. A wager that runs to the last day of the Contest Period is decided after ${long(r.disputesClose)}. A decided wager does not change, even if a Workout is later added, corrected or Voided.
+- If the two are level after any head start, the wager is a tie and nobody wins tokens.
+- An accepted wager can be cancelled if both people agree before it is decided. Being behind is not a reason the other person has to accept.
+- The Organizer may cancel any wager, except that the Organizer may not cancel their own to avoid losing. Disputes about the Organizer's own wagers follow {{conflict}}.
 
 # Disputes
 - [dispute] Any Participant may dispute a Workout, a set of heart rates or a decision by raising it with the Organizer, in the Group Chat or privately. A dispute must say which Workout or matter it is about and what is wrong with it. "This feels off" is a feeling.
@@ -252,7 +252,7 @@ export function termsText(r) {
 - Participants may not probe, overload, scrape or attack the Site, or try to open anyone else's private page.
 
 # Privacy
-- The Site stores each Participant's name, maximum and resting heart rate, acceptance of these Terms, and, for each Workout, its type, title, time, length and the number of seconds spent at each heart rate. It also stores bets, any screenshots attached, and a short log of recent RunGap uploads for fixing problems.
+- The Site stores each Participant's name, maximum and resting heart rate, acceptance of these Terms, and, for each Workout, its type, title, time, length and the number of seconds spent at each heart rate. It also stores wagers, any screenshots attached, and a short log of recent RunGap uploads for fixing problems.
 - The Site does not store location, routes or a minute-by-minute heart rate trace. Files sent by RunGap or uploaded may contain a route. The Site ignores it and does not keep the file.
 - Every Participant can see everyone's names, zone cutoffs, Workouts and their times, and attached screenshots, including test Workouts. People who have not joined cannot. Participants should crop screenshots accordingly.
 - The Organizer can also see maximum and resting heart rates and Workout titles, and can download all Workouts as a backup.

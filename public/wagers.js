@@ -27,9 +27,9 @@ const row = (b, title, line, ...more) => el("li", {},
 function pending() {
   const mine = (b) => [b.from.id, b.to.id].includes(data.me), item = (title, line, ...buttons) => el("li", {}, el("strong", {}, title), line, el("div", { class: "acts" }, buttons));
   return [
-    ...data.waiting.map((b) => item(`${b.from.name} bets you ${tokens(b.amount)}`, el("span", { class: "quiet" }, deal(b)), button("Accept", b.id, "accept"), button("Decline", b.id, "decline"))),
-    ...data.open.filter((b) => mine(b) && b.cancelBy && b.cancelBy !== data.me).map((b) => item(`${(b.cancelBy === b.from.id ? b.from : b.to).name} wants to cancel your bet`, el("span", { class: "quiet" }, `${tokens(b.amount)}. ${deal(b)}`), button("Agree", b.id, "cancel"), button("Keep it", b.id, "keep"))),
-    ...data.sent.map((b) => item(`You bet ${b.to.name} ${tokens(b.amount)}`, el("span", { class: "quiet" }, deal(b)),
+    ...data.waiting.map((b) => item(`${b.from.name} wagers you ${tokens(b.amount)}`, el("span", { class: "quiet" }, deal(b)), button("Accept", b.id, "accept"), button("Decline", b.id, "decline"))),
+    ...data.open.filter((b) => mine(b) && b.cancelBy && b.cancelBy !== data.me).map((b) => item(`${(b.cancelBy === b.from.id ? b.from : b.to).name} wants to cancel your wager`, el("span", { class: "quiet" }, `${tokens(b.amount)}. ${deal(b)}`), button("Agree", b.id, "cancel"), button("Keep it", b.id, "keep"))),
+    ...data.sent.map((b) => item(`You wagered ${b.to.name} ${tokens(b.amount)}`, el("span", { class: "quiet" }, deal(b)),
       ...(b.status === "declined" ? [el("span", {}, "Declined")] : [el("span", { class: "quiet" }, "Waiting for an answer"), button("Take it back", b.id, "cancel")]))),
   ];
 }
@@ -39,7 +39,7 @@ function active(b) {
   return row(b, names(b, b.ahead), sub(b.metric, started && score(b), when),
     started && el("div", { class: "score" }, side(b.from, b.ahead === 1), side(b.to, b.ahead === 2, b.head)),
     el("p", {}, deal(b)), today > b.end && el("p", {}, "Late workouts still count until it’s final."),
-    [b.from.id, b.to.id].includes(data.me) && (!b.cancelBy ? button("Cancel bet", b.id, "cancel", "Ask to cancel? The other person has to agree.")
+    [b.from.id, b.to.id].includes(data.me) && (!b.cancelBy ? button("Cancel wager", b.id, "cancel", "Ask to cancel? The other person has to agree.")
       : b.cancelBy === data.me && el("div", { class: "acts" }, el("span", {}, "You asked to cancel."), button("Never mind", b.id, "keep"))));
 }
 function finished(b) {

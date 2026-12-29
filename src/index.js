@@ -427,12 +427,12 @@ const routes = {
   "POST /api/bets": async (req, env) => {
     const me = await requirePlayer(req, env), b = await readJson(req);
     const to = await env.DB.prepare("SELECT id FROM players WHERE id=?").bind(Number(b.to) || 0).first();
-    if (!to || to.id === me.id) throw new Problem(400, "Pick someone to bet.");
-    if (!Object.hasOwn(METRICS, b.metric)) throw new Problem(400, "Pick what you’re betting on.");
-    if (!Object.hasOwn(LENGTHS, b.length)) throw new Problem(400, "Pick how long the bet lasts.");
+    if (!to || to.id === me.id) throw new Problem(400, "Pick someone to wager against.");
+    if (!Object.hasOwn(METRICS, b.metric)) throw new Problem(400, "Pick what you’re wagering on.");
+    if (!Object.hasOwn(LENGTHS, b.length)) throw new Problem(400, "Pick how long the wager lasts.");
     const start = String(b.start || "");
     if (!/^\d{4}-\d\d-\d\d$/.test(start) || Number.isNaN(Date.parse(start))) throw new Problem(400, "Pick a start date.");
-    if (start <= today()) throw new Problem(400, "Bets start tomorrow at the earliest, so nobody bets on a workout they already did.");
+    if (start <= today()) throw new Problem(400, "Wagers start tomorrow at the earliest, so nobody wagers on a workout they already did.");
     if (start < RULES.start || start > RULES.end) throw new Problem(400, "Pick a start date during the contest.");
     const end = endOf(start, b.length);
     if (end > RULES.end) throw new Problem(400, `There isn’t a full week left from there. Pick Rest of the month instead.`);
@@ -450,17 +450,17 @@ const routes = {
   "POST /api/bets/answer": async (req, env) => {
     const me = await requirePlayer(req, env), { id, answer } = await readJson(req);
     const b = await env.DB.prepare("SELECT * FROM bets WHERE id=? AND (from_id=? OR to_id=?)").bind(Number(id) || 0, me.id, me.id).first();
-    if (!b) throw new Problem(404, "That bet isn’t there anymore.");
+    if (!b) throw new Problem(404, "That wager isn’t there anymore.");
     const change = (set, was) => env.DB.prepare(`UPDATE bets SET ${set} WHERE id=? AND status='${was}'`);
-    if (b.status === "offered" && b.start_date <= today()) throw new Problem(409, "Too late. That bet would have started already.");
+    if (b.status === "offered" && b.start_date <= today()) throw new Problem(409, "Too late. That wager would have started already.");
     if (b.status === "offered" && b.to_id === me.id && ["accept", "decline"].includes(answer)) await change(answer === "accept" ? "status='accepted'" : "status='declined'", "offered").bind(b.id).run();
     else if (b.status === "offered" && b.from_id === me.id && answer === "cancel") await change("status='cancelled'", "offered").bind(b.id).run();
     else if (b.status === "accepted" && ["cancel", "keep"].includes(answer)) {
-      if (today() >= finalOn(b.end_date)) throw new Problem(409, "That bet is already decided.");
+      if (today() >= finalOn(b.end_date)) throw new Problem(409, "That wager is already decided.");
       if (answer === "keep") await change("cancel_by=NULL", "accepted").bind(b.id).run();
       else if (b.cancel_by && b.cancel_by !== me.id) await change("status='cancelled'", "accepted").bind(b.id).run();
       else await change("cancel_by=?", "accepted").bind(me.id, b.id).run();
-    } else throw new Problem(409, "That bet has changed. Refresh and look again.");
+    } else throw new Problem(409, "That wager has changed. Refresh and look again.");
     return json({ ok: true });
   },
 
