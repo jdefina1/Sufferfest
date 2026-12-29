@@ -8,7 +8,7 @@ The site has eight pages: **Leaderboard** (`/`), everyone ranked by points with 
 
 You only need a browser and a free Cloudflare account.
 
-1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to **Workers & Pages**, create an application, and import this GitHub repository. Keep the name `sufferfest` and the deploy command `npx wrangler deploy`. The first deploy creates the database, and the site creates its own tables.
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to **Workers & Pages**, create an application, and import this GitHub repository. Keep the name `sufferfest` and the deploy command `npx wrangler deploy`. For your own copy, first make a database and put its id in `wrangler.jsonc`, as the note there says.
 2. Open the new Worker, then **Settings, Variables and Secrets**, and add two secrets:
    - `JOIN_CODE`: the invite code friends use to join
    - `ADMIN_KEY`: a long random password, only for you

@@ -3,9 +3,10 @@
   "main": "src/index.js",
   "compatibility_date": "2026-10-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  // No id needed: Cloudflare creates the database on the first deploy and keeps it linked.
-  // The app creates its own tables the first time it runs.
-  "d1_databases": [{ "binding": "DB", "database_name": "sufferfest" }],
+  // In western North America, near everyone playing. Left to itself, Cloudflare put the first one in Europe and every tap crossed an ocean.
+  // The id isn't a secret, but it only works in this account. For your own copy, make a database with
+  // "npx wrangler d1 create sufferfest --location wnam" and put its id here. The app creates its own tables.
+  "d1_databases": [{ "binding": "DB", "database_name": "sufferfest-west", "database_id": "a2aa0617-1d9c-44da-a226-40e7b1cfe853" }],
   // Settles wagers: midnight Pacific every night (08:00 UTC in winter), and 5 PM on January 31, when it all closes
   "triggers": { "crons": ["0 8 * * *", "0 1 1 2 *"] }
 }
