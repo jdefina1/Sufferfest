@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#080a0f">
+<title>Profile, SUFFERFEST 2027</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23080a0f'/%3E%3Crect x='6' y='18' width='5' height='8' rx='1.5' fill='%231d56c9'/%3E%3Crect x='13.5' y='12' width='5' height='14' rx='1.5' fill='%233d9bff'/%3E%3Crect x='21' y='6' width='5' height='20' rx='1.5' fill='%23bfe3ff'/%3E%3C/svg%3E">
+<script src="/gate.js"></script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top small"><h1><a href="/">SUFFERFEST 2027</a></h1></header>
+<nav class="tabs" aria-label="Pages"><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Leaderboard</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Log</span></a><a href="/wagers"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9.1" stroke-width="1.6"/><circle cx="12" cy="12" r="7.2" stroke-width="3" stroke-dasharray="3.77 3.77" stroke-dashoffset="1.885"/><circle cx="12" cy="12" r="4.4" stroke-width="1.4"/></g></svg><span>Wager</span></a><a href="/info"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.4 4h3.2v3.2h-3.2zM10.4 9.6h3.2V20h-3.2z"/></svg><span>Info</span></a><a href="/profile" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20c0-3.9 3.2-6.2 7.5-6.2s7.5 2.3 7.5 6.2z"/></svg><span>Profile</span></a></nav>
+<main><p id="problem" class="msg bad" role="alert" hidden></p><div id="app" hidden>
+  <h2>Profile</h2>
+  <div class="me"><span id="photo"></span><div>
+    <label class="btn plain small" for="pick" id="picklabel">Add a photo</label><input type="file" id="pick" class="sr" accept="image/*">
+    <button class="textbtn" id="nophoto">Remove</button>
+    <p class="msg" id="photomsg" role="status"></p></div></div>
+  <form id="about">
+    <label for="name">Name</label><input id="name" required maxlength="24" autocomplete="nickname">
+    <label for="goal">Goal for January <small>Everyone can see it on the leaderboard</small></label><textarea id="goal" rows="2" maxlength="140"></textarea>
+    <button class="btn">Save</button><p class="msg" id="aboutmsg" role="status"></p>
+  </form>
+  <details class="card" id="heart"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4l2.5-6 4.5 12 2.5-6H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>My heart rate</strong><span class="quiet" id="heartsub"></span></span></summary><div>
+    <div class="pair stats"><div><span class="quiet">Moderate (zone 2)</span><strong id="z2"></strong></div><div><span class="quiet">Hard (zone 3+)</span><strong id="z3"></strong></div></div>
+    <form id="hr" hidden><div class="pair"><div><label for="hr_rest">Resting</label><input id="hr_rest" type="number" min="30" max="100" required></div><div><label for="hr_max">Max</label><input id="hr_max" type="number" min="120" max="230" required></div></div><button class="btn plain">Save</button><p class="msg" id="hrmsg" role="status"></p></form>
+    <label for="watch">Watch</label><select id="watch"><option value="apple">Apple Watch</option><option value="garmin">Garmin</option></select>
+    <p class="quiet"><a href="/info#heart">Find your heart rates</a></p>
+  </div></details>
+  <details class="card" id="login"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>My login link</strong><span class="quiet">For logging in on another device</span></span></summary><div>
+    <label for="link" class="sr">Login link</label><div class="copyrow"><input id="link" readonly><button class="btn copy" id="copylink">Copy</button></div>
+    <p class="quiet">Anyone with this link can log in as you.</p>
+    <button class="btn plain" id="send">Send it to myself</button>
+  </div></details>
+  <p class="acts foot"><button class="textbtn" id="logout">Log out</button></p>
+</div></main>
+<script type="module" src="/profile.js"></script>
+</body>
+</html>

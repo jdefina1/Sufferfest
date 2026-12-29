@@ -2,7 +2,7 @@
 
 A live leaderboard for a month of working out with friends. Everyone needs an Apple Watch or a Garmin. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
 
-The site has four pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; and **Add** (`/add`), where each friend syncs or enters workouts; and **Info** (`/info`), with how it works and the full terms.
+The site has six pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Feed** (`/feed`), every workout grouped by day; **Log** (`/log`), where each friend syncs or enters workouts; **Wager** (`/wagers`); **Profile** (`/profile`), with their photo, name, goal, heart rates and login link; and **Info** (`/info`), with how it works and the full terms.
 
 ## Put it online
 
@@ -20,7 +20,7 @@ Invite friends with `https://YOUR-SITE/join?code=YOUR-INVITE-CODE`. The organize
 
 ## Test before January 1
 
-Join, set up RunGap from the Add page, and share two recent workouts to Webhook: **one run and one weight session**. On the Add page, check that:
+Join, set up RunGap from the Log page, and share two recent workouts to Webhook: **one run and one weight session**. In the feed, tap **My workouts** and check that:
 
 - both show up, and the lift says "Weight training"
 - the run's zone minutes roughly match your watch
@@ -63,7 +63,7 @@ Open anyone's row on the leaderboard, or scroll the feed, to see every workout. 
 
 ## What is stored
 
-Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach, and wagers. Never GPS or a full heart rate trace. Only people who have joined can see names, zone cutoffs, workouts and attached screenshots. The server checks the login on every request. The Join and Info pages are public. Personal links are logins, and only a hash of each is kept.
+Names, max and resting heart rate, and for each workout its type, title, time, and seconds at each heart rate. Screenshots people attach, profile photos and goals, and wagers. Never GPS or a full heart rate trace. Only people who have joined can see names, zone cutoffs, workouts and attached screenshots. The server checks the login on every request. The Join and Info pages are public. Personal links are logins. They are kept so the organizer can resend one, so anyone with `ADMIN_KEY` can log in as any player.
 
 ## Which Cloudflare plan
 

@@ -417,3 +417,37 @@ test("a manual entry shows exactly what was changed after the AI read it", async
   assert.ok(!(await note({}, { ...read, z3: "<b>x</b>" })).includes("<b>"));
   Date.now = was;
 });
+test("people can change their name, goal and photo, and everyone who joined sees them", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } })).token;
+  const token = await join("Pat"), other = await join("Quinn"), row = async (name) => {
+    let b;
+    do b = await call("/api/board", { token: other }); while (b.catchingUp); // it scores a few people at a time
+    return b.players.find((p) => p.name === name);
+  };
+  await call("/api/manual", { token, body: { kind: "run", date: "2027-01-19", start: "07:00", minutes: 30, z2: 0, z3: 30, start_ts: at("2027-01-19T07:00:00-08:00") } });
+  assert.equal((await row("Pat")).photo, null);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]);
+  assert.equal((await call("/api/photo", { token, body: { photo: jpeg.toString("base64") } })).status, 200);
+  assert.equal((await call("/api/profile", { token, body: { name: "  Patty ", goal: " Run 50 miles " } })).status, 200);
+  const p = await row("Patty");
+  assert.deepEqual([p.goal, p.total], ["Run 50 miles", 60]); // the photo is still there, and so are the points
+  assert.match(p.photo, /^[0-9a-f]{32}$/);
+  assert.equal((await call("/api/feed", { token: other })).days.flatMap((d) => d.workouts).find((w) => w.name === "Patty").photo, p.photo);
+  const get = (headers) => worker.fetch(new Request("https://x.test/api/photo?id=" + p.photo, { headers }), env);
+  const res = await get({ Authorization: "Bearer " + other });
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), jpeg);
+  assert.equal((await get({})).status, 401);
+  assert.equal((await call("/api/profile", { token, body: { name: "quinn" } })).status, 409);
+  assert.equal((await row("Patty")).goal, "Run 50 miles");
+  assert.equal((await call("/api/profile", { token, body: { name: " " } })).status, 400);
+  assert.equal((await call("/api/photo", { token, body: { photo: "aGVsbG8=" } })).status, 400);
+  assert.equal((await call("/api/photo", { token, body: { photo: Buffer.concat([jpeg, Buffer.alloc(200 * 1024)]).toString("base64") } })).status, 400);
+  assert.equal((await call("/api/profile", { body: { name: "Nobody" } })).status, 401);
+  assert.equal((await call("/api/photo", { token, body: { photo: null } })).status, 200);
+  await call("/api/profile", { token, body: { name: "Patty", goal: "" } });
+  assert.deepEqual([(await row("Patty")).photo, (await row("Patty")).goal], [null, null]);
+  await call("/api/admin", { token: "admin", body: { action: "remove", id: p.id } });
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM profiles WHERE player_id=?").get(p.id).n, 0);
+  Date.now = was;
+});

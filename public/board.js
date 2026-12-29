@@ -1,4 +1,4 @@
-import { $, api, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, workoutItem, zoneText } from "./common.js";
+import { $, api, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, workoutItem, zoneText } from "./common.js";
 import { MEANING, badge, badges } from "./badges.js";
 
 let data, open = null, focus = null, view = "month";
@@ -42,6 +42,7 @@ function detail(p, r, earned) {
   const parts = [`${fmt(p.z3)} min hard`, `${fmt(p.z2)} moderate`];
   if (r.flatStrength) parts.push(`${fmt(p.strength)} lifting`);
   return el("div", { class: "detail", id: "d" + p.id },
+    p.goal && el("p", { class: "goal" }, el("span", { class: "quiet" }, "January goal"), p.goal),
     earned.length > 0 && el("div", { class: "earned" }, earned.map((b) => badge(b, true))),
     el("p", {}, parts.join(", ")),
     el("p", { class: "quiet" }, `${zoneText(p.thresholds.zone2, p.thresholds.zone3)} ${ago(p.updated)}`),
@@ -75,6 +76,7 @@ function drawBoard() {
     return el("li", {},
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); if (!isOpen) loadWorkouts(p.id); } },
         el("span", { class: "rank num" }, p.total ? place : "–"),
+        avatar(p),
         el("span", { class: "name" }, p.name, ((t && view !== "today") || p.manualCount) ? el("small", {}, [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ")) : null,
           earned.get(p.id).length > 0 && el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))),
         el("span", { class: "total" }, fmt(p.total)), strip),

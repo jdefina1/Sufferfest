@@ -1,0 +1,45 @@
+import { $, api, avatar, copy, loginLink, logOut, niceDate, say, sendLink, squarePhoto, token } from "./common.js";
+const auth = token();
+let data;
+const changed = (id) => $(id).value !== $(id).dataset.saved;
+/** Fills a box with what's saved, unless they are in the middle of changing it. */
+function fill(id, value) { if ($(id).dataset.saved === undefined || !changed(id)) $(id).value = value; $(id).dataset.saved = value; }
+
+function draw() {
+  const { player: p, thresholds: t, rules: r } = data;
+  $("#photo").replaceChildren(avatar(p));
+  $("#picklabel").textContent = p.photo ? "Change photo" : "Add a photo"; $("#nophoto").hidden = !p.photo;
+  fill("#name", p.name); fill("#goal", p.goal || "");
+  $("#z2").textContent = `${t.zone2} to ${t.zone3 - 1} bpm`; $("#z3").textContent = `${t.zone3}+ bpm`;
+  $("#heartsub").textContent = `Resting ${p.hr_rest}, max ${p.hr_max}${data.canEditHeartRates ? `. Locks ${niceDate(r.start, { month: "long", day: "numeric" })}` : ""}`;
+  $("#hr").hidden = !data.canEditHeartRates;
+  fill("#hr_max", String(p.hr_max)); fill("#hr_rest", String(p.hr_rest));
+  $("#watch").value = p.watch;
+  $("#link").value = loginLink(auth);
+}
+async function load() {
+  try { data = await api("me", { auth }); draw(); $("#app").hidden = false; $("#problem").hidden = true; }
+  catch (e) { $("#problem").textContent = e.message; $("#problem").hidden = false; }
+}
+/** Saves something, says how it went, and shows what's now on record. */
+async function save(path, body, msg, done, ids = []) {
+  try { await api(path, { method: "POST", auth, body }); for (const id of ids) $(id).dataset.saved = $(id).value; say($(msg), done); await load(); }
+  catch (err) { say($(msg), err.message, true); }
+}
+$("#about").onsubmit = (e) => { e.preventDefault(); save("profile", { name: $("#name").value, goal: $("#goal").value }, "#aboutmsg", "Saved.", ["#name", "#goal"]); };
+$("#hr").onsubmit = (e) => { e.preventDefault(); save("me", { hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value }, "#hrmsg", "Saved.", ["#hr_max", "#hr_rest"]); };
+$("#watch").onchange = (e) => save("watch", { watch: e.target.value }, "#hrmsg", "Saved.");
+$("#pick").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  say($("#photomsg"), "Saving");
+  try { await save("photo", { photo: await squarePhoto(file) }, "#photomsg", ""); }
+  catch (err) { say($("#photomsg"), err.message, true); }
+  e.target.value = "";
+};
+$("#nophoto").onclick = () => confirm("Remove your photo?") && save("photo", { photo: null }, "#photomsg", "");
+$("#copylink").onclick = (e) => copy($("#link").value, e.target);
+$("#send").onclick = (e) => sendLink(auth, e.target);
+$("#logout").onclick = () => confirm("Log out? You’ll need your link to get back in.") && logOut();
+document.addEventListener("visibilitychange", () => !document.hidden && load());
+load();

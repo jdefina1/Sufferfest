@@ -1,3 +1,4 @@
-/me /add 302
+/add /log 302
+/me /profile 302
 /bets /wagers
 /wager /wagers

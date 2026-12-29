@@ -1,4 +1,4 @@
-import { $, api, copy, el, plural, say, viewAs, workoutItem } from "./common.js";
+import { $, api, copy, el, loginLink, plural, say, viewAs, workoutItem } from "./common.js";
 let auth, open = null;
 const act = (body) => api("admin", { method: "POST", auth, body });
 const run = (f) => async () => { try { await f(); } catch (e) { say($("#msg"), e.message, true); } };
@@ -20,10 +20,10 @@ async function load() {
       button("Heart rates", async () => {
         const v = prompt(`${p.name}: max and resting heart rate, separated by a space`, `${p.hr_max} ${p.hr_rest}`); if (!v) return;
         const [hr_max, hr_rest] = v.trim().split(/[\s,/]+/); await act({ action: "heart", id: p.id, hr_max, hr_rest }); await load(); }),
-      p.token && el("button", { class: "textbtn", onclick: (e) => copy(`${location.origin}/add#${p.token}`, e.target) }, "Copy login link"),
+      p.token && el("button", { class: "textbtn", onclick: (e) => copy(loginLink(p.token), e.target) }, "Copy login link"),
       button("New link", async () => {
         if (!confirm(`Make a new link for ${p.name}? The old link and their RunGap setup stop working until they set it up again.`)) return;
-        const { token } = await act({ action: "link", id: p.id }); prompt(`Send this to ${p.name}:`, `${location.origin}/add#${token}`); }),
+        const { token } = await act({ action: "link", id: p.id }); prompt(`Send this to ${p.name}:`, loginLink(token)); }),
       button(p.wagerBan ? "Allow wagers" : "Ban from wagers", async () => {
         if (!p.wagerBan && !confirm(`Ban ${p.name} from wagers? This also cancels all their pending and active wagers.`)) return;
         await act({ action: "ban", id: p.id, on: !p.wagerBan }); await load(); }),

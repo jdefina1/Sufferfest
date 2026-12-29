@@ -38,7 +38,7 @@ export function termsText(r) {
 - "Contest Time" means the time in the ${r.timezone} time zone, whatever a Participant's own clock, phone or mood says.
 - "Workout" means one recording of Eligible Activity with a start and an end, or one Manual Entry.
 - "Synced Workout" means a Workout that reaches the Site as data from a device or app, by any route other than a Manual Entry.
-- "Manual Entry" means a Workout added by filling in the form on the Add page, whether the numbers came from an AI, a screenshot, or a Participant's own reading.
+- "Manual Entry" means a Workout added by filling in the form on the Log page, whether the numbers came from an AI, a screenshot, or a Participant's own reading.
 - "Zone 2" and "Zone 3+" have the meanings given in {{zones}}. The Site also calls Zone 2 "Moderate" and Zone 3+ "Hard". They are the same thing. "Zone 3+" includes every intensity above Zone 3. There is no bonus for Zone 4, Zone 5, or seeing stars.
 - "Zone Minutes" means minutes in Zone 2 or Zone 3+.
 - "Weight Training" has the meaning given in {{lifting}}.
@@ -54,7 +54,7 @@ export function termsText(r) {
 - One person, one entry. Nobody may hold two entries, share an entry, or compete as a team, a couple, or a dog.
 - A Participant must be an adult, or have a parent or guardian's permission and the Organizer's agreement.
 - [watch] Each Participant needs an Apple Watch or a Garmin that measures heart rate. No other device qualifies, and borrowing one for the month is fine.
-- Each Participant needs a name on the Leaderboard by which the others can recognize them. The Organizer may require a different name if it is misleading, offensive, or impersonates another Participant.
+- Each Participant needs a name on the Leaderboard by which the others can recognize them. The Organizer may require a different name if it is misleading, offensive, or impersonates another Participant. The same goes for profile photos and goals.
 - [late] A person may join after the Contest Period starts. Workouts from earlier in the Contest Period count if they are Eligible Activity and can be synced or evidenced like anyone else's. There is no head start, handicap, prorating or sympathy adjustment for joining late.
 - Nobody may join after the entry deadline in {{deadline}}.
 - A personal link is a login. Without it, nothing on the Site can be seen except the Join and Info pages. A Participant is responsible for what is done with it. If it leaks, the Participant must tell the Organizer, who can replace it. Replacing it also disconnects RunGap and any Apple Shortcut until they are set up again.
@@ -191,7 +191,7 @@ export function termsText(r) {
 - Workouts may be added at any time during the Contest Period, in any order, and as late as the entry deadline. There is no penalty for being late within it.
 - [deadline] The entry deadline is ${close}, in Contest Time. A Workout must be finished and posted to the Site before then to count. What matters is when it reaches the Site. A Workout finished an hour before that arrives a minute after does not count.
 - At the entry deadline the Site stops accepting new Workouts, removals and type changes from Participants, by every route. This applies to the Leaderboard and to wagers alike.
-- A sync that failed, a phone that died, an app that did not open, or a subscription that lapsed does not extend the deadline. Figure it out by then. A Participant should check the Add page well before it passes and use a Manual Entry if anything is missing.
+- A sync that failed, a phone that died, an app that did not open, or a subscription that lapsed does not extend the deadline. Figure it out by then. A Participant should check the Log page well before it passes and use a Manual Entry if anything is missing.
 - The deadline is extended only if the Site itself was down for more than an hour in the final 6. The Organizer then sets a new time that evening, for everyone, in the Group Chat.
 - [disputedeadline] The dispute deadline is when the Organizer announces the final results, which is expected to be that same evening. The Organizer will ask for any last disputes before doing so.
 - Standings are provisional until then. Taking a victory lap before the announcement is at the Participant's own risk.
@@ -302,9 +302,9 @@ ${r.wagerWeeks.map(([a, b], i) => `  * Week ${i + 1}: from 12:00 AM on ${long(a)
 - Participants may not probe, overload, scrape or attack the Site, or try to open anyone else's private page.
 
 # Privacy
-- The Site stores each Participant's name, maximum and resting heart rate, acceptance of these Terms, and, for each Workout, its type, title, time, length and the number of seconds spent at each heart rate. It also stores wagers, any screenshots attached, and a short log of recent RunGap uploads for fixing problems.
+- The Site stores each Participant's name, maximum and resting heart rate, acceptance of these Terms, and, for each Workout, its type, title, time, length and the number of seconds spent at each heart rate. It also stores wagers, any profile photo and goal, any screenshots attached, and a short log of recent RunGap uploads for fixing problems.
 - The Site does not store location, routes or a minute-by-minute heart rate trace. Files sent by RunGap or uploaded may contain a route. The Site ignores it and does not keep the file.
-- Every Participant can see everyone's names, zone cutoffs, Workouts and their times, and attached screenshots, including test Workouts. People who have not joined cannot. Participants should crop screenshots accordingly.
+- Every Participant can see everyone's names, profile photos, goals, zone cutoffs, Workouts and their times, and attached screenshots, including test Workouts. People who have not joined cannot. Participants should crop screenshots accordingly.
 - The Organizer can also see maximum and resting heart rates, Workout titles and each Participant's personal link, which is kept so it can be sent again if lost, and can download all Workouts as a backup.
 - Participants should not share others' information from the Site outside the group without asking.
 - A screenshot pasted into an AI app is handled under that app's own terms. Nobody is required to use one.
