@@ -61,14 +61,15 @@ function drawBoard() {
       const manual = p.days[d]?.manual;
       return el("i", { class: [manual && "hand", d > r.today ? "future" : pts ? "l" + level(pts) : "", new Date(d + "T12:00:00Z").getUTCDay() === 1 && "mon"].filter(Boolean).join(" ") || null, title: d > r.today ? null : `${niceDate(d)}: ${plural(pts, "point")}${manual ? ", includes a manual entry" : ""}` });
     }));
+    const note = [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ");
     const isOpen = open === p.id;
     return el("li", {},
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); } },
         el("span", { class: "rank num" }, p.total ? place : "–"),
         avatar(p),
-        el("span", { class: "name" }, p.name, ((t && view !== "today") || p.manualCount) ? el("small", {}, [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ")) : null,
-          earned.get(p.id).length > 0 && el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))),
-        el("span", { class: "total" }, fmt(p.total)), strip),
+        el("span", { class: "name" }, p.name),
+        el("span", { class: "total" }, fmt(p.total)),
+        (note || earned.get(p.id).length > 0) && el("span", { class: "under" }, el("small", {}, note), el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))), strip),
       isOpen && detail(p, r, earned.get(p.id)));
   }));
   if (!players.length) list.append(el("li", {}, el("p", {}, "Nobody here yet.")));
