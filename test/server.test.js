@@ -472,9 +472,12 @@ test("stats belong to whoever is asking, and nobody else gets heart rate totals"
   const una = await join("Una"), vic = await join("Vic");
   await send((await call("/api/me", { token: una })).rungap, makeFit({ start: at("2027-01-19T07:00:00-08:00"), seconds: 1800, bpm: 160 }));
   for (const token of [null, "nope"]) assert.equal((await call("/api/stats", { token })).status, 401);
-  const organizer = await call("/api/stats", { token: "admin" });
-  assert.deepEqual(Object.keys(organizer), ["status", "error"]);
-  assert.equal(organizer.status, 403); // a 401 would log the organizer out
+  for (const path of ["/api/stats", "/api/me"]) {
+    const organizer = await call(path, { token: "admin" });
+    assert.deepEqual(Object.keys(organizer), ["status", "error"], path);
+    assert.equal(organizer.status, 403, path); // a 401 would log the organizer out
+    assert.equal((await call(path, { token: "nope" })).status, 401, path);
+  }
   const id = (await call("/api/board", { token: una })).me;
   const a = await call("/api/stats", { token: una }), b = await call("/api/stats?id=" + id, { token: vic });
   assert.deepEqual([a.status, a.state, a.chase.total, a.workouts], [200, "live", 60, 1]);
