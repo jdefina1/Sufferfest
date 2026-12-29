@@ -63,7 +63,7 @@ footer { margin-top: 2.5rem; padding-bottom: 1.5rem; }
 .hand { clip-path: polygon(0 0, calc(100% - .4rem) 0, 100% .4rem, 100% 100%, 0 100%); }
 .key { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; margin: 1rem 0 0; font-size: .82rem; color: var(--dim); }
 .key span { display: inline-flex; align-items: center; gap: .4rem; } .key i { flex: none; width: .85rem; height: .85rem; }
-.detail { padding: 0 0 1.25rem; font-size: .93rem; } .detail p { margin: .1rem 0 .5rem; } .detail .log { margin: .75rem 0 0; }
+.detail { padding: 0 0 1.25rem; font-size: .93rem; } .detail p { margin: .1rem 0 .5rem; }
 
 /* Race chart */
 .race { position: relative; margin-top: 1rem; touch-action: pan-y; }

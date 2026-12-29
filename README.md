@@ -35,7 +35,7 @@ All in `src/rules.js`. Change a number, push, and the whole month re-scores.
 - Zone 2: 1 point a minute. Zone 3 and up: 2 points. Each minute scores on its average heart rate.
 - Zones start at 60% and 70% of the gap between resting and max heart rate.
 - Up to 2 hours a day count on weekdays, 4 on weekends. Zone 3+ counts first, then zone 2, then weight training. Within each, the day's earlier workouts count first.
-- Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout to see the math.
+- Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout in the feed to see the math.
 - Weight training: 1 point a minute at any heart rate, 30 minutes a day at most. Those minutes count toward the daily cap.
 
 The terms live in `public/terms.js` and take their numbers from `src/rules.js`. They assume `flatStrength` is on. Joining requires accepting them, and `/admin` shows who accepted which version and when. After `closesAt`, the site refuses new workouts and changes; you can still void and correct.
@@ -59,7 +59,7 @@ Two people can wager each other any number of tokens on `/wagers`: head to head,
 
 ## Settling disputes
 
-Open anyone's row on the leaderboard, or scroll the feed, to see every workout. Manual ones show whether AI read them, how confident it was, exactly what was changed afterward ("hard minutes 45 → 47"), when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
+Scroll the feed to see every workout. Manual ones show whether AI read them, how confident it was, exactly what was changed afterward ("hard minutes 45 → 47"), when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
 
 ## What is stored
 

@@ -1,4 +1,4 @@
-import { $, api, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, workoutItem, zoneText } from "./common.js";
+import { $, api, avatar, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, zoneText } from "./common.js";
 import { MEANING, badge, badges } from "./badges.js";
 
 let data, open = null, focus = null, view = "month";
@@ -30,25 +30,14 @@ function ago(ts) {
   return "Updated " + (m < 2 ? "just now" : m < 60 ? `${m} minutes ago` : m < 2880 ? plural(Math.round(m / 60), "hour") + " ago" : plural(Math.round(m / 1440), "day") + " ago");
 }
 
-const loaded = new Map(); // player id -> their workouts
-async function loadWorkouts(id) {
-  try { loaded.set(id, (await api("player?id=" + id)).workouts); }
-  catch (e) { loaded.set(id, e.message); }
-  if (open === id) drawBoard();
-}
-
 function detail(p, r, earned) {
-  const list = loaded.get(p.id);
   const parts = [`${fmt(p.z3)} min hard`, `${fmt(p.z2)} moderate`];
   if (r.flatStrength) parts.push(`${fmt(p.strength)} lifting`);
   return el("div", { class: "detail", id: "d" + p.id },
     p.goal && el("p", { class: "goal" }, el("span", { class: "quiet" }, "January goal"), p.goal),
     earned.length > 0 && el("div", { class: "earned" }, earned.map((b) => badge(b, true))),
     el("p", {}, parts.join(", ")),
-    el("p", { class: "quiet" }, `${zoneText(p.thresholds.zone2, p.thresholds.zone3)} ${ago(p.updated)}`),
-    typeof list === "string" ? el("p", { class: "msg bad" }, list)
-      : !list ? el("p", { class: "quiet" }, "")
-      : list.length ? el("ul", { class: "log" }, list.map((w) => workoutItem(w, r))) : null);
+    el("p", { class: "quiet" }, `${zoneText(p.thresholds.zone2, p.thresholds.zone3)} ${ago(p.updated)}`));
 }
 
 function drawBoard() {
@@ -74,7 +63,7 @@ function drawBoard() {
     }));
     const isOpen = open === p.id;
     return el("li", {},
-      el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); if (!isOpen) loadWorkouts(p.id); } },
+      el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); } },
         el("span", { class: "rank num" }, p.total ? place : "–"),
         avatar(p),
         el("span", { class: "name" }, p.name, ((t && view !== "today") || p.manualCount) ? el("small", {}, [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ")) : null,
@@ -141,7 +130,6 @@ async function load() {
     $("#problem").hidden = true;
     $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end && !isOver(r) ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
     drawBoard(); drawRace();
-    if (open) loadWorkouts(open);
     if (data.catchingUp) setTimeout(load, 700);
   } catch (e) {
     $("#problem").textContent = e.message; $("#problem").hidden = false;

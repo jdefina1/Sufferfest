@@ -33,7 +33,7 @@ export function termsText(r) {
 # Definitions
 - "Organizer" means the person running the Challenge, who holds the organizer key to the Site.
 - "Participant" means a person who has joined through the Site, accepted these Terms, and not withdrawn or been removed. The Organizer may also be a Participant.
-- "Site" means the Challenge website, including the Leaderboard, Feed, Add, Wager and Info pages.
+- "Site" means the Challenge website, including the Leaderboard, Feed, Log, Wager, Info and Profile pages.
 - "Contest Period" means ${long(r.start)} through ${long(r.end)}, both included, closing early on the last day under {{deadline}}.
 - "Contest Time" means the time in the ${r.timezone} time zone, whatever a Participant's own clock, phone or mood says.
 - "Workout" means one recording of Eligible Activity with a start and an end, or one Manual Entry.

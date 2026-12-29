@@ -98,7 +98,7 @@ function points(r) {
     el("h3", {}, "Weight training"),
     p(`Lifting earns 1 point a minute at any heart rate, for up to ${lift} minutes a day, rest between sets included. Those minutes also count toward the daily cap. Two lifts in a day share the ${lift} minutes.`),
     el("h3", {}, "It all adds up"),
-    p("Workouts add up to the day’s tile on the leaderboard, and the tiles add up to the total. Tap any workout to see its math. On the leaderboard, a brighter tile means more points, a clipped corner means the day includes a manual workout, and gaps separate the weeks."),
+    p("Workouts add up to the day’s tile on the leaderboard, and the tiles add up to the total. Tap any workout in the feed to see its math. On the leaderboard, a brighter tile means more points, a clipped corner means the day includes a manual workout, and gaps separate the weeks."),
     el("h3", {}, "Common questions"),
     ask("Why did a workout’s points go down?", p("You added a harder workout on the same day and went over the cap, so it took some of the minutes. Your day’s total didn’t go down.")),
     ask("I worked out past midnight. Which day is it?", p("The day you started. The whole workout counts for that day and its cap.")),
