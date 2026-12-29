@@ -228,6 +228,9 @@ export function termsText(r) {
 - Participants are responsible for following the law where they are. These Terms do not make anything legal that isn't.
 
 # How wagers work
+- A wager can be about the two people making it, or about any two Participants, such as one Participant wagering another that a third beats a fourth. The people being wagered on do not have to agree, are not part of the wager, and win or lose nothing.
+- [throw] Nobody may wager on themselves to lose, and the Site will not accept it. Doing badly on purpose to swing a wager, or asking someone else to, is unsporting and may be treated under {{ban}}.
+- If a person being wagered on leaves or is removed, the wager is cancelled and taken off the page, even if it was already decided.
 - A challenge is private to the two people until it is accepted. An accepted wager is public and cannot be changed. A challenge not accepted before the day it starts lapses. Nobody has to accept a wager, or explain why not.
 - A wager starts the day after it is offered at the earliest. "One week" means seven days from the start date.
 - Wagers are scored from the same counted minutes and Points as the Leaderboard, after the Daily Cap. "Total minutes" means Zone Minutes plus counted Weight Training. In a wager on workouts, only Workouts that earned 10 or more Points count.

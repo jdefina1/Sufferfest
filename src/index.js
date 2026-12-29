@@ -161,7 +161,8 @@ async function board(env) {
 
 const banned = (env, id) => env.DB.prepare("SELECT 1 FROM wager_bans WHERE player_id=?").bind(id).first();
 const BANNED = "The organizer has banned you from wagers. Ask them about it.";
-const BETS = "SELECT b.*, f.name AS from_name, t.name AS to_name FROM bets b JOIN players f ON f.id = b.from_id JOIN players t ON t.id = b.to_id";
+const BETS = `SELECT b.*, f.name AS from_name, t.name AS to_name, p.name AS pick_name, r.name AS rival_name FROM bets b
+  JOIN players f ON f.id = b.from_id JOIN players t ON t.id = b.to_id JOIN players p ON p.id = b.pick_id JOIN players r ON r.id = b.rival_id`;
 
 async function workoutsOf(env, player, monthOnly) {
   const { results } = await env.DB.prepare(
@@ -393,8 +394,8 @@ const routes = {
     const calls = [];
     for (const b of results) {
       if (b.status !== "accepted") continue;
-      b.from_score = tally(days.get(b.from_id), b.metric, b.start_date, b.end_date);
-      b.to_score = tally(days.get(b.to_id), b.metric, b.start_date, b.end_date);
+      b.from_score = tally(days.get(b.pick_id), b.metric, b.start_date, b.end_date);
+      b.to_score = tally(days.get(b.rival_id), b.metric, b.start_date, b.end_date);
       b.ahead = leader(b.from_score, b.to_score, b.head);
       if (day < finalOn(b.end_date) || catchingUp) continue;
       b.status = "done"; b.winner = b.ahead;
@@ -402,7 +403,8 @@ const routes = {
     }
     if (calls.length) await env.DB.batch(calls);
     const show = (b) => ({
-      id: b.id, from: { id: b.from_id, name: b.from_name, score: b.from_score }, to: { id: b.to_id, name: b.to_name, score: b.to_score },
+      id: b.id, from: { id: b.from_id, name: b.from_name, has: b.pick_name, score: b.from_score }, to: { id: b.to_id, name: b.to_name, has: b.rival_name, score: b.to_score },
+      others: b.pick_id !== b.from_id || b.rival_id !== b.to_id, // about somebody else
       metric: METRICS[b.metric].label, start: b.start_date, end: b.end_date, final: finalOn(b.end_date),
       amount: b.amount, head: b.head, status: b.status, ahead: b.ahead, winner: b.winner, cancelBy: b.cancel_by,
     });
@@ -411,7 +413,7 @@ const routes = {
     const done = results.filter((b) => b.status === "done");
     return json({
       rules: publicRules(), me: me?.id ?? null, banned: !!me && out.has(me.id), metrics: Object.fromEntries(Object.entries(METRICS).map(([k, m]) => [k, m.label])), lengths: LENGTHS,
-      people: players.filter((p) => !out.has(p.id)).map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
+      people: players.map((p) => ({ id: p.id, name: p.name, banned: out.has(p.id) })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
       waiting: results.filter((b) => b.status === "offered" && offer(b) && b.to_id === me.id).map(show),
       sent: results.filter((b) => ["offered", "declined"].includes(b.status) && offer(b) && b.from_id === me.id).map(show),
       open: results.filter((b) => b.status === "accepted").sort((a, b) => a.end_date.localeCompare(b.end_date)).map(show),
@@ -433,6 +435,11 @@ const routes = {
     const to = await env.DB.prepare("SELECT id FROM players WHERE id=?").bind(Number(b.to) || 0).first();
     if (!to || to.id === me.id) throw new Problem(400, "Pick someone to wager against.");
     if (await banned(env, to.id)) throw new Problem(400, "That person can’t take wagers right now.");
+    const pick = Number(b.pick || me.id), rival = Number(b.rival || to.id);
+    if (pick === rival) throw new Problem(400, "Pick two different people.");
+    if (pick === to.id || rival === me.id) throw new Problem(400, "Nobody can wager on themselves to lose. Swap the two people, or pick someone else.");
+    const real = await env.DB.prepare("SELECT COUNT(*) AS n FROM players WHERE id IN (?,?)").bind(pick, rival).first();
+    if (real.n !== 2) throw new Problem(400, "Pick two people in the contest.");
     if (!Object.hasOwn(METRICS, b.metric)) throw new Problem(400, "Pick what you’re wagering on.");
     if (!Object.hasOwn(LENGTHS, b.length)) throw new Problem(400, "Pick how long the wager lasts.");
     const start = String(b.start || "");
@@ -440,14 +447,14 @@ const routes = {
     if (start <= today()) throw new Problem(400, "Wagers start tomorrow at the earliest, so nobody wagers on a workout they already did.");
     if (start < RULES.start || start > RULES.end) throw new Problem(400, "Pick a start date during the contest.");
     const end = endOf(start, b.length);
-    if (end > RULES.end) throw new Problem(400, `There isn’t a full week left from there. Pick Rest of the month instead.`);
+    if (end > RULES.end) throw new Problem(400, `There isn’t a full week left from there. Pick Rest of month instead.`);
     const amount = Number(b.amount), head = Number(b.head || 0);
     if (!Number.isInteger(amount) || amount < 1 || amount > MAX_TOKENS) throw new Problem(400, "Enter a whole number of tokens, 1 or more.");
     if (!Number.isInteger(head) || head < 0 || head > 100000) throw new Problem(400, "Enter the head start as a whole number.");
     const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM bets WHERE from_id=? AND status='offered' AND start_date > ?").bind(me.id, today()).first();
     if (n >= 20) throw new Problem(429, "You have 20 challenges waiting for an answer. Take one back first.");
-    await env.DB.prepare("INSERT INTO bets (from_id, to_id, metric, start_date, end_date, amount, head, status, created_at) VALUES (?,?,?,?,?,?,?,'offered',?)")
-      .bind(me.id, to.id, b.metric, start, end, amount, head, now()).run();
+    await env.DB.prepare("INSERT INTO bets (from_id, to_id, pick_id, rival_id, metric, start_date, end_date, amount, head, status, created_at) VALUES (?,?,?,?,?,?,?,?,?,'offered',?)")
+      .bind(me.id, to.id, pick, rival, b.metric, start, end, amount, head, now()).run();
     return json({ ok: true });
   },
 
@@ -527,7 +534,7 @@ const routes = {
     }
     if (b.action === "remove") {
       await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
-        .concat(env.DB.prepare("DELETE FROM bets WHERE from_id=?1 OR to_id=?1").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
+        .concat(env.DB.prepare("DELETE FROM bets WHERE ?1 IN (from_id, to_id, pick_id, rival_id)").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }
     throw new Problem(400, "Unknown action.");

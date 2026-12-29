@@ -261,11 +261,36 @@ test("a wager ban cancels what's undecided and blocks new wagers until it's lift
   assert.equal((await call("/api/admin", { token: a, body: { action: "ban", id: eb, on: true } })).status, 401);
   await call("/api/admin", { token: "admin", body: { action: "ban", id: eb, on: true } });
   const seen = await call("/api/bets", { token: a });
-  assert.ok(!seen.open.some((x) => x.from.id === ea) && !seen.waiting.length && !seen.people.some((p) => p.id === eb));
+  assert.ok(!seen.open.some((x) => x.from.id === ea) && !seen.waiting.length && seen.people.find((p) => p.id === eb).banned);
   assert.equal((await bet(b, ea)).status, 403);
   assert.equal((await bet(a, eb)).status, 400);
   assert.equal((await call("/api/bets", { token: b })).banned, true);
   await call("/api/admin", { token: "admin", body: { action: "ban", id: eb, on: false } });
   assert.equal((await bet(b, ea)).status, 200);
+  Date.now = was;
+});
+test("a wager can be about two other people, but never on yourself to lose", async () => {
+  const was = Date.now, on = (iso) => { Date.now = () => Date.parse(iso); }; on("2027-01-11T20:00:00Z");
+  const who = {};
+  for (const name of ["Gus", "Hal", "Ivy", "Jan"]) { const { token } = await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } }); who[name] = { token, id: (await call("/api/bets", { token })).me }; }
+  const { Gus, Hal, Ivy, Jan } = who;
+  const send = (pick, rival) => call("/api/bets", { token: Gus.token, body: { to: Hal.id, pick: pick.id, rival: rival.id, metric: "points", length: "day", start: "2027-01-12", amount: 100 } });
+  for (const [p, r] of [[Ivy, Ivy], [Hal, Ivy], [Ivy, Gus], [Hal, Gus], [Ivy, { id: 9999 }]]) assert.equal((await send(p, r)).status, 400);
+  assert.equal((await send(Gus, Ivy)).status, 200); // backing yourself against someone else is fine
+  assert.equal((await send(Ivy, Jan)).status, 200);
+  const [b] = (await call("/api/bets", { token: Hal.token })).waiting;
+  assert.deepEqual([b.from.has, b.to.has, b.others], ["Ivy", "Jan", true]);
+  assert.equal((await call("/api/bets/answer", { token: Ivy.token, body: { id: b.id, answer: "accept" } })).status, 404);
+  await call("/api/bets/answer", { token: Hal.token, body: { id: b.id, answer: "accept" } });
+  on("2027-01-13T20:00:00Z");
+  const run = (p, z3) => call("/api/manual", { token: p.token, body: { kind: "run", date: "2027-01-12", start: "06:00", start_ts: at("2027-01-12T06:00:00-08:00"), minutes: 60, z2: 0, z3 } });
+  await run(Gus, 50); await run(Ivy, 10); await run(Jan, 20); // Gus's own points don't matter
+  on("2027-01-15T20:00:00Z");
+  const { ranking, done } = await call("/api/bets", { token: Jan.token });
+  const d = done.find((x) => x.id === b.id);
+  assert.deepEqual([d.winner, d.from.score, d.to.score], [2, 20, 40]);
+  assert.deepEqual(ranking.filter((p) => ["Gus", "Hal", "Ivy", "Jan"].includes(p.name)).map((p) => [p.name, p.net]), [["Hal", 100], ["Gus", -100]]);
+  await call("/api/admin", { token: "admin", body: { action: "remove", id: Ivy.id } });
+  assert.ok(!(await call("/api/bets", { token: Jan.token })).done.some((x) => x.id === b.id));
   Date.now = was;
 });

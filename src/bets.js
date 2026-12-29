@@ -9,7 +9,7 @@ export const METRICS = {
   minutes: { label: "Total minutes", of: (d) => d.z2 + d.z3 + d.strength },
   workouts: { label: `Workouts (${MIN_WORKOUT_POINTS}+ points)`, of: (d) => d.workouts },
 };
-export const LENGTHS = { day: "One day", week: "One week", month: "Rest of the month" };
+export const LENGTHS = { day: "One day", week: "One week", month: "Rest of month" };
 export const MAX_TOKENS = 1_000_000_000;
 
 export const plusDays = (date, n) => new Date(Date.parse(date + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -22,7 +22,7 @@ export function tally(days, metric, start, end) {
   for (const [date, d] of Object.entries(days || {})) if (date >= start && date <= end) sum += METRICS[metric].of(d) || 0;
   return sum;
 }
-/** 1 if the challenger is ahead, 2 if the other person is, 0 if level. The head start belongs to the person challenged. */
+/** 1 if the challenger is ahead, 2 if the other person is, 0 if level. The head start belongs to the challenged side. */
 export const leader = (a, b, head) => (a > b + head ? 1 : a < b + head ? 2 : 0);
 
 /** Tokens won and lost by each person, best first. */

@@ -27,10 +27,11 @@
 <dialog id="new" aria-labelledby="newtitle">
   <form id="form">
     <div class="headrow"><h2 id="newtitle">New wager</h2><button type="button" class="textbtn" id="close">Close</button></div>
-    <label for="to">Who?</label><select id="to" required></select>
+    <label for="to">Wager with</label><select id="to" required></select>
+    <fieldset class="bare"><legend>Who wins?</legend><div class="beats"><select id="pick" aria-label="Your pick" required></select><span>beats</span><select id="rival" aria-label="Their pick" required></select></div></fieldset>
     <label for="metric">Most</label><select id="metric" required></select>
     <div class="pair"><div><label for="length">For</label><select id="length" required></select></div><div><label for="start">Starting</label><input type="date" id="start" required></div></div>
-    <div class="pair"><div><label for="amount">Tokens</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="head">Their head start</label><input id="head" type="number" min="0" step="1" inputmode="numeric" placeholder="Optional"></div></div>
+    <div class="pair"><div><label for="amount">Tokens</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="head" id="headlabel">Their head start</label><input id="head" type="number" min="0" step="1" inputmode="numeric" placeholder="Optional"></div></div>
     <p class="msg bad" id="msg" role="alert"></p>
     <button class="btn" id="go">Send</button>
   </form>
