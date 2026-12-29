@@ -165,9 +165,9 @@ test("joining needs the current terms, and the organizer can see who accepted", 
 test("after the entry deadline every route is closed to players, but not to the organizer", async () => {
   const was = Date.now;
   const fit = makeFit({ start: at("2027-01-30T07:00:00-08:00"), seconds: 600, bpm: 160 });
-  Date.now = () => Date.parse("2027-02-03T07:59:00Z"); // 11:59 PM on February 2 in California
+  Date.now = () => Date.parse("2027-01-31T16:59:59-08:00");
   assert.equal((await send(rg, fit)).status, 200);
-  Date.now = () => Date.parse("2027-02-03T08:01:00Z");
+  Date.now = () => Date.parse("2027-01-31T17:00:00-08:00");
   const run = (await call("/api/me", { token: ann })).workouts[0];
   assert.equal((await send(rg, fit)).status, 403);
   for (const [path, body] of [["/api/manual", { kind: "run" }], ["/api/kind", { id: run.id, kind: "yoga" }], ["/api/manual/delete", { id: run.id }], ["/api/ingest/file", fit], ["/api/ingest/health", { data: { workouts: [] } }],
@@ -249,10 +249,10 @@ test("a bet goes from challenge to result, and only the two people can answer it
   assert.equal((await call("/api/bets", { token: "admin" })).done.length, 0);
   Date.now = was;
 });
-test("wagers are called the day after they end", async () => {
-  const { finalOn } = await import("../src/bets.js");
-  assert.equal(finalOn("2027-01-31"), "2027-02-01");
-  assert.equal(finalOn("2027-01-10"), "2027-01-11");
+test("weeks end at midnight and the last day at 5 PM", async () => {
+  const { hasEnded } = await import("../src/bets.js"), five = at("2027-01-31T17:00:00-08:00") * 1000;
+  assert.deepEqual([hasEnded("2027-01-31", "2027-01-31", five - 1), hasEnded("2027-01-31", "2027-01-31", five)], [false, true]);
+  assert.deepEqual([hasEnded("2027-01-10", "2027-01-10"), hasEnded("2027-01-10", "2027-01-11")], [false, true]);
 });
 test("a wager ban cancels what's undecided and blocks new wagers until it's lifted", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-05T20:00:00Z");
@@ -326,7 +326,7 @@ test("goals and races settle from the same scores, and each side can risk a diff
   await run(Max, 0, 20); await run(Ned, 40, 0); await run(Kit, 11, 0); // Max and Ned are level on 40, and Max has the hard minutes
   assert.equal(await make({ kind: "goal", metric: "points", target: 40, pick: Max.id, period: "month" }), "Max is already there. Pick a bigger number.");
   assert.ok(Number.isInteger(await make({ kind: "race", race: "show", pick: Max.id, period: "month" })));
-  on("2027-02-01T08:00:00Z");
+  on("2027-02-01T01:00:00Z");
   const { done } = await call("/api/bets", { token: Ned.token });
   const by = Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, done.find((d) => d.id === id)?.winner]));
   assert.deepEqual(by, { hit: 1, miss: 2, wont: 1, win: 1, exacta: 2, box: 1, notwin: 1 });
@@ -348,13 +348,18 @@ test("streaks, variety and level places are worked out right", async () => {
 });
 
 test("the wager dates in the terms are the ones the site uses", async () => {
-  const { periods, finalOn } = await import("../src/bets.js"), { RULES } = await import("../src/rules.js"), { termsText } = await import("../public/terms.js"), { niceDate } = await import("../public/common.js");
+  const { periods } = await import("../src/bets.js"), { RULES } = await import("../src/rules.js"), { termsText } = await import("../public/terms.js"), { niceDate } = await import("../public/common.js");
   const text = termsText(RULES), long = (d) => niceDate(d, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   assert.deepEqual(periods("2026-12-28").map((p) => p.key), ["w1", "w2", "w3", "w4", "month"]);
   for (const p of periods("2026-12-28")) {
     const line = text.split("\n").find((l) => l.startsWith(`  * ${p.name}:`));
-    for (const d of [p.since, p.end, finalOn(p.end)]) assert.ok(line.includes(long(d)), `${p.name} ${d}`);
+    for (const d of [p.since, p.end]) assert.ok(line.includes(long(d)), `${p.name} ${d}`);
   }
+  assert.ok(text.includes("Week 1: from 12:00 AM on Monday, January 4, 2027 through 11:59 PM on Sunday, January 10, 2027. It must be accepted before it starts, and is decided at 12:00 AM on Monday, January 11, 2027;"));
+  for (const name of ["Week 4", "Whole month"]) assert.match(text, new RegExp(`${name}: .*through 5:00 PM on Sunday, January 31, 2027`));
+  // The second timer fires at closing time
+  const { readFileSync } = await import("node:fs"), c = new Date(RULES.closesAt);
+  assert.ok(readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8").includes(`"${c.getUTCMinutes()} ${c.getUTCHours()} ${c.getUTCDate()} ${c.getUTCMonth() + 1} *"`));
   for (const [a, b] of RULES.wagerWeeks) { assert.equal(new Date(a + "T12:00Z").getUTCDay(), 1); assert.equal((new Date(b) - new Date(a)) / 864e5, 6); }
   assert.deepEqual(periods("2027-01-11").map((p) => p.key), ["w3", "w4", "month"]);
   assert.deepEqual(periods("2027-01-30").map((p) => p.key), ["month"]);

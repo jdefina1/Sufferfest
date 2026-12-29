@@ -1,4 +1,4 @@
-import { $, api, el, fmt, niceDate, plural, zoneText } from "./common.js";
+import { $, api, closeTime, el, fmt, niceDate, plural, zoneText } from "./common.js";
 import { heartHelp } from "./heart.js";
 import { parseTerms, termsText } from "./terms.js";
 
@@ -27,9 +27,7 @@ function about(r) {
     el("h3", {}, "Dates that matter"),
     table(null, [
       ["Heart rates lock and scoring starts", day(r.start)],
-      ["Last day that counts", day(r.end)],
-      ["Last day to add or fix workouts", day(r.entriesClose)],
-      ["Last day to dispute something", day(r.disputesClose)],
+      ["Everything has to be posted by", `${day(r.end)}, ${closeTime(r)}`],
     ]),
   ];
 }
@@ -62,7 +60,7 @@ function posting(r) {
     ask("It has the wrong activity type", p("Fix it from the list on your Add page. Everyone can see that it was changed and what it was before.")),
     ask("I made a mistake in a manual workout", p("Remove it on your Add page and add it again.")),
     ask("I don’t have an iPhone", p("Add workouts manually, or upload the .fit file. Garmin users will find an upload button on the Add page, under Sync automatically, then Other ways to sync.")),
-    ask("I forgot to post for a few days", p(`That’s fine. You can add anything from the contest until the end of ${day(r.entriesClose)}. After that the site won’t take it.`)),
+    ask("I forgot to post for a few days", p(`That’s fine. You can add anything from the contest until ${closeTime(r)} Pacific on ${day(r.end)}. After that the site won’t take it.`)),
     ask("How do I log in on another device?", p("Open your personal link there, or paste it on the login screen. You can send it to yourself from the bottom of your Add page.")),
     ask("I lost my personal link", p("Ask the organizer for a new one. You’ll need to paste the new URL and passkey into RunGap.")),
   ];
@@ -106,7 +104,7 @@ function points(r) {
     ask("I worked out past midnight. Which day is it?", p("The day you started. The whole workout counts for that day and its cap.")),
     ask("I wore two devices", p("The same session counts once. A synced copy beats a manual one.")),
     ask("Is there a bonus for zone 4 or 5?", p("No. Everything from zone 3 up is worth the same.")),
-    ask("What are tokens?", p("Something to wager with on the ", link("/wagers", "Wagers"), " page. Wager on who beats who, on someone hitting a goal, or on who finishes where. Tokens are just for fun, have no value and never change the leaderboard. Wagers are decided at midnight Pacific when they end, so sync your workouts before then. No cash side wagers.")),
+    ask("What are tokens?", p("Something to wager with on the ", link("/wagers", "Wagers"), " page. Wager on who beats who, on someone hitting a goal, or on who finishes where. Tokens are just for fun, have no value and never change the leaderboard. Weekly wagers are decided at midnight Pacific on Sunday, and the last ones when the contest closes, so post your workouts before then. No cash side wagers.")),
     ask("What if there’s a tie?", p("For first place, whoever has more zone 3+ minutes wins. The terms cover what happens if that’s tied too.")),
   ];
 }

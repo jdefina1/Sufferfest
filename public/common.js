@@ -22,6 +22,9 @@ export function dateRange(a, b) {
 /** Plain words first, the exact zone in parentheses. */
 export const MODERATE = "Moderate (zone\u00a02)", HARD = "Hard (zone\u00a03+)";
 export const zoneText = (z2, z3) => `${MODERATE}: ${z2} to ${z3 - 1} bpm. ${HARD}: ${z3}+ bpm.`;
+/** When the contest closes on its last day, in its own time zone, such as "5:00 PM". */
+export const closeTime = (r) => new Date(r.closesAt).toLocaleTimeString("en-US", { timeZone: r.timezone, hour: "numeric", minute: "2-digit" });
+export const isOver = (r) => Date.now() >= Date.parse(r.closesAt);
 export const isWeekend = (d, r) => [0, 6].includes(utc(d).getUTCDay()) || r.extraWeekendDays.includes(d);
 export const capFor = (d, r) => (isWeekend(d, r) ? r.capMinutes.weekend : r.capMinutes.weekday);
 

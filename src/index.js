@@ -4,7 +4,7 @@ import { KINDS, isKind } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
 import { credentials, parseDelivery, signatureOk } from "./rungap.js";
-import { MAX_TOKENS, METRICS, RACES, describeBet, finalOn, judge, measure, periods, ranking } from "./bets.js";
+import { MAX_TOKENS, METRICS, RACES, describeBet, hasEnded, judge, measure, periods, ranking } from "./bets.js";
 import { ensureSchema } from "./schema.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
@@ -47,7 +47,7 @@ async function requirePlayer(req, env) {
 }
 
 const CLOSED = "Entries for this challenge have closed.";
-const isClosed = () => today() > RULES.entriesClose;
+const isClosed = () => Date.now() >= Date.parse(RULES.closesAt);
 /** For anything that adds or changes a workout. The organizer can still void and correct. */
 async function requireOpenPlayer(req, env) {
   const player = await requirePlayer(req, env);
@@ -159,7 +159,7 @@ async function board(env) {
   return { rules: publicRules(), players: rows, catchingUp: stale.length > SCORE_AT_ONCE };
 }
 
-/** Works out every open wager, and calls the ones that have ended. Runs at midnight, and whenever the page is opened. */
+/** Works out every open wager, and calls the ones that have ended. Runs on a timer, and whenever the page is opened. */
 async function settle(env) {
   const { players, catchingUp } = await board(env);
   const { results } = await env.DB.prepare(BETS + " WHERE b.status IN ('offered','accepted','declined','done') ORDER BY b.id DESC").all();
@@ -168,7 +168,7 @@ async function settle(env) {
     if (b.status !== "accepted") continue;
     const j = judge(b, players);
     Object.assign(b, { from_score: j.from_score ?? null, to_score: j.to_score ?? null, ahead: j.ahead, podium: j.table && JSON.stringify(j.table) });
-    if (day < finalOn(b.end_date) || catchingUp) continue;
+    if (!hasEnded(b.end_date, day) || catchingUp) continue;
     b.status = "done"; b.winner = j.over;
     calls.push(env.DB.prepare("UPDATE bets SET status='done', winner=?, from_score=?, to_score=?, podium=? WHERE id=? AND status='accepted'").bind(b.winner, b.from_score, b.to_score, b.podium ?? null, b.id));
   }
@@ -412,7 +412,7 @@ const routes = {
       others: b.kind !== "duel" || b.pick_id !== b.from_id || b.rival_id !== b.to_id, // about somebody else
       metric: b.metric && METRICS[b.metric].label, target: b.target, flip: !!b.flip, podium: b.podium && JSON.parse(b.podium),
       onPoints: b.kind === "duel" && !!(b.winner ?? b.ahead) && b.from_score === b.to_score,
-      since: b.since, start: b.start_date, end: b.end_date, final: finalOn(b.end_date),
+      since: b.since, start: b.start_date, end: b.end_date,
       amount: b.amount, toAmount: b.to_amount, status: b.status, ahead: b.ahead, winner: b.winner, cancelBy: b.cancel_by,
     });
     // An offer is between two people until it's accepted, and lapses on the day it would have started
@@ -487,7 +487,7 @@ const routes = {
     if (b.status === "offered" && b.to_id === me.id && ["accept", "decline"].includes(answer)) await change(answer === "accept" ? "status='accepted'" : "status='declined'", "offered").bind(b.id).run();
     else if (b.status === "offered" && b.from_id === me.id && answer === "cancel") await change("status='cancelled'", "offered").bind(b.id).run();
     else if (b.status === "accepted" && ["cancel", "keep"].includes(answer)) {
-      if (today() >= finalOn(b.end_date)) throw new Problem(409, "That wager is already decided.");
+      if (hasEnded(b.end_date, today())) throw new Problem(409, "That wager is already decided.");
       if (answer === "keep") await change("cancel_by=NULL", "accepted").bind(b.id).run();
       else if (b.cancel_by && b.cancel_by !== me.id) await change("status='cancelled'", "accepted").bind(b.id).run();
       else await change("cancel_by=?", "accepted").bind(me.id, b.id).run();
@@ -592,7 +592,7 @@ async function rungap(req, env, url) {
 }
 
 export default {
-  // Midnight Pacific, from wrangler.jsonc. board() rescoring a few people at a time is why this may go round again.
+  // Midnight Pacific and closing time, from wrangler.jsonc. board() rescoring a few people at a time is why this may go round again.
   async scheduled(_, env) {
     await ensureSchema(env.DB);
     for (let i = 0; i < 6 && (await settle(env)).catchingUp; i++);

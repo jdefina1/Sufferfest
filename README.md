@@ -38,7 +38,7 @@ All in `src/rules.js`. Change a number, push, and the whole month re-scores.
 - Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout to see the math.
 - Weight training: 1 point a minute at any heart rate, 30 minutes a day at most. Those minutes count toward the daily cap.
 
-The terms live in `public/terms.js` and take their numbers from `src/rules.js`. They assume `flatStrength` is on. Joining requires accepting them, and `/admin` shows who accepted which version and when. After `entriesClose`, the site refuses new workouts and changes; you can still void and correct.
+The terms live in `public/terms.js` and take their numbers from `src/rules.js`. They assume `flatStrength` is on. Joining requires accepting them, and `/admin` shows who accepted which version and when. After `closesAt`, the site refuses new workouts and changes; you can still void and correct.
 
 ## How workouts get in
 
@@ -54,7 +54,7 @@ If the same session arrives twice, it counts once: a synced copy beats a manual 
 
 ## Wagers
 
-Two people can wager each other any number of tokens on `/wagers`: head to head, on a goal, or on a race. Each side can risk a different amount. Add a type to `METRICS` or `RACES` in `src/bets.js` and it shows up in the form. Tokens are worth nothing: there are no balances and no way to send, buy or cash one in. Wagers are decided at midnight Pacific as they end, by the timer in `wrangler.jsonc`. You can cancel one from `/admin`. The logic is in `src/bets.js`.
+Two people can wager each other any number of tokens on `/wagers`: head to head, on a goal, or on a race. Each side can risk a different amount. Add a type to `METRICS` or `RACES` in `src/bets.js` and it shows up in the form. Tokens are worth nothing: there are no balances and no way to send, buy or cash one in. Wagers are decided at midnight Pacific as they end, and at `closesAt` on the last day, by the timers in `wrangler.jsonc`. You can cancel one from `/admin`. The logic is in `src/bets.js`.
 
 ## Settling disputes
 

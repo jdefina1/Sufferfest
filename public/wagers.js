@@ -1,7 +1,8 @@
-import { $, api, daysBetween, el, fmt, niceDate, plural, say, waitingDot } from "./common.js";
+import { $, api, closeTime, daysBetween, el, fmt, niceDate, plural, say, waitingDot } from "./common.js";
 let data;
 const short = (d) => niceDate(d, { month: "short", day: "numeric" });
 const tokens = (n) => plural(n, "token");
+const ending = (b) => (b.end === data.rules.end ? closeTime(data.rules) : "midnight");
 const even = (b) => b.amount === b.toAmount;
 const stakes = (b) => (even(b) ? tokens(b.amount) : `${fmt(b.amount)} vs ${fmt(b.toAmount)}`);
 const dates = (b) => (b.since === b.end ? short(b.since) : `${short(b.since)} to ${short(b.end)}`);
@@ -51,9 +52,9 @@ function pending() {
 }
 function active(b) {
   const today = data.rules.today, started = today >= b.since;
-  const when = !started ? `starts ${short(b.since)}` : today < b.end ? `${plural(daysBetween(today, b.end), "day")} left` : "ends at midnight";
+  const when = !started ? `starts ${short(b.since)}` : today < b.end ? `${plural(daysBetween(today, b.end), "day")} left` : `ends at ${ending(b)}`;
   return row(b, names(b, b.ahead), sub(started ? brief(b) : b.text, when), null,
-    started && table(b, b.ahead), picks(b), !even(b) && el("p", {}, `${b.from.name} risks ${fmt(b.amount)} to win ${fmt(b.toAmount)}. ${b.to.name} risks ${fmt(b.toAmount)} to win ${fmt(b.amount)}.`), el("p", {}, b.kind === "duel" ? deal(b) : dates(b)), started && el("p", {}, `Ends at midnight Pacific on ${short(b.end)}. Only workouts on the site by then count.`),
+    started && table(b, b.ahead), picks(b), !even(b) && el("p", {}, `${b.from.name} risks ${fmt(b.amount)} to win ${fmt(b.toAmount)}. ${b.to.name} risks ${fmt(b.toAmount)} to win ${fmt(b.amount)}.`), el("p", {}, b.kind === "duel" ? deal(b) : dates(b)), started && el("p", {}, `Ends at ${ending(b)} Pacific on ${short(b.end)}. Only workouts on the site by then count.`),
     [b.from.id, b.to.id].includes(data.me) && (!b.cancelBy ? button("Cancel wager", b.id, "cancel", "Ask to cancel? The other person has to agree.")
       : b.cancelBy === data.me && el("div", { class: "acts" }, el("span", {}, "You asked to cancel."), button("Never mind", b.id, "keep"))));
 }

@@ -6,10 +6,9 @@ export const RULES = {
   end: "2027-01-31",
   timezone: "America/Los_Angeles",
 
-  // Last day people can add or change workouts, and last day to raise a dispute.
-  // The site enforces the first one. Both appear in the terms.
-  entriesClose: "2027-02-02",
-  disputesClose: "2027-02-04",
+  // The one cutoff, on the last day: nothing can be added or changed after it, and the last wagers settle.
+  // The results get read out that evening. If you move it, move the second timer in wrangler.jsonc too.
+  closesAt: "2027-01-31T17:00:00-08:00",
   // Wagers cover one of these weeks or the whole contest. Monday to Sunday, like "This week" on the
   // leaderboard. January 1 to 3 only count toward whole-month wagers.
   wagerWeeks: [["2027-01-04", "2027-01-10"], ["2027-01-11", "2027-01-17"], ["2027-01-18", "2027-01-24"], ["2027-01-25", "2027-01-31"]],

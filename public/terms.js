@@ -4,7 +4,7 @@
 //
 // Format: "# Heading" starts an article, "- " a clause, "  * " a sub-clause.
 // "[name]" at the start of a clause labels it and {{name}} anywhere refers to its number.
-import { dateRange, isWeekend, niceDate } from "./common.js";
+import { closeTime, dateRange, isWeekend, niceDate } from "./common.js";
 
 const long = (d) => niceDate(d, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 const pct = (x) => Math.round(x * 100) + "%";
@@ -18,7 +18,8 @@ export function termsText(r) {
   const extra = r.extraWeekendDays.length
     ? `The following dates also receive the Weekend Cap: ${r.extraWeekendDays.map(long).join("; ")}. No other holiday does.`
     : "Public holidays that fall on a weekday, including New Year's Day and Martin Luther King Jr. Day, are Weekdays. A day off work is not a Weekend Day. A Friday that feels like a Saturday is a Friday.";
-  const decided = (end) => new Date(Date.parse(end + "T12:00:00Z") + 864e5).toISOString().slice(0, 10); // same as finalOn in src/bets.js
+  const close = `${closeTime(r)} on ${long(r.end)}`;
+  const decided = (end) => new Date(Date.parse(end + "T12:00:00Z") + 864e5).toISOString().slice(0, 10); // midnight after a week, as in src/bets.js
   const before = days.filter((d) => d < r.wagerWeeks[0][0]), md = (d) => niceDate(d, { month: "long", day: "numeric" });
   const loose = before.length > 1 ? `${md(before[0])} through ${md(before.at(-1))}` : "";
   return `
@@ -33,7 +34,7 @@ export function termsText(r) {
 - "Organizer" means the person running the Challenge, who holds the organizer key to the Site.
 - "Participant" means a person who has joined through the Site, accepted these Terms, and not withdrawn or been removed. The Organizer may also be a Participant.
 - "Site" means the Challenge website, including the Leaderboard, Feed, Add, Wagers and Info pages.
-- "Contest Period" means ${long(r.start)} through ${long(r.end)}, both included.
+- "Contest Period" means ${long(r.start)} through ${long(r.end)}, both included, closing early on the last day under {{deadline}}.
 - "Contest Time" means the time in the ${r.timezone} time zone, whatever a Participant's own clock, phone or mood says.
 - "Workout" means one recording of Eligible Activity with a start and an end, or one Manual Entry.
 - "Synced Workout" means a Workout that reaches the Site as data from a device or app, by any route other than a Manual Entry.
@@ -63,12 +64,12 @@ export function termsText(r) {
 - [day] A Workout belongs to the calendar day on which it started. The whole Workout counts toward that day, even if it ends on the next one.
 - It follows that:
   * a Workout that starts at 11:50 PM on the day before the Contest Period counts for nothing, including the part after midnight;
-  * a Workout that starts at 11:50 PM on the last day counts in full, including the part after midnight;
+  * a Workout on the last day counts only if it is finished and on the Site before ${closeTime(r)}, under {{deadline}};
   * a Workout that starts on a Friday night and runs into Saturday is subject to the Weekday cap; and
   * a Workout that starts on a Sunday night and runs into Monday is subject to the Weekend Cap.
 - [tz] The start day of a Synced Workout is the local date where the Workout took place, if the recording says what that was. If it does not, the date in Contest Time is used.
 - For a Manual Entry, the start day is the date entered, which must be the local date where the Workout took place. The entry should be made while the Participant's phone or computer is set to that same time zone, since the Site uses the device's clock to match it against Synced Workouts.
-- The Site will not accept a Manual Entry dated later than today in Contest Time. A Participant who is ahead of Contest Time may need to wait a few hours. This costs nothing, since late entry is allowed under {{deadline}}.
+- The Site will not accept a Manual Entry dated later than today in Contest Time. A Participant who is ahead of Contest Time may need to wait a few hours. This costs nothing, except on the last day, when {{deadline}} applies.
 - A Participant who crosses time zones does not gain or lose a day. If travel produces two sessions on the same local date, they share one Daily Cap. If crossing the date line causes a date to be skipped or repeated, no replacement day is given and no second cap is created.
 - Workouts dated before the Contest Period are tests. They appear in the Feed under "Pre-period", with the Points they would have earned, and never score. Workouts dated after the Contest Period never score either.
 - "Today" and "This week" on the Leaderboard use Contest Time. Weeks run Monday to Sunday. These views are for fun. Only the Month total decides the Challenge.
@@ -188,11 +189,12 @@ export function termsText(r) {
 
 # Deadlines
 - Workouts may be added at any time during the Contest Period, in any order, and as late as the entry deadline. There is no penalty for being late within it.
-- [deadline] The entry deadline is the end of ${long(r.entriesClose)}, in Contest Time. After that the Site refuses new Workouts, removals and type changes from Participants, from every route.
-- A sync that failed, a phone that died, an app that did not open, or a subscription that lapsed does not extend the deadline. A Participant should check the Add page before it passes and use a Manual Entry if anything is missing.
-- The deadline is extended only if the Site itself was unavailable for more than 6 hours in the final 24. The extension is 24 hours, for everyone, announced in the Group Chat.
-- [disputedeadline] The dispute deadline is the end of ${long(r.disputesClose)}, in Contest Time.
-- Standings are provisional until the Organizer declares them final, which happens after the dispute deadline and once open disputes are decided. Taking a victory lap before then is at the Participant's own risk.
+- [deadline] The entry deadline is ${close}, in Contest Time. A Workout must be finished and posted to the Site before then to count. What matters is when it reaches the Site. A Workout finished an hour before that arrives a minute after does not count.
+- At the entry deadline the Site stops accepting new Workouts, removals and type changes from Participants, by every route. This applies to the Leaderboard and to wagers alike.
+- A sync that failed, a phone that died, an app that did not open, or a subscription that lapsed does not extend the deadline. Figure it out by then. A Participant should check the Add page well before it passes and use a Manual Entry if anything is missing.
+- The deadline is extended only if the Site itself was down for more than an hour in the final 6. The Organizer then sets a new time that evening, for everyone, in the Group Chat.
+- [disputedeadline] The dispute deadline is when the Organizer announces the final results, which is expected to be that same evening. The Organizer will ask for any last disputes before doing so.
+- Standings are provisional until then. Taking a victory lap before the announcement is at the Participant's own risk.
 
 # Winning
 - The winner is the Participant with the most Points for the Contest Period when results are final.
@@ -248,8 +250,8 @@ export function termsText(r) {
   * exacta: names 1st and 2nd in the right order. Quinella: names the top 2 in any order; and
   * trifecta: names 1st, 2nd and 3rd in the right order. Trifecta box: names the top 3 in any order.
 - A race is run on Points over its dates. Level Points are separated by the same steps as {{ties}}, for every place and not only first. Participants still level share the better place, so nobody takes the next one. Nobody places without a Point.
-- [betfinal] Wagers are decided the moment they end, at the times in {{wagerdates}}, from what is on the Site at that moment. A Workout synced or entered later still counts on the Leaderboard, if it is in time under {{deadline}}, but not for the wager. A decided wager does not change, even if a Workout is later added, corrected or Voided. Forgetting to sync is not grounds for appeal.
-- It follows that a whole-month wager can end differently from the final standings, which stay open for late entries and disputes.
+- [betfinal] Wagers are decided the moment they end, at the times in {{wagerdates}}, from what is on the Site at that moment. A decided wager does not change, even if a Workout is later added, corrected or Voided. Forgetting to sync is not grounds for appeal.
+- For Weeks 1 to ${r.wagerWeeks.length - 1}, a Workout posted after the week has ended still counts on the Leaderboard but not for that week's wagers. A Workout Voided in a dispute after a wager was decided can change the final standings without changing the wager.
 - Each side can risk a different number of tokens, so a long shot can pay more than it costs. The loser loses what they risked and the winner wins that same number.
 - If a head to head wager is level, active days, workouts, streaks and variety are decided on Points over the same dates. If it is still level, or it was about something else, it is a tie and nobody wins tokens. Goals and races never tie.
 - An accepted wager can be cancelled if both people agree before it is decided. Being behind is not a reason the other person has to accept.
@@ -257,8 +259,8 @@ export function termsText(r) {
 
 # Wager dates
 - [wagerdates] Every wager covers one of these, and nothing else. All times are Contest Time:
-${r.wagerWeeks.map(([a, b], i) => `  * Week ${i + 1}: from 12:00 AM on ${long(a)} through 11:59 PM on ${long(b)}. It must be accepted before it starts, and is decided at 12:00 AM on ${long(decided(b))};`).join("\n")} and
-  * Whole month: from 12:00 AM on ${long(r.start)} through 11:59 PM on ${long(r.end)}. It is decided at 12:00 AM on ${long(decided(r.end))}.
+${r.wagerWeeks.map(([a, b], i) => `  * Week ${i + 1}: from 12:00 AM on ${long(a)} through ${b === r.end ? close : `11:59 PM on ${long(b)}`}. It must be accepted before it starts, and is decided ${b === r.end ? "right then" : `at 12:00 AM on ${long(decided(b))}`};`).join("\n")} and
+  * Whole month: from 12:00 AM on ${long(r.start)} through ${close}. It is decided right then.
 - Which one a Workout falls in goes by the calendar day it started, under {{day}} and {{tz}}. A Workout that starts at 11:50 PM on a Sunday belongs wholly to the week that is ending.
 - A week cannot be wagered on once it has started. Whole-month wagers can be made until the day before the Contest Period ends, always count from its first day, and must be accepted within three days.${loose ? ` ${loose} fall outside the numbered weeks and count only toward whole-month wagers.` : ""}
 - If this page and the dates shown on the Wagers page ever differ, this page wins.

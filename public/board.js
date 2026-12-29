@@ -1,4 +1,4 @@
-import { $, api, capFor, dateRange, daysBetween, el, fmt, niceDate, plural, workoutItem, zoneText } from "./common.js";
+import { $, api, capFor, closeTime, dateRange, daysBetween, el, fmt, isOver, niceDate, plural, workoutItem, zoneText } from "./common.js";
 
 let data, open = null, focus = null, view = "month";
 const NS = "http://www.w3.org/2000/svg";
@@ -19,7 +19,8 @@ function level(points) { return points >= 180 ? 4 : points >= 100 ? 3 : points >
 
 function when(r) {
   if (r.today < r.start) { const n = daysBetween(r.today, r.start); return n === 1 ? "Starts tomorrow" : `Starts in ${n} days`; }
-  if (r.today > r.end) return "Finished";
+  if (isOver(r)) return "Finished";
+  if (r.today === r.end) return `Last day. Closes at ${closeTime(r)} Pacific`;
   return `Day ${daysBetween(r.start, r.today) + 1} of ${daysBetween(r.start, r.end) + 1}`;
 }
 function ago(ts) {
