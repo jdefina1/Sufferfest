@@ -365,3 +365,18 @@ test("the wager dates in the terms are the ones the site uses", async () => {
   assert.deepEqual(periods("2027-01-30").map((p) => p.key), ["month"]);
   assert.deepEqual(periods("2027-01-31"), []);
 });
+test("the organizer can copy someone's login link, including for people who joined before links were kept", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+  const { token } = await call("/api/join", { body: { code: "code", name: "Lost", hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } });
+  const row = async () => (await call("/api/admin", { token: "admin", body: { action: "list" } })).players.find((p) => p.name === "Lost");
+  assert.equal((await row()).token, token);
+  env.DB.raw.exec("DELETE FROM links");
+  assert.equal((await row()).token, null);
+  await call("/api/me", { token });
+  assert.equal((await row()).token, token);
+  const fresh = (await call("/api/admin", { token: "admin", body: { action: "link", id: (await row()).id } })).token;
+  assert.equal((await row()).token, fresh);
+  assert.equal((await call("/api/me", { token })).status, 401);
+  for (const path of ["/api/board", "/api/feed", "/api/bets"]) assert.ok(!JSON.stringify(await call(path, { token: fresh })).includes(fresh), path);
+  Date.now = was;
+});

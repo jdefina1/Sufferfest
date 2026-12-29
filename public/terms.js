@@ -305,7 +305,7 @@ ${r.wagerWeeks.map(([a, b], i) => `  * Week ${i + 1}: from 12:00 AM on ${long(a)
 - The Site stores each Participant's name, maximum and resting heart rate, acceptance of these Terms, and, for each Workout, its type, title, time, length and the number of seconds spent at each heart rate. It also stores wagers, any screenshots attached, and a short log of recent RunGap uploads for fixing problems.
 - The Site does not store location, routes or a minute-by-minute heart rate trace. Files sent by RunGap or uploaded may contain a route. The Site ignores it and does not keep the file.
 - Every Participant can see everyone's names, zone cutoffs, Workouts and their times, and attached screenshots, including test Workouts. People who have not joined cannot. Participants should crop screenshots accordingly.
-- The Organizer can also see maximum and resting heart rates and Workout titles, and can download all Workouts as a backup.
+- The Organizer can also see maximum and resting heart rates, Workout titles and each Participant's personal link, which is kept so it can be sent again if lost, and can download all Workouts as a backup.
 - Participants should not share others' information from the Site outside the group without asking.
 - A screenshot pasted into an AI app is handled under that app's own terms. Nobody is required to use one.
 - A Participant may ask to have their data removed at any time. Doing so during the Challenge ends their participation.

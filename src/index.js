@@ -313,6 +313,7 @@ const routes = {
         env.DB.prepare("INSERT OR REPLACE INTO acceptances (player_id, version, at) SELECT id, ?, ? FROM players WHERE token_hash = ?")
           .bind(RULES.termsVersion, now(), hash),
         env.DB.prepare("INSERT OR REPLACE INTO watches (player_id, watch) SELECT id, ? FROM players WHERE token_hash = ?").bind(body.watch, hash),
+        env.DB.prepare("INSERT OR REPLACE INTO links (player_id, token) SELECT id, ? FROM players WHERE token_hash = ?").bind(token, hash),
       ]);
     } catch (e) {
       if (/UNIQUE/.test(e.message)) throw new Problem(409, "Someone already joined with that name.");
@@ -323,6 +324,8 @@ const routes = {
 
   "GET /api/me": async (req, env, url) => {
     const player = await requirePlayer(req, env);
+    // Picks up anyone who joined before links were kept
+    await env.DB.prepare("INSERT OR IGNORE INTO links (player_id, token) VALUES (?,?)").bind(player.id, bearer(req)).run();
     const [s, log, c, detail, watch] = await Promise.all([
       workoutsOf(env, player, false),
       env.DB.prepare("SELECT at, ok, note FROM sync_log WHERE player_id=? ORDER BY at DESC, rowid DESC").bind(player.id).all(),
@@ -503,6 +506,7 @@ const routes = {
       const { results } = await env.DB.prepare(
         `SELECT p.id, p.name, p.hr_max, p.hr_rest, COUNT(w.ext_id) AS workouts, MAX(w.updated_at) AS updated,
                 COALESCE(SUM(w.source='manual'), 0) AS manual,
+                (SELECT token FROM links k WHERE k.player_id = p.id) AS token,
                 EXISTS (SELECT 1 FROM wager_bans g WHERE g.player_id = p.id) AS wagerBan,
                 (SELECT version FROM acceptances a WHERE a.player_id = p.id) AS termsVersion,
                 (SELECT at FROM acceptances a WHERE a.player_id = p.id) AS termsAt,
@@ -520,7 +524,8 @@ const routes = {
     }
     if (b.action === "link") {
       const token = random(20);
-      await env.DB.prepare("UPDATE players SET token_hash=? WHERE id=?").bind(await sha256(token), id).run();
+      await env.DB.batch([env.DB.prepare("UPDATE players SET token_hash=? WHERE id=?").bind(await sha256(token), id),
+        env.DB.prepare("INSERT OR REPLACE INTO links (player_id, token) SELECT id, ? FROM players WHERE id=?").bind(token, id)]);
       return json({ token });
     }
     if (b.action === "void") {
@@ -551,7 +556,7 @@ const routes = {
       return json({ ok: true });
     }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans", "links"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM bets WHERE ?1 IN (from_id, to_id, pick_id, rival_id, third_id)").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       return json({ ok: true });
     }

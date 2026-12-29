@@ -64,6 +64,8 @@ const TABLES = [
   )`,
   `CREATE INDEX IF NOT EXISTS bets_status ON bets(status)`,
   `CREATE TABLE IF NOT EXISTS wager_bans (player_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
+  // Each person's login, so the organizer can send it again to someone who lost it
+  `CREATE TABLE IF NOT EXISTS links (player_id INTEGER PRIMARY KEY, token TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 

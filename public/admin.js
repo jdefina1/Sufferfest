@@ -20,6 +20,7 @@ async function load() {
       button("Heart rates", async () => {
         const v = prompt(`${p.name}: max and resting heart rate, separated by a space`, `${p.hr_max} ${p.hr_rest}`); if (!v) return;
         const [hr_max, hr_rest] = v.trim().split(/[\s,/]+/); await act({ action: "heart", id: p.id, hr_max, hr_rest }); await load(); }),
+      p.token && el("button", { class: "textbtn", onclick: (e) => copy(`${location.origin}/add#${p.token}`, e.target) }, "Copy login link"),
       button("New link", async () => {
         if (!confirm(`Make a new link for ${p.name}? The old link and their RunGap setup stop working until they set it up again.`)) return;
         const { token } = await act({ action: "link", id: p.id }); prompt(`Send this to ${p.name}:`, `${location.origin}/add#${token}`); }),
