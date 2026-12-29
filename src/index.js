@@ -259,8 +259,9 @@ const feedItems = (rows) => [...Map.groupBy(rows, (w) => w.player_id).values()]
 
 const routes = {
   "GET /api/board": async (req, env) => {
-    await requireMember(req, env);
-    return json(await board(env));
+    const player = await requireMember(req, env);
+    // me lets the page mark your own row. It's null for the organizer, who isn't a player.
+    return json({ ...(await board(env)), me: player?.id ?? null });
   },
 
   "GET /api/player": async (req, env, url) => {

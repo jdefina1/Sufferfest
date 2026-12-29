@@ -218,3 +218,14 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .pair.stats { gap: .6rem; align-items: stretch; } .card .stats > div { padding: .75rem .8rem; } .stats .quiet { font-size: .82rem; white-space: nowrap; } .stats strong { display: block; font-size: 1rem; white-space: nowrap; } .foot { margin-top: 1.6rem; justify-content: space-between; color: var(--dim); }
 .alone #form > :not(.headrow, #alone) { display: none; }
 @media (max-width: 359px) { .stats .quiet, .stats strong { white-space: normal; } }
+
+/* Leaderboard rows: badges sit beside the name, and your own row stands out */
+.row { padding: .7rem .5rem .75rem; }
+.who { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .4rem; min-width: 0; }
+.who .badges { margin: 0; gap: .2rem; }
+.who .badges .badge { height: 1.3rem; padding: 0 .25rem; }
+.who small { flex-basis: 100%; font-size: .85rem; color: var(--dim); }
+.strip { margin-top: .45rem; }
+.strip i { height: 1.15rem; }
+.board li.mine { background: rgb(46 134 255 / .11); box-shadow: inset 3px 0 0 var(--hot); }
+.mine .who small { color: var(--text); }

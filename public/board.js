@@ -71,12 +71,24 @@ function drawBoard() {
       const manual = p.days[d]?.manual;
       return el("i", { class: [manual && "hand", d > r.today ? "future" : pts ? "l" + level(pts) : "", new Date(d + "T12:00:00Z").getUTCDay() === 1 && "mon"].filter(Boolean).join(" ") || null, title: d > r.today ? null : `${niceDate(d)}: ${plural(pts, "point")}${manual ? ", includes a manual entry" : ""}` });
     }));
-    const isOpen = open === p.id;
-    return el("li", {},
+    const isOpen = open === p.id, mine = p.id === data.me;
+    // How far your row is from the next total up, or how far ahead you are
+    let gap = null;
+    if (mine && players.length > 1) {
+      const above = players.slice(0, i).reverse().find((q) => q.total > p.total);
+      const next = players.find((q) => q.id !== p.id && q.total <= p.total);
+      gap = above ? `${fmt(above.total - p.total)} behind ${above.name}`
+        : next?.total === p.total ? (p.total ? "Tied for the lead" : null)
+        : `Leading by ${fmt(p.total - next.total)}`;
+    }
+    const sub = [mine && "You", gap, t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(" · ");
+    return el("li", { class: mine ? "mine" : null },
       el("button", { class: "row", "data-id": p.id, "aria-expanded": String(isOpen), "aria-controls": "d" + p.id, onclick: () => { open = isOpen ? null : p.id; focus = isOpen ? null : p.id; drawBoard(); drawRace(); if (!isOpen) loadWorkouts(p.id); } },
         el("span", { class: "rank num" }, p.total ? place : "–"),
-        el("span", { class: "name" }, p.name, ((t && view !== "today") || p.manualCount) ? el("small", {}, [t && view !== "today" && `+${t} today`, p.manualCount && `${p.manualCount} manual`].filter(Boolean).join(", ")) : null,
-          earned.get(p.id).length > 0 && el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b)))),
+        el("span", { class: "who" },
+          el("span", { class: "name" }, p.name),
+          earned.get(p.id).length > 0 && el("span", { class: "badges" }, earned.get(p.id).map((b) => badge(b))),
+          sub && el("small", {}, sub)),
         el("span", { class: "total" }, fmt(p.total)), strip),
       isOpen && detail(p, r, earned.get(p.id)));
   }));
