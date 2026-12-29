@@ -130,7 +130,7 @@ async function load() {
     data = await api("board");
     const r = data.rules;
     $("#problem").hidden = true;
-    $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
+    $("#when").textContent = `${when(r)}${r.today >= r.start && r.today <= r.end && !isOver(r) ? `. Today’s cap is ${capFor(r.today, r) / 60} hours` : ""}`;
     drawBoard(); drawRace();
     if (open) loadWorkouts(open);
     if (data.catchingUp) setTimeout(load, 700);
