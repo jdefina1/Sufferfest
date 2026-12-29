@@ -33,12 +33,22 @@ export async function signatureOk(header, passkey, body) {
   return crypto.subtle.verify("HMAC", await key(passkey), bytes, body);
 }
 
-/** activityType may be a word or an object of names, depending on the app version. */
+/** RunGap's own names come in lower case (activitytypename, timezone). Look them up whatever the case. */
+const field = (meta, ...names) => {
+  for (const n of names) for (const [k, v] of Object.entries(meta ?? {})) if (k.toLowerCase().replaceAll("_", "") === n && v != null && v !== "") return v;
+  return null;
+};
+/** The type may be a word or an object of names, depending on the app version. */
 function typeWords(meta) {
-  const t = meta?.activityType ?? meta?.activity_type ?? meta?.sport ?? meta?.type;
-  if (typeof t === "string") return t;
-  if (t && typeof t === "object") return Object.values(t).filter((v) => typeof v === "string").join(" ");
-  return "";
+  const words = ["activitytypename", "activitytype", "sport", "type"].map((n) => field(meta, n)).map((t) =>
+    typeof t === "string" ? t : t && typeof t === "object" ? Object.values(t).filter((v) => typeof v === "string").join(" ") : "");
+  return words.find(Boolean) ?? "";
+}
+/** The time zone where it happened, by name or as an offset, if RunGap says. */
+function zoneOf(meta) {
+  const started = field(meta, "starttime"), z = field(meta, "timezone") ?? (started && typeof started === "object" ? field(started, "timezone") : null);
+  if (typeof z !== "string") return null;
+  try { new Intl.DateTimeFormat("en", { timeZone: z }); return z; } catch { return null; }
 }
 
 /** detail, if given, is filled with the shape of the delivery: names, sizes and types, no health data. */
@@ -62,14 +72,10 @@ export async function parseDelivery(bytes, contentType, fallbackZone, detail = {
 
   if (!file) throw new Error(`No .fit file arrived${seen.length ? ` (got ${seen.join(", ").slice(0, 80)})` : ""}. Tap Copy error details and send them to the organizer.`);
 
-  if (meta) Object.assign(detail, { fields: Object.keys(meta).slice(0, 40), activityType: JSON.stringify(meta.activityType ?? null).slice(0, 200) });
-  let zone = fallbackZone;
-  const named = meta?.startTime?.timeZone;
-  if (typeof named === "string") {
-    try { new Intl.DateTimeFormat("en", { timeZone: named }); zone = named; } catch { /* keep the default */ }
-  }
+  if (meta) Object.assign(detail, { fields: Object.keys(meta).slice(0, 40), activityType: typeWords(meta).slice(0, 100), timeZone: JSON.stringify(field(meta, "timezone")).slice(0, 60) });
+  const zone = zoneOf(meta) ?? fallbackZone;
   const w = parseFit(await openFit(file), zone);
   detail.fit = { sport: w.sport, sub: w.sub, minutesWithHeartRate: Math.round(Object.values(w.hist).reduce((a, b) => a + b, 0) / 60) };
-  const title = typeof meta?.title === "string" ? meta.title.trim().slice(0, 60) : "";
+  const named = field(meta, "title"), title = typeof named === "string" ? named.trim().slice(0, 60) : "";
   return { ...w, source: "rungap", title, kind: pickKind({ appType: typeWords(meta), fitKind: w.kind, title }) };
 }

@@ -147,6 +147,17 @@ test("RunGap: signed form with a file and a description", async () => {
   assert.equal(got.kind, "strength");
   assert.equal(got.title, "Push day");
 });
+// The shape of the first real delivery, from RunGap in December 2026
+test("RunGap: real field names are lower case, and give the type, title and time zone", async () => {
+  const f = new FormData();
+  f.append("metadata", JSON.stringify({ sourceid: "x", activitytypename: "Weight Training", title: "Legs", sport: "Other", timezone: "America/Los_Angeles", starttime: "2027-01-05T06:30:00Z", minlatitude: 1 }));
+  f.append("file", new Blob([makeFit({ start, seconds: 1200, bpm: 150, sport: 0 })], { type: "application/vnd.ant.fit" }), "activity.fit");
+  const r = new Response(f), bytes = new Uint8Array(await r.arrayBuffer()), detail = {};
+  const got = await parseDelivery(bytes, r.headers.get("Content-Type"), "UTC", detail);
+  assert.deepEqual([got.kind, got.title, got.local_date], ["strength", "Legs", "2027-01-04"]);
+  assert.equal(detail.activityType, "Weight Training");
+  assert.ok(!JSON.stringify(detail).includes("06:30")); // names and types only
+});
 test("RunGap: bare file, and a helpful message for the wrong format", async () => {
   assert.equal((await parseDelivery(makeFit({ start, seconds: 600, bpm: 150 }), "application/octet-stream", "UTC")).kind, "run");
   const [body, type] = await form([["file", "<gpx/>", "run.gpx", "application/gpx+xml"]]);
