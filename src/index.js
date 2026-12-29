@@ -7,6 +7,7 @@ import { credentials, parseDelivery, signatureOk } from "./rungap.js";
 import { parseShortcut } from "./shortcut.js";
 import { MAX_TOKENS, METRICS, RACES, describeBet, hasEnded, judge, measure, periods, ranking } from "./bets.js";
 import { ensureSchema } from "./schema.js";
+import { personalStats } from "./stats.js";
 
 const MAX_BODY = 20 * 1024 * 1024;
 const FEED_DAYS = 5; // days per page: keeps a big group inside the free plan's 10 ms
@@ -379,6 +380,15 @@ const routes = {
       shortcut: { url: url.origin + c.shortcut },
       workouts: s.workouts.map(describe(s.thresholds)),
     });
+  },
+
+  // Only ever about whoever is asking, so there is no id to pass. Nobody else gets heart rate totals, the organizer included.
+  "GET /api/stats": async (req, env) => {
+    const player = await requirePlayer(req, env);
+    const { players, catchingUp, results, day } = await settle(env);
+    const scored = await workoutsOf(env, player, true);
+    const bets = results.filter((b) => b.status === "done");
+    return json({ rules: publicRules(), catchingUp, ...personalStats({ player, scored, players, bets, today: day, now: Date.now() }) });
   },
 
   "POST /api/me": async (req, env) => {

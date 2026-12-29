@@ -272,3 +272,11 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .i { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -.75rem -.7rem -.75rem auto; color: var(--dim); } .i svg { width: 1.45rem; height: 1.45rem; fill: currentColor; }
 .top .status { align-items: center; } .status .i { color: var(--dim); }
 .topbar .i { margin: 0 -.6rem 0 auto; } .topbar .btn + .i { margin-left: -.6rem; } .i + .mini { margin-left: 0; }
+
+/* My stats */
+.nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .6rem; margin: .8rem 0; } .nums > div { background: var(--raise); border-radius: var(--r); padding: .85rem 1rem; }
+.nums .quiet { display: block; line-height: 1.35; } .nums strong { display: block; font-size: 1.5rem; line-height: 1.25; letter-spacing: -.02em; } .tiles li p { margin: .3rem 0 0; }
+.zones { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; font-size: .9rem; } .zones i { display: inline-block; width: .7rem; height: .7rem; margin-right: .4rem; border-radius: 3px; }
+.zones .easy { background: #4e5a6d; } .zones .moderate { background: var(--e3); } .zones .hard { background: var(--e4); }
+.race.bpm path { stroke: none; } .bpm path.easy { fill: #4e5a6d; } .bpm path.moderate { fill: var(--e3); } .bpm path.hard { fill: var(--e4); } .bpm rect { fill: transparent; } .bpm rect.on { fill: rgb(255 255 255 / .07); }
+.bpm + .ask { margin-top: 1rem; } #weeks tr.on td { font-weight: 650; }

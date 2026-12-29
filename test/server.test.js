@@ -466,3 +466,17 @@ test("the feed can show only your own workouts, and marks which ones are yours",
   assert.ok(flat(await call("/api/feed")).every((w) => !w.mine)); // the organizer key belongs to nobody
   Date.now = was;
 });
+test("stats belong to whoever is asking, and nobody else gets heart rate totals", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.0", watch: "apple" } })).token;
+  const una = await join("Una"), vic = await join("Vic");
+  await send((await call("/api/me", { token: una })).rungap, makeFit({ start: at("2027-01-19T07:00:00-08:00"), seconds: 1800, bpm: 160 }));
+  for (const token of [null, "nope", "admin"]) assert.equal((await call("/api/stats", { token })).status, 401);
+  const id = (await call("/api/board", { token: una })).me;
+  const a = await call("/api/stats", { token: una }), b = await call("/api/stats?id=" + id, { token: vic });
+  assert.deepEqual([a.status, a.state, a.chase.total, a.workouts], [200, "live", 60, 1]);
+  assert.equal(a.heart.bands.reduce((s, x) => s + x.minutes, 0), 30);
+  assert.deepEqual([b.status, b.chase.total, b.workouts, b.heart.bands], [200, 0, 0, []]);
+  for (const path of ["/api/board", "/api/feed", "/api/player?id=" + id]) assert.doesNotMatch(JSON.stringify(await call(path, { token: vic })), /"(hist|bands)"/, path);
+  Date.now = was;
+});
