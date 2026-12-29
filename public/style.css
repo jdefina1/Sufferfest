@@ -199,3 +199,10 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 #new .seg { background: var(--bg); margin: 1rem 0 0; } #new .seg button { font-size: .88rem; } #new .pair:has(> [hidden]) { grid-template-columns: 1fr; } #new .pair:not(:has(> :not([hidden]))) { display: none; }
 .beats { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .7rem; } .beats span { color: var(--dim); }
 .when { margin: .4rem 0 0; }
+
+/* Badges beside names */
+.badges { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; } .badge { display: inline-flex; align-items: center; gap: .15rem; color: #8fc4ff; } .badge svg { width: 1.05rem; height: 1.05rem; fill: currentColor; flex: none; }
+.badges .badge { height: 1.5rem; padding: 0 .3rem; border-radius: 999px; background: rgb(46 134 255 / .13); font-size: .82rem; letter-spacing: 0; line-height: 1; } .badge b { font-weight: 700; font-variant-numeric: tabular-nums; padding-right: .1rem; }
+.badge.b-streak { color: var(--hot); } .badge.b-up { color: #8fd8ff; } .badge.b-crown, .badge.b-best, .badge.b-better { color: #dcefff; } .badges .b-streak { background: rgb(46 134 255 / .2); }
+.earned { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0 0 .7rem; } .earned .badge { gap: .4rem; } #icons .badge { gap: .35rem; } .key .badge svg { width: .95rem; height: .95rem; }
+.key .badge, .earned .badge { color: var(--dim); } .key .badge svg, .earned .badge svg { color: #8fc4ff; } .earned .badge { color: var(--text); } .key .b-streak svg, .earned .b-streak svg { color: var(--hot); }
