@@ -2,7 +2,7 @@
 
 A live leaderboard for a month of working out with friends. Everyone needs an Apple Watch or a Garmin. Workouts sync in through RunGap from an Apple Watch or Garmin, or get added manually with a screenshot. One set of rules scores them all.
 
-The site has eight pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Charts** (`/charts`), the race day by day; **My stats** (`/stats`), each player’s own numbers, shown only to them; **Feed** (`/feed`), every workout grouped by day; **Log** (`/log`), where each friend syncs or enters workouts; **Wager** (`/wagers`); **Profile** (`/profile`), with their photo, name, goal, heart rates and login link; and **Info** (`/info`), with how it works and the full terms.
+The site has eight pages: **Leaderboard** (`/`), everyone ranked by points with a colored tile for each day; **Charts** (`/charts`), the race day by day, overall or for one activity, plus places, gaps to the leader and where points come from; **My stats** (`/stats`), each player’s own numbers, shown only to them; **Feed** (`/feed`), every workout grouped by day; **Log** (`/log`), where each friend syncs or enters workouts; **Wager** (`/wagers`); **Profile** (`/profile`), with their photo, name, goal, heart rates and login link; and **Info** (`/info`), with how it works and the full terms.
 
 ## Put it online
 
