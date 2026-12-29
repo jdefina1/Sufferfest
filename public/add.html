@@ -41,6 +41,16 @@
         <li>Run <code>python3 garmin_sync.py</code> to sync.</li></ol>
       </div>
       <div data-watch="apple">
+      <h3>Apple Shortcut</h3>
+      <p>Free and new. Keep another route until it works for you. Make two automations in Shortcuts, both set to Run Immediately.</p>
+      <ol class="steps">
+        <li>When an Apple Watch Workout starts: save the current date to a file, replacing the old one.</li>
+        <li>When it ends: note the current date as the end, wait a minute, read the saved start, and use Find Health Samples for watch heart rate between the two, with no limit or grouping.</li>
+        <li>Make one <code>time,bpm</code> line per sample, with times in ISO 8601 including seconds and time zone.</li>
+        <li>Use Get Contents of URL to POST JSON with <code>kind</code>, <code>start</code>, <code>end</code> and <code>samples</code> to this address, then show the reply in a notification.
+          <label for="sc-url">URL <small>Keep this private</small></label><div class="copyrow"><input id="sc-url" readonly><button class="btn copy" data-from="sc-url">Copy</button></div></li>
+      </ol>
+      <p>Each workout type needs its own end automation with its own <code>kind</code>.</p>
       <h3>Health Auto Export</h3>
       <ol class="steps"><li>Install <a href="https://apps.apple.com/us/app/health-auto-export-json-csv/id1115567069" rel="noopener">the app</a>. It needs Premium after a trial.</li><li><a class="btn plain" id="hae">Set it up</a></li></ol>
       </div>

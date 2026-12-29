@@ -17,6 +17,7 @@ export async function credentials(secret, player) {
   const seed = `${player.id}:${player.token_hash}`;
   return {
     path: `/api/rungap/${player.id}-${hex(await sign(secret, "address:" + seed)).slice(0, 40)}`,
+    shortcut: `/api/ingest/shortcut/${player.id}-${hex(await sign(secret, "shortcut:" + seed)).slice(0, 40)}`,
     passkey: hex(await sign(secret, "passkey:" + seed)).slice(0, 32),
   };
 }

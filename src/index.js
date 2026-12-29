@@ -4,6 +4,7 @@ import { KINDS, isKind } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
 import { credentials, parseDelivery, signatureOk } from "./rungap.js";
+import { parseShortcut } from "./shortcut.js";
 import { MAX_TOKENS, METRICS, RACES, describeBet, hasEnded, judge, measure, periods, ranking } from "./bets.js";
 import { ensureSchema } from "./schema.js";
 
@@ -339,6 +340,7 @@ const routes = {
       thresholds: s.thresholds, total: s.total, days: s.days,
       canEditHeartRates: today() < RULES.start,
       rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results, detail: detail && JSON.parse(detail.detail) },
+      shortcut: { url: url.origin + c.shortcut },
       workouts: s.workouts.map(describe(s.thresholds)),
     });
   },
@@ -596,6 +598,24 @@ async function rungap(req, env, url) {
   return json({ ok: true });
 }
 
+/** POST /api/ingest/shortcut/<player>-<private code> */
+async function shortcut(req, env, url) {
+  const id = Number(url.pathname.split("/")[4]?.split("-")[0]) || 0;
+  const player = await env.DB.prepare("SELECT * FROM players WHERE id=?").bind(id).first();
+  const c = player && (await credentials(await serverSecret(env), player));
+  if (!c || !(await same(url.pathname, c.shortcut))) throw new Problem(401, "That upload address isn't valid. Copy it again from your page.");
+  if (req.method !== "POST") throw new Problem(405, "Send workouts with POST.");
+  if (isClosed()) throw new Problem(403, CLOSED);
+  const body = await readJson(req);
+  let w;
+  try { w = parseShortcut(body); }
+  catch (e) { throw new Problem(400, e.message); }
+  if (w.end_ts > now() + 300) throw new Problem(400, "That workout ends in the future. Check the phone's clock.");
+  await env.DB.batch([saveWorkout(env, player, w), touch(env, player.id)]);
+  const z = scorePlayer(player, [w]).workouts[0];
+  return json({ ok: true, message: `Saved ${KINDS[w.kind]} on ${w.local_date}: ${z.z3} min hard, ${z.z2} min moderate.` });
+}
+
 export default {
   // Midnight Pacific and closing time, from wrangler.jsonc. board() rescoring a few people at a time is why this may go round again.
   async scheduled(_, env) {
@@ -608,6 +628,7 @@ export default {
     try {
       await ensureSchema(env.DB);
       if (url.pathname.startsWith("/api/rungap/")) return await rungap(req, env, url);
+      if (url.pathname.startsWith("/api/ingest/shortcut/")) return await shortcut(req, env, url);
       const route = routes[`${req.method} ${url.pathname}`];
       return route ? await route(req, env, url) : json({ error: "Not found." }, 404);
     } catch (e) {

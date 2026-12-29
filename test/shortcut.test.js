@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseShortcut } from "../src/shortcut.js";
+
+const body = (extra) => ({
+  kind: "Running", start: "2027-01-04T07:00:00-08:00", end: "2027-01-04T07:45:00-08:00",
+  samples: "2027-01-04T07:00:04-08:00,128\n2027-01-04T07:00:09-08:00,132", ...extra,
+});
+
+test("reads a workout and buckets its heart rate", () => {
+  const w = parseShortcut(body());
+  assert.equal(w.kind, "run");
+  assert.equal(w.local_date, "2027-01-04");
+  assert.equal(w.end_ts - w.start_ts, 2700);
+  assert.deepEqual(w.hist, { 130: 60 });
+});
+test("a resend has the same ID", () => assert.equal(parseShortcut(body()).ext_id, parseShortcut(body()).ext_id));
+test("the date is the local one where it started", () =>
+  assert.equal(parseShortcut(body({ start: "2027-01-04T23:50:00-05:00", end: "2027-01-05T00:20:00-05:00", samples: "2027-01-04T23:51:00-05:00,150" })).local_date, "2027-01-04"));
+test("bad input is refused", () => {
+  assert.throws(() => parseShortcut(body({ start: "" })), /missing/);
+  assert.throws(() => parseShortcut(body({ end: "2027-01-04T06:00:00-08:00" })), /after/);
+  assert.throws(() => parseShortcut(body({ end: "2027-01-06T07:00:00-08:00" })), /24 hours/);
+  assert.throws(() => parseShortcut(body({ samples: "junk" })), /heart rate/);
+});
+test("a lift is kept without heart rate", () =>
+  assert.equal(parseShortcut(body({ kind: "Traditional Strength Training", samples: "" })).kind, "strength"));

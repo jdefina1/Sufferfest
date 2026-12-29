@@ -1,0 +1,26 @@
+// Receives workouts from an Apple Shortcut: JSON with heart rate as one "time,bpm" line per sample.
+import { kindFromText } from "./activity.js";
+import { parseDate } from "./health.js";
+import { histogram } from "./scoring.js";
+
+/** Throws an Error with a message fit to show in the phone's notification. */
+export function parseShortcut(body) {
+  const start = parseDate(body.start), end = parseDate(body.end);
+  if (!start || !end) throw new Error("The start or end time is missing or unreadable.");
+  if (end.t <= start.t) throw new Error("The end time isn't after the start time.");
+  if (end.t - start.t > 24 * 3600) throw new Error("That is over 24 hours. The saved start time is probably old.");
+  const samples = [];
+  for (const line of String(body.samples ?? "").split("\n")) {
+    const [time, rate] = line.split(",");
+    const at = parseDate(time), bpm = parseFloat(rate);
+    if (at && bpm) samples.push({ t: at.t, bpm });
+  }
+  const kind = kindFromText(body.kind) || "other";
+  const hist = histogram(samples, start.t, end.t);
+  // Weight training scores without heart rate, so a lift is kept even with none
+  if (kind !== "strength" && !Object.keys(hist).length) throw new Error("No heart rate arrived for that time.");
+  return {
+    ext_id: "shortcut:" + start.t, source: "shortcut", kind, title: "",
+    local_date: start.date, start_ts: start.t, end_ts: end.t, hist,
+  };
+}

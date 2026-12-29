@@ -57,6 +57,19 @@ test("sending the same workout again changes nothing", async () => {
   await send(rg, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 160 }));
   assert.equal(await total("Ann"), 90);
 });
+test("an Apple Shortcut upload saves once, and only at the private address", async () => {
+  const path = new URL((await call("/api/me", { token: ann })).shortcut.url).pathname;
+  const body = { kind: "Running", start: "2027-01-17T07:00:00-08:00", end: "2027-01-17T07:10:00-08:00",
+    samples: Array.from({ length: 10 }, (_, i) => `2027-01-17T07:0${i}:05-08:00,160`).join("\n") };
+  const before = await total("Ann");
+  assert.equal((await call(path + "0", { body })).status, 401);
+  assert.equal((await call(path, { body })).status, 200);
+  assert.equal((await call(path, { body })).status, 200);
+  assert.equal(await total("Ann"), before + 20);
+  assert.equal((await call(path, { body: { ...body, end: "2027-01-25T07:10:00-08:00", start: "2027-01-25T07:00:00-08:00" } })).status, 400);
+  env.DB.raw.prepare("DELETE FROM workouts WHERE source = 'shortcut'").run();
+  env.DB.raw.prepare("UPDATE scores SET rev = rev + 1").run(); // so the board is worked out again
+});
 test("a wrong passkey is refused and explained on the player's page", async () => {
   assert.equal((await send(rg, makeFit({ start: 1.8e9, seconds: 60, bpm: 160 }), "nope")).status, 401);
   assert.match((await call("/api/me", { token: ann })).rungap.log[0].note, /passkey/);
