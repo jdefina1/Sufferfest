@@ -85,7 +85,7 @@ function drawBoard() {
   const seen = new Set([...earned.values()].flat().map((b) => b.key));
   $("#icons").hidden = !seen.size;
   $("#icons").replaceChildren(...Object.keys(MEANING).filter((k) => seen.has(k)).map((key) => badge({ key, text: MEANING[key] }, true)));
-  $("#key").hidden = !players.length;
+  $("#legend").hidden = !players.length;
   $("#key").replaceChildren("Points", ...[["l1", "1–44"], ["l2", "45–99"], ["l3", "100–179"], ["l4", "180+"]].map(([c, t]) => el("span", {}, el("i", { class: c }), t)), el("span", {}, el("i", { class: "l3 hand" }), "Manual"));
 }
 
