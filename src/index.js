@@ -159,6 +159,22 @@ async function board(env) {
   return { rules: publicRules(), players: rows, catchingUp: stale.length > SCORE_AT_ONCE };
 }
 
+/** Works out every open wager, and calls the ones that have ended. Runs at midnight, and whenever the page is opened. */
+async function settle(env) {
+  const { players, catchingUp } = await board(env);
+  const { results } = await env.DB.prepare(BETS + " WHERE b.status IN ('offered','accepted','declined','done') ORDER BY b.id DESC").all();
+  const day = today(), calls = [];
+  for (const b of results) {
+    if (b.status !== "accepted") continue;
+    const j = judge(b, players);
+    Object.assign(b, { from_score: j.from_score ?? null, to_score: j.to_score ?? null, ahead: j.ahead, podium: j.table && JSON.stringify(j.table) });
+    if (day < finalOn(b.end_date) || catchingUp) continue;
+    b.status = "done"; b.winner = j.over;
+    calls.push(env.DB.prepare("UPDATE bets SET status='done', winner=?, from_score=?, to_score=?, podium=? WHERE id=? AND status='accepted'").bind(b.winner, b.from_score, b.to_score, b.podium ?? null, b.id));
+  }
+  if (calls.length) await env.DB.batch(calls);
+  return { players, catchingUp, results, day };
+}
 const banned = (env, id) => env.DB.prepare("SELECT 1 FROM wager_bans WHERE player_id=?").bind(id).first();
 const BANNED = "The organizer has banned you from wagers. Ask them about it.";
 const BETS = `SELECT b.*, f.name AS from_name, t.name AS to_name, p.name AS pick_name, r.name AS rival_name, x.name AS third_name FROM bets b
@@ -390,17 +406,7 @@ const routes = {
   "GET /api/bets": async (req, env) => {
     const me = await requireMember(req, env);
     const out = new Set((await env.DB.prepare("SELECT player_id FROM wager_bans").all()).results.map((r) => r.player_id));
-    const [{ players, catchingUp }, { results }] = [await board(env), await env.DB.prepare(BETS + " WHERE b.status IN ('offered','accepted','declined','done') ORDER BY b.id DESC").all()];
-    const day = today(), calls = [];
-    for (const b of results) {
-      if (b.status !== "accepted") continue;
-      const j = judge(b, players);
-      Object.assign(b, { from_score: j.from_score ?? null, to_score: j.to_score ?? null, ahead: j.ahead, podium: j.table && JSON.stringify(j.table) });
-      if (day < finalOn(b.end_date) || catchingUp) continue;
-      b.status = "done"; b.winner = j.over;
-      calls.push(env.DB.prepare("UPDATE bets SET status='done', winner=?, from_score=?, to_score=?, podium=? WHERE id=? AND status='accepted'").bind(b.winner, b.from_score, b.to_score, b.podium ?? null, b.id));
-    }
-    if (calls.length) await env.DB.batch(calls);
+    const { players, catchingUp, results, day } = await settle(env);
     const show = (b) => ({
       id: b.id, kind: b.kind, text: describeBet(b), from: { id: b.from_id, name: b.from_name, has: b.pick_name, score: b.from_score }, to: { id: b.to_id, name: b.to_name, has: b.rival_name, score: b.to_score },
       others: b.kind !== "duel" || b.pick_id !== b.from_id || b.rival_id !== b.to_id, // about somebody else
@@ -586,6 +592,11 @@ async function rungap(req, env, url) {
 }
 
 export default {
+  // Midnight Pacific, from wrangler.jsonc. board() rescoring a few people at a time is why this may go round again.
+  async scheduled(_, env) {
+    await ensureSchema(env.DB);
+    for (let i = 0; i < 6 && (await settle(env)).catchingUp; i++);
+  },
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);

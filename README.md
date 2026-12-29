@@ -54,7 +54,7 @@ If the same session arrives twice, it counts once: a synced copy beats a manual 
 
 ## Wagers
 
-Two people can wager each other any number of tokens on `/wagers`: head to head, on a goal, or on a race. Each side can risk a different amount. Add a type to `METRICS` or `RACES` in `src/bets.js` and it shows up in the form. Tokens are worth nothing: there are no balances and no way to send, buy or cash one in. Wagers are decided when someone opens the page two days after they end. You can cancel one from `/admin`. The logic is in `src/bets.js`.
+Two people can wager each other any number of tokens on `/wagers`: head to head, on a goal, or on a race. Each side can risk a different amount. Add a type to `METRICS` or `RACES` in `src/bets.js` and it shows up in the form. Tokens are worth nothing: there are no balances and no way to send, buy or cash one in. Wagers are decided at midnight Pacific as they end, by the timer in `wrangler.jsonc`. You can cancel one from `/admin`. The logic is in `src/bets.js`.
 
 ## Settling disputes
 

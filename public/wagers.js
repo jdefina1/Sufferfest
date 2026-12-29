@@ -51,9 +51,9 @@ function pending() {
 }
 function active(b) {
   const today = data.rules.today, started = today >= b.since;
-  const when = !started ? `starts ${short(b.since)}` : today < b.end ? `${plural(daysBetween(today, b.end), "day")} left` : today === b.end ? "last day" : `final ${short(b.final)}`;
+  const when = !started ? `starts ${short(b.since)}` : today < b.end ? `${plural(daysBetween(today, b.end), "day")} left` : "ends at midnight";
   return row(b, names(b, b.ahead), sub(started ? brief(b) : b.text, when), null,
-    started && table(b, b.ahead), picks(b), !even(b) && el("p", {}, `${b.from.name} risks ${fmt(b.amount)} to win ${fmt(b.toAmount)}. ${b.to.name} risks ${fmt(b.toAmount)} to win ${fmt(b.amount)}.`), el("p", {}, b.kind === "duel" ? deal(b) : dates(b)), today > b.end && el("p", {}, "Late workouts still count until it’s final."),
+    started && table(b, b.ahead), picks(b), !even(b) && el("p", {}, `${b.from.name} risks ${fmt(b.amount)} to win ${fmt(b.toAmount)}. ${b.to.name} risks ${fmt(b.toAmount)} to win ${fmt(b.amount)}.`), el("p", {}, b.kind === "duel" ? deal(b) : dates(b)), started && el("p", {}, `Ends at midnight Pacific on ${short(b.end)}. Only workouts on the site by then count.`),
     [b.from.id, b.to.id].includes(data.me) && (!b.cancelBy ? button("Cancel wager", b.id, "cancel", "Ask to cancel? The other person has to agree.")
       : b.cancelBy === data.me && el("div", { class: "acts" }, el("span", {}, "You asked to cancel."), button("Never mind", b.id, "keep"))));
 }

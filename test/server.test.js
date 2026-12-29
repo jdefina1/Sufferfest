@@ -226,9 +226,11 @@ test("a bet goes from challenge to result, and only the two people can answer it
   let now = await call("/api/bets", { token: c });
   assert.deepEqual(now.open.map((x) => [x.from.score, x.to.score, x.ahead]).sort(), [[60, 50, 1], [60, 60, 0]]);
   await call("/api/manual", { token: a, body: { kind: "strength", date: "2027-01-06", start: "17:00", start_ts: at("2027-01-06T17:00:00-08:00"), minutes: 15 } });
-  on("2027-01-13T07:59:00Z"); // still January 12 in California
+  on("2027-01-11T07:59:00Z"); // still January 10 in California
   assert.equal((await call("/api/bets", { token: c })).done.length, 0);
-  on("2027-01-13T08:01:00Z");
+  on("2027-01-11T08:00:00Z");
+  await worker.scheduled({}, env); // the midnight timer, before anyone opens the page
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM bets WHERE status='done'").get().n, 2);
   now = await call("/api/bets", { token: c });
   assert.deepEqual(now.done.map((x) => [x.winner, x.from.score, x.to.score]).sort(), [[1, 75, 50], [1, 75, 60]]);
   assert.deepEqual(now.ranking.map((p) => [p.name, p.net, p.won, p.lost]), [["Bea", 5007, 2, 0], ["Cal", -5007, 0, 2]]);
@@ -247,10 +249,10 @@ test("a bet goes from challenge to result, and only the two people can answer it
   assert.equal((await call("/api/bets", { token: "admin" })).done.length, 0);
   Date.now = was;
 });
-test("a bet to the last day waits for disputes to close", async () => {
+test("wagers are called the day after they end", async () => {
   const { finalOn } = await import("../src/bets.js");
-  assert.equal(finalOn("2027-01-31"), "2027-02-05");
-  assert.equal(finalOn("2027-01-30"), "2027-02-02");
+  assert.equal(finalOn("2027-01-31"), "2027-02-01");
+  assert.equal(finalOn("2027-01-10"), "2027-01-11");
 });
 test("a wager ban cancels what's undecided and blocks new wagers until it's lifted", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-05T20:00:00Z");
@@ -287,7 +289,7 @@ test("a wager can be about two other people, but never on yourself to lose", asy
   on("2027-01-13T20:00:00Z");
   const run = (p, z3) => call("/api/manual", { token: p.token, body: { kind: "run", date: "2027-01-12", start: "06:00", start_ts: at("2027-01-12T06:00:00-08:00"), minutes: 60, z2: 0, z3 } });
   await run(Gus, 50); await run(Ivy, 10); await run(Jan, 20); // Gus's own points don't matter
-  on("2027-01-20T20:00:00Z");
+  on("2027-01-18T08:00:00Z");
   const { ranking, done } = await call("/api/bets", { token: Jan.token });
   const d = done.find((x) => x.id === b.id);
   assert.deepEqual([d.winner, d.from.score, d.to.score], [2, 20, 40]);
@@ -324,7 +326,7 @@ test("goals and races settle from the same scores, and each side can risk a diff
   await run(Max, 0, 20); await run(Ned, 40, 0); await run(Kit, 11, 0); // Max and Ned are level on 40, and Max has the hard minutes
   assert.equal(await make({ kind: "goal", metric: "points", target: 40, pick: Max.id, period: "month" }), "Max is already there. Pick a bigger number.");
   assert.ok(Number.isInteger(await make({ kind: "race", race: "show", pick: Max.id, period: "month" })));
-  on("2027-02-05T20:00:00Z");
+  on("2027-02-01T08:00:00Z");
   const { done } = await call("/api/bets", { token: Ned.token });
   const by = Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, done.find((d) => d.id === id)?.winner]));
   assert.deepEqual(by, { hit: 1, miss: 2, wont: 1, win: 1, exacta: 2, box: 1, notwin: 1 });

@@ -56,8 +56,8 @@ export function periods(today, rules = RULES) {
   const weeks = rules.wagerWeeks.map(([since, end], i) => ({ key: "w" + (i + 1), name: `Week ${i + 1}`, since, start: since, end })).filter((w) => w.start > today);
   return first > rules.end ? weeks : [...weeks, { key: "month", name: "Whole month", since: rules.start, start: [plusDays(first, 2), rules.end].sort()[0], end: rules.end }];
 }
-/** The first day a wager can be called: two full days for late workouts, or once disputes close if it ran to the last day. */
-export const finalOn = (end, rules = RULES) => plusDays(end === rules.end ? rules.disputesClose : plusDays(end, 2), 1);
+/** Wagers are called the moment they end: 12:00 AM on the next day. What is on the site then is what counts. */
+export const finalOn = (end) => plusDays(end, 1);
 
 const between = (days, start, end) => Object.entries(days || {}).filter(([d]) => d >= start && d <= end).sort(([a], [b]) => (a < b ? -1 : 1));
 export const measure = (days, metric, start, end) => METRICS[metric].of(between(days, start, end));

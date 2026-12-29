@@ -5,5 +5,7 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   // No id needed: Cloudflare creates the database on the first deploy and keeps it linked.
   // The app creates its own tables the first time it runs.
-  "d1_databases": [{ "binding": "DB", "database_name": "sufferfest" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "sufferfest" }],
+  // Settles wagers. 08:00 UTC is midnight Pacific in winter; change it if a contest runs in summer time
+  "triggers": { "crons": ["0 8 * * *"] }
 }

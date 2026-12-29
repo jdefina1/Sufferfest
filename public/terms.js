@@ -18,9 +18,7 @@ export function termsText(r) {
   const extra = r.extraWeekendDays.length
     ? `The following dates also receive the Weekend Cap: ${r.extraWeekendDays.map(long).join("; ")}. No other holiday does.`
     : "Public holidays that fall on a weekday, including New Year's Day and Martin Luther King Jr. Day, are Weekdays. A day off work is not a Weekend Day. A Friday that feels like a Saturday is a Friday.";
-  // Same rule as finalOn in src/bets.js: two full days, or once disputes close
-  const later = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-  const decided = (end) => (end === r.end ? later(r.disputesClose, 1) : later(end, 3));
+  const decided = (end) => new Date(Date.parse(end + "T12:00:00Z") + 864e5).toISOString().slice(0, 10); // same as finalOn in src/bets.js
   const before = days.filter((d) => d < r.wagerWeeks[0][0]), md = (d) => niceDate(d, { month: "long", day: "numeric" });
   const loose = before.length > 1 ? `${md(before[0])} through ${md(before.at(-1))}` : "";
   return `
@@ -250,7 +248,8 @@ export function termsText(r) {
   * exacta: names 1st and 2nd in the right order. Quinella: names the top 2 in any order; and
   * trifecta: names 1st, 2nd and 3rd in the right order. Trifecta box: names the top 3 in any order.
 - A race is run on Points over its dates. Level Points are separated by the same steps as {{ties}}, for every place and not only first. Participants still level share the better place, so nobody takes the next one. Nobody places without a Point.
-- [betfinal] Wagers are decided at the times in {{wagerdates}}, which leave room for late entries. A decided wager does not change, even if a Workout is later added, corrected or Voided.
+- [betfinal] Wagers are decided the moment they end, at the times in {{wagerdates}}, from what is on the Site at that moment. A Workout synced or entered later still counts on the Leaderboard, if it is in time under {{deadline}}, but not for the wager. A decided wager does not change, even if a Workout is later added, corrected or Voided. Forgetting to sync is not grounds for appeal.
+- It follows that a whole-month wager can end differently from the final standings, which stay open for late entries and disputes.
 - Each side can risk a different number of tokens, so a long shot can pay more than it costs. The loser loses what they risked and the winner wins that same number.
 - If a head to head wager is level, active days, workouts, streaks and variety are decided on Points over the same dates. If it is still level, or it was about something else, it is a tie and nobody wins tokens. Goals and races never tie.
 - An accepted wager can be cancelled if both people agree before it is decided. Being behind is not a reason the other person has to accept.
