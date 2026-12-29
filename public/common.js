@@ -206,20 +206,19 @@ export async function drawBars() {
     });
   } catch (e) { if (e.status === 401 || e.status === 403) $("#mini").hidden = true; }
 }
-/** The highlight in the bar slides to a tab the moment it's tapped, while the next page is on its way. */
-function slideTabs() {
-  const pill = $(".pill"), here = $(".here");
-  if (!here) return;
-  const start = here.style.cssText, on = here.classList.contains("on");
-  pill.addEventListener("click", (e) => {
-    const a = e.target.closest("a");
-    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-    const n = [...pill.querySelectorAll("a")].indexOf(a);
-    if (!here.classList.contains("on")) { here.style.transition = "opacity .2s"; here.style.setProperty("--n", n); here.offsetWidth; here.style.transition = ""; }
-    here.style.setProperty("--n", n); here.classList.add("on"); pill.dataset.to = n;
+/**
+ * Moving between pages. This page fades out on a tap, and leaves a note of which tab was lit.
+ * The next one reads the note in gate.js, slides the highlight over from there, and fades in.
+ */
+function pageMoves() {
+  const root = document.documentElement, lit = $(".here.on");
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[href]");
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute("download")) return;
+    if (a.origin === location.origin && a.pathname !== location.pathname) root.classList.add("leaving");
   });
-  // Coming back with the back button can show this page exactly as it was left
-  addEventListener("pageshow", (e) => { if (e.persisted) { here.style.cssText = start; here.classList.toggle("on", on); delete pill.dataset.to; } });
+  addEventListener("pagehide", () => { try { sessionStorage.setItem("suffer-tab", JSON.stringify([lit && +lit.style.getPropertyValue("--n"), Date.now()])); } catch { /* it just won't slide */ } });
+  addEventListener("pageshow", (e) => { if (e.persisted) root.classList.remove("leaving"); }); // the back button can show it just as it was left
 }
 /** The box at the top closes when you tap elsewhere or press Escape. */
 function closePicker(e) {
@@ -229,7 +228,7 @@ function closePicker(e) {
   if (e.type === "keydown") $("summary", open).focus();
 }
 if (typeof document !== "undefined") { // the terms tests load this file without a page
-  slideTabs();
+  pageMoves();
   drawBars();
   for (const type of ["click", "keydown"]) document.addEventListener(type, closePicker);
   addEventListener("pageshow", () => { const open = $(".picker[open]"); if (open) open.open = false; }); // coming back to the page

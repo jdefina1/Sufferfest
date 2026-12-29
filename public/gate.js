@@ -8,3 +8,10 @@
   if (document.currentScript.hasAttribute("data-public")) document.documentElement.classList.add("out");
   else location.replace("/welcome");
 })();
+// Where the highlight in the bar slides from. Set here, before anything draws, so it never shows in the wrong place first.
+(function () {
+  try {
+    var was = JSON.parse(sessionStorage.getItem("suffer-tab")), root = document.documentElement;
+    if (was && was[0] !== null && Date.now() - was[1] < 4000) { root.style.setProperty("--from", was[0]); root.classList.add("slid"); }
+  } catch (e) {}
+})();

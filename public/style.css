@@ -64,9 +64,7 @@ footer { margin-top: 2.5rem; padding-bottom: 1.5rem; }
 .pill a { flex: 1 1 0; gap: .15rem; padding: .5rem .2rem .45rem; border-radius: 999px; font-size: .75rem; font-weight: 550; line-height: 1.2; }
 .tabs a[aria-current] { color: var(--text); } .pill a[aria-current] svg { fill: var(--hot); color: var(--hot); }
 .pill a { position: relative; z-index: 1; transition: color .2s, transform .15s; } .pill svg { transition: fill .2s, color .2s; } .pill a:active, .tabs .round:active { transform: scale(.93); }
-.here { position: absolute; z-index: 0; top: .3rem; bottom: .3rem; left: .3rem; width: calc((100% - .6rem) / 3); border-radius: 999px; background: var(--raise2); opacity: 0; transform: translateX(calc(var(--n) * 100%)); transition: transform .38s cubic-bezier(.3, 1.25, .45, 1), opacity .2s; } .here.on { opacity: 1; }
-.pill[data-to] a[aria-current] { color: var(--dim); } .pill[data-to] a[aria-current] svg { fill: currentColor; color: inherit; }
-.pill[data-to="0"] a:nth-of-type(1), .pill[data-to="1"] a:nth-of-type(2), .pill[data-to="2"] a:nth-of-type(3) { color: var(--text) !important; } .pill[data-to="0"] a:nth-of-type(1) svg, .pill[data-to="1"] a:nth-of-type(2) svg, .pill[data-to="2"] a:nth-of-type(3) svg { fill: var(--hot) !important; color: var(--hot) !important; }
+.here { position: absolute; z-index: 0; top: .3rem; bottom: .3rem; left: .3rem; width: calc((100% - .6rem) / 3); border-radius: 999px; background: var(--raise2); opacity: 0; transform: translateX(calc(var(--n) * 100%)); } .here.on { opacity: 1; }
 .tabs .round { transition: transform .15s; flex: none; place-items: center; width: 3.8rem; height: 3.8rem; border-radius: 50%; background: var(--hot); color: var(--bg); box-shadow: 0 8px 30px rgb(0 0 0 / .55); } .round svg { width: 1.8rem; height: 1.8rem; } .round span { display: none; }
 .tabs .round[aria-current] { color: var(--bg); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text); }
 
@@ -299,16 +297,12 @@ a.card { color: var(--text); } a.card::after { transform: rotate(-45deg); margin
 .recap { display: block; width: 100%; margin: 1rem 0 1.5rem; border-radius: var(--r); border: 1px solid var(--line); } #week { margin-top: .6rem; } #text { font-size: .92rem; } #week + .msg:empty { min-height: 0; margin: 0; }
 .warn { box-shadow: inset 0 0 0 1px rgb(46 134 255 / .5); } .card .warn { background: var(--raise2); } .warn .btn { margin-right: 1rem; } .warn .example { background: none; padding: 0; margin: 0; }
 
-/* Moving between pages: the bars hold still, the highlight slides, and the rest fades quickly.
-   Browsers that can't do this just change pages. */
+/* Moving between pages: the bars hold still, the highlight slides over, and the rest fades out and in */
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .14s; }
-  ::view-transition-group(*) { animation-duration: .3s; animation-timing-function: cubic-bezier(.3, 1.25, .45, 1); }
-  ::view-transition-group(root) { animation-duration: .14s; }
+  .slid .here.on { animation: slide .3s cubic-bezier(.4, 0, .2, 1); }
+  header.top, main { animation: appear .26s ease-out; transition: opacity .12s ease-in; }
+  .leaving header.top, .leaving main { opacity: 0; }
 }
-@media (prefers-reduced-motion: no-preference) and (max-width: 39.99rem) {
-  .pill { view-transition-name: pill; } .here.on { view-transition-name: here; } .tabs .round { view-transition-name: log; }
-  .pill a:nth-of-type(1) { view-transition-name: tab1; } .pill a:nth-of-type(2) { view-transition-name: tab2; } .pill a:nth-of-type(3) { view-transition-name: tab3; }
-}
-@media (prefers-reduced-motion: reduce) { .here, .pill a, .tabs .round { transition: none; } }
+@keyframes slide { from { transform: translateX(calc(var(--from) * 100%)); } }
+@keyframes appear { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pill a, .tabs .round { transition: none; } }
