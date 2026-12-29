@@ -540,7 +540,7 @@ const routes = {
       rules: publicRules(), me: me?.id ?? null, banned: !!me && out.has(me.id), periods: periods(day),
       metrics: Object.entries(METRICS).map(([key, m]) => ({ key, label: m.label, group: m.group })),
       races: Object.entries(RACES).map(([key, r]) => ({ key, label: r.label, need: r.need, ordered: !!r.ordered })),
-      people: players.map((p) => ({ id: p.id, name: p.name, banned: out.has(p.id) })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
+      people: players.map((p) => ({ id: p.id, name: p.name, photo: p.photo ?? null, banned: out.has(p.id) })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
       waiting: results.filter((b) => b.status === "offered" && offer(b) && b.to_id === me.id).map(show),
       sent: results.filter((b) => ["offered", "declined"].includes(b.status) && offer(b) && b.from_id === me.id).map(show),
       open: results.filter((b) => b.status === "accepted").sort((a, b) => a.end_date.localeCompare(b.end_date)).map(show),

@@ -19,30 +19,37 @@
 <header class="top"><div class="topbar"><h1>Wager</h1><button class="btn plain small" id="plus" hidden>New wager</button><a class="mini" id="mini" href="/profile" aria-label="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20c0-3.9 3.2-6.2 7.5-6.2s7.5 2.3 7.5 6.2z"/></svg></a></div></header>
 <nav class="tabs" aria-label="Pages"><div class="pill"><i class="here on" style="--n:2" aria-hidden="true"></i><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Board</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/wagers" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9.1" stroke-width="1.6"/><circle cx="12" cy="12" r="7.2" stroke-width="3" stroke-dasharray="3.77 3.77" stroke-dashoffset="1.885"/><circle cx="12" cy="12" r="4.4" stroke-width="1.4"/></g></svg><span>Wager</span></a></div><a class="round" href="/log" aria-label="Log activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Log</span></a></nav>
 <main>
-  <p class="fine">Tokens are just for fun and have no value. No cash side wagers. <a href="/info#tokens">Rules</a></p>
   <p id="banned" class="msg" hidden>The organizer has banned you from wagers.</p>
   <p id="problem" class="msg bad" role="alert" hidden></p>
-  <ul class="tiles pending" id="pending" aria-label="Pending" hidden></ul>
-  <section><h3>Active</h3><ul class="tiles" id="open"></ul></section>
-  <section id="rank" hidden><h3>Tokens</h3><ol class="tokens"></ol></section>
-  <section id="finished" hidden><h3>Finished</h3><ul class="tiles" id="done"></ul></section>
+  <ul class="pending" id="pending" aria-label="Pending" hidden></ul>
+  <div class="seg views" id="views" role="group" aria-label="Show" hidden><button data-view="open" aria-pressed="true">Active</button><button data-view="done" aria-pressed="false">Finished</button><button data-view="rank" aria-pressed="false">Standings</button></div>
+  <ul class="wagers" id="open"></ul>
+  <ul class="wagers" id="done" hidden></ul>
+  <ol class="wagers tokens" id="rank" hidden></ol>
+  <p class="fine">Tokens are just for fun and have no value. No cash side wagers. <a href="/info#tokens">Rules</a></p>
 </main>
-<dialog id="new" aria-labelledby="newtitle">
+<dialog id="new" class="sheet" aria-labelledby="newtitle">
   <form id="form">
-    <div class="headrow"><h2 id="newtitle">New wager</h2><button type="button" class="textbtn" id="close">Close</button></div>
+    <div class="headrow"><h2 id="newtitle">New wager</h2><button type="button" class="x" id="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div>
     <p id="alone" hidden>Nobody else has joined yet. As soon as a friend does, you can wager with them.</p>
     <div class="seg" id="kinds" role="group" aria-label="Kind of wager"><button type="button" data-kind="duel">Head to head</button><button type="button" data-kind="goal">Goal</button><button type="button" data-kind="race">Race</button></div>
-    <label for="to">Wager with</label><select id="to" required></select>
-    <div data-for="race"><label for="race">Race wager</label><select id="race"></select></div>
-    <fieldset class="bare"><legend id="whotitle">Who wins?</legend><div class="who" id="who"><select id="pick" required></select><span data-for="duel">beats</span><select id="rival" required></select><select id="third" required></select></div></fieldset>
-    <div class="pair"><div data-for="goal"><label for="target">Reaches</label><input id="target" type="number" min="1" step="1" inputmode="numeric" required></div><div data-for="duel goal"><label for="metric" id="metriclabel">Most</label><select id="metric" required></select></div></div>
-    <div data-for="goal race"><label for="flip">You say</label><select id="flip"><option value="">Yes, it happens</option><option value="1">No, it doesn’t</option></select></div>
-    <label for="period">When</label><select id="period" required></select>
-    <p class="quiet when"><a href="/info#wagerdates" target="_blank">Exact dates and times</a></p>
-    <div class="pair"><div><label for="amount">You risk</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" required></div><div><label for="toAmount" id="stakelabel">They risk</label><input id="toAmount" type="number" min="1" step="1" inputmode="numeric" required></div></div>
+    <div class="lines">
+      <div><label for="to">Wager with</label><select id="to" required></select></div>
+      <div data-for="race"><label for="race">Type</label><select id="race"></select></div>
+      <div role="group" aria-labelledby="whotitle"><span id="whotitle">Who wins?</span><div class="who" id="who"><select id="pick" required></select><span data-for="duel">beats</span><select id="rival" required></select><select id="third" required></select></div></div>
+      <div data-for="duel goal"><label for="metric" id="metriclabel">Compare</label><select id="metric" required></select></div>
+      <div data-for="goal"><label for="target">Reaches</label><input id="target" type="number" min="1" step="1" inputmode="numeric" placeholder="0" required></div>
+      <div data-for="goal race"><label for="flip">You say</label><select id="flip"><option value="">Yes, it happens</option><option value="1">No, it doesn’t</option></select></div>
+      <div><label for="period">When</label><select id="period" required></select></div>
+    </div>
+    <div class="lines">
+      <div><label for="amount">You risk</label><input id="amount" type="number" min="1" step="1" inputmode="numeric" placeholder="0" required></div>
+      <div><label for="toAmount" id="stakelabel">They risk</label><input id="toAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="0" required></div>
+    </div>
     <p class="quiet" id="payoff"></p>
     <p class="msg bad" id="msg" role="alert"></p>
     <button class="btn" id="go">Send</button>
+    <p class="quiet when"><a href="/info#wagerdates" target="_blank">Exact dates and times</a></p>
   </form>
 </dialog>
 </body>
