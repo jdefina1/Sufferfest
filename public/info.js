@@ -62,7 +62,7 @@ function posting(r) {
     ask("I don’t have an iPhone", p("Add workouts manually, or upload the .fit file. Garmin users will find an upload button on the Add page, under Set up sync, then Other ways to sync.")),
     ask("I forgot to post for a few days", p(`That’s fine. You can add anything from the contest until ${closeTime(r)} Pacific on ${day(r.end)}. After that the site won’t take it.`)),
     ask("How do I log in on another device?", p("Open your personal link there, or paste it on the login screen. You can send it to yourself from the bottom of your Add page.")),
-    ask("I lost my personal link", p("Ask the organizer for a new one. You’ll need to paste the new URL and passkey into RunGap.")),
+    ask("I lost my personal link", p("Ask the organizer. He can send it to you again.")),
   ];
 }
 
