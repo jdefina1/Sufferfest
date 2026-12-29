@@ -230,3 +230,7 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .headrow .btn { margin-right: 0; }
 .under { flex-wrap: wrap; } .under .badges { justify-content: flex-end; margin-left: auto; } .row:not(:has(.under)) :is(.name, .total) { grid-row: 1 / 3; }
 .unranked .row { grid-template-columns: 0 auto 1fr auto; }
+
+/* The way to Info: a small mark at the top, with room around it for a thumb */
+.i { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin: -.75rem -.7rem -.75rem auto; color: var(--dim); } .i svg { width: 1.45rem; height: 1.45rem; fill: currentColor; }
+.top.small:has(.i) { display: flex; align-items: center; } .top:not(.small) .status { align-items: center; } .status .i { color: var(--dim); }
