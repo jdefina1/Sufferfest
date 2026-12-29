@@ -159,8 +159,8 @@ test("RunGap: real field names are lower case, and give the type, title and time
   assert.ok(!JSON.stringify(detail).includes("06:30")); // names and types only
 });
 test("RunGap: an offset like GMT-0800 puts the workout on the right day", async () => {
-  const day = async (timezone) => { // 06:30 UTC on January 5
-    const [body, type] = await form([["file", makeFit({ start, seconds: 600, bpm: 150 }), "a.fit", "application/vnd.ant.fit"], ["metadata", JSON.stringify({ timezone }), "m.json", "application/json"]]);
+  const day = async (timezone) => { // 06:30 UTC on January 5, in a file whose own clock is no use
+    const [body, type] = await form([["file", makeFit({ start, seconds: 600, bpm: 150, offset: 99 * 3600 }), "a.fit", "application/vnd.ant.fit"], ["metadata", JSON.stringify({ timezone }), "m.json", "application/json"]]);
     return (await parseDelivery(body, type, "America/Los_Angeles")).local_date;
   };
   assert.deepEqual(await Promise.all(["GMT-0800", "GMT-0500", "GMT+0100", "GMT+0530", "GMT", "nonsense"].map(day)), ["2027-01-04", "2027-01-05", "2027-01-05", "2027-01-05", "2027-01-05", "2027-01-04"]);
