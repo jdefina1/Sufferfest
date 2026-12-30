@@ -1,11 +1,12 @@
-// Little rewards next to people's names. They only ever celebrate: nothing here shows someone slipping.
+// Little rewards next to people's names. They celebrate, and nothing here shows someone slipping. The cap is
+// the one tease, and the group hands that out.
 // Everything is worked out from the same days the leaderboard shows.
 import { dateRange, el, fmt, plural } from "./common.js";
 
 export const STREAK_FROM = 3;
 const line = (d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 export const ICONS = {
-  streak: '<path d="M12.6 1.8c.5 4.2 5.9 6.3 5.9 12.2a6.5 6.5 0 0 1-13 .2c0-2.9 1.3-4.7 2.7-6.3.3 1.7 1 2.7 1.9 3.1-.2-3.5.4-6.7 2.5-9.2z"/>',
+  streak: '<path fill-rule="evenodd" d="M13.2 1.6C13.6 5 19.6 8.2 19.6 14.6A7.6 7.6 0 0 1 4.4 14.6C4.4 11 6.5 9 7.3 6.8C8.8 7.7 9.5 9 9.7 10.4C11.9 8.2 13.2 5 13.2 1.6ZM12.1 12.4C11.8 14.2 9.3 15 9.3 17.3A2.8 2.8 0 0 0 14.9 17.3C14.9 15.3 13.3 14.3 12.1 12.4Z"/>',
   up: '<path d="M12 3.5 19.5 12H15v8.5H9V12H4.5z"/>',
   hard: '<path d="M13.8 1.8 4.8 13.8h5.7l-1.3 8.4 9.6-12.4h-6z"/>',
   easy: line("M2.5 9c3.2-4 6.3-4 9.5 0s6.3 4 9.5 0M2.5 16c3.2-4 6.3-4 9.5 0s6.3 4 9.5 0"),
@@ -15,6 +16,8 @@ export const ICONS = {
   variety: '<circle cx="7" cy="7" r="4"/><path d="M13.5 3h7.5v8h-7.5zM7 13l4.5 8h-9zM17.2 12.7l4.3 4.3-4.3 4.3-4.3-4.3z"/>',
   best: '<path d="M12 1.8 14.6 9.4 22.2 12l-7.6 2.6L12 22.2l-2.6-7.6L1.8 12l7.6-2.6z"/>',
   better: line("M2.5 17.5 9 11l4 4 8-8.5M15 6.5h6v6"),
+  loved: '<path d="M12 21.2C5.6 16.2 2 12.6 2 8.3A5.3 5.3 0 0 1 7.3 3c1.9 0 3.6.9 4.7 2.5C13.1 3.9 14.8 3 16.7 3A5.3 5.3 0 0 1 22 8.3c0 4.3-3.6 7.9-10 12.9z"/>',
+  capped: '<path d="M3 15.5a8.3 8.3 0 0 1 14.2-5.9c1.3 1.3 2.2 3 2.4 4.9 1.6.4 2.9 1.3 3.4 2.6.3.9-.4 1.6-1.3 1.4-5.6-1.3-11.6-1.3-17.2 0-.8.2-1.5-.4-1.5-1.2z"/>',
   crown: '<path d="M2.5 7 7.7 11 12 3.5 16.3 11l5.2-4-2 12.5h-15z"/>',
 };
 const sum = (list, f) => list.reduce((n, d) => n + (f(d) || 0), 0), top = (list, f) => list.reduce((n, d) => Math.max(n, f(d) || 0), 0);
@@ -25,6 +28,8 @@ const TITLES = {
   bestday: [(l) => top(l, (d) => d.points), (n) => `Biggest single day, ${plural(n, "point")}`],
   lifting: [(l) => sum(l, (d) => d.lifting), (n) => `Most lifting, ${plural(n, "minute")}`],
   variety: [(l) => { const k = new Set(l.flatMap((d) => d.kinds || [])).size; return k > 1 ? k : 0; }, (n) => `Most variety, ${n} different activities`],
+  loved: [(l) => sum(l, (d) => d.fires), (n) => `Most loved, ${plural(n, "fire")}`],
+  capped: [(l) => sum(l, (d) => d.caps), (n) => `Most capped, ${plural(n, "cap")}`],
 };
 const MOST_SHARED = 3; // a title half the group is tied for isn't one
 
@@ -71,4 +76,6 @@ export function badges(players, r, days = null) {
 
 const icon = (key) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`; return t.content.firstChild; };
 /** One badge. With words, for the list inside an open row and the key. */
-export const badge = ({ key, n, text }, words = false) => el("span", { class: `badge b-${key}`, title: text, ...(words ? {} : { role: "img", "aria-label": text }) }, icon(key), !words && n ? el("b", {}, n) : null, words ? text : null);
+export const badge = ({ key, n, text }, words = false) => el("span", { class: `badge b-${key}`, title: text, ...(words ? {} : { role: "img", "aria-label": text }) },
+  ...(key === "streak" ? [el("b", {}, n), words ? text.slice(String(n).length + 1) : null] // just the number
+    : [icon(key), !words && n ? el("b", {}, n) : null, words ? text : null]));

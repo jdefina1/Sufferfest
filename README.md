@@ -88,7 +88,7 @@ flowchart TB
 | Back end | One Cloudflare Worker, with no runtime dependencies |
 | Database | Cloudflare D1 (SQLite) |
 | Charts and recap picture | Hand-drawn SVG and canvas |
-| Tests | 151, on Node's built-in test runner with an in-memory SQLite database |
+| Tests | 154, on Node's built-in test runner with an in-memory SQLite database |
 | Deploys | Every push to `main` goes live |
 
 ### From heartbeat to points
@@ -128,4 +128,4 @@ npm test
 
 Built by [Will VanderZanden](https://github.com/willvan35) with [Claude](https://claude.com/product/claude-code) writing the code. [JR](https://github.com/jdefina1) added the charts, private stats, reactions and Apple Shortcut sync.
 
-The typeface is [Host Grotesk](licenses/host-grotesk-OFL.txt), under the SIL Open Font License.
+The typefaces are [Host Grotesk](licenses/host-grotesk-OFL.txt) and, for streaks, [Racing Sans One](licenses/racing-sans-one-OFL.txt), under the SIL Open Font License.
