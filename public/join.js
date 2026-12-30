@@ -1,15 +1,21 @@
-import { $, api, logIn, say, sendLink, zoneText } from "./common.js";
-import { estimate, maxLooksRight } from "./heart.js";
+import { $, api, logIn, say, sendLink } from "./common.js";
+import { estimate, maxLooksRight, watchSteps, zoneRows } from "./heart.js";
 const code = new URLSearchParams(location.search).get("code");
 if (code) { $("#code").value = code; $("#codebox").hidden = true; }
 const { rules } = await api("rules").catch(() => ({}));
 
 const typed = new Set(); // numbers they entered themselves, which an estimate never replaces
-function showZones() {
+/** Their five zones as [from, to], worked out the way the server does, or null until both numbers make sense. */
+function zones() {
   const max = +$("#hr_max").value, rest = +$("#hr_rest").value;
-  const ok = rules && max >= 120 && max <= 230 && rest >= 30 && rest <= 100;
-  const at = (x) => Math.round(rules.zoneMethod === "max" ? max * x : rest + (max - rest) * x);
-  $("#zones").textContent = ok ? zoneText(at(rules.zone2From), at(rules.zone3From)) : "";
+  if (!rules || !(max >= 120 && max <= 230 && rest >= 30 && rest <= 100)) return null;
+  const from = [rules.zone2From, rules.zone3From, rules.zone4From, rules.zone5From].map((x) => Math.round(rules.zoneMethod === "max" ? max * x : rest + (max - rest) * x));
+  return [null, ...from].map((low, i) => [low, i < 4 ? from[i] - 1 : null]);
+}
+function showZones() {
+  const z = zones();
+  $("#meter").classList.toggle("on", !!z);
+  document.querySelectorAll("#meter b").forEach((b, i) => { b.textContent = !z ? "" : i ? `${z[i][0]}+` : `<${z[1][0]}`; });
 }
 function fillIn() {
   const age = +$("#age").value, sex = $("#sex").value, fitness = $("#fitness").value;
@@ -42,6 +48,8 @@ $("#form").onsubmit = async (e) => {
     const { token } = await api("join", { method: "POST", body: { code: $("#code").value, name, hr_max: $("#hr_max").value, hr_rest: $("#hr_rest").value, watch: $("[name=watch]:checked").value, accept: $("#accept").checked ? rules.termsVersion : null } });
     logIn(token);
     $("#hi").textContent = `You’re in, ${name}`;
+    const z = zones(), hr = { hr_max: +$("#hr_max").value, hr_rest: +$("#hr_rest").value };
+    if (z) { $("#zones5").replaceChildren(...zoneRows(z)); $("#watchsteps").replaceChildren(watchSteps($("[name=watch]:checked").value, z, hr)); }
     $("#send").onclick = (e) => sendLink(token, e.target);
     $("#joining").hidden = true; $("#joined").hidden = false;
     scrollTo(0, 0); $("#hi").focus();
