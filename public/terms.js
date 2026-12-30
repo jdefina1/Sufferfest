@@ -175,7 +175,7 @@ export function termsText(r) {
 - The Participant is responsible for the numbers, even if an AI read them. "The AI said so" is an explanation, not a defense. The Participant must compare the numbers with the screenshot before adding them.
 - Zone Minutes must be worked out from a heart rate chart or readings, using the Participant's own zones on the Site. Zone totals from a watch or app may be used only if their ranges match those zones exactly.
 - [evidence] A Participant must keep evidence for each Manual Entry until the results are final. Good evidence is a screenshot showing the heart rate chart with readable axes, the date, the start time and the length. For Weight Training, the date, the start time and the length are enough.
-- Attaching the screenshot when adding the Workout is recommended, not required. A Participant who does not attach one accepts the risk in {{noevidence}}.
+- A screenshot must be attached when adding a Manual Entry, including for Weight Training. The Site does not accept one without it. A screenshot that is unreadable, or does not show the Workout, is not evidence, and {{noevidence}} applies.
 - The Site shows how each Manual Entry was made, what was changed in any AI-read numbers, when it was added, and any screenshot. Editing is not suspicious in itself. Fixing a misreading is encouraged.
 - A Manual Entry cannot be edited after it is added. The Participant may remove it and add a new one, unless it has been Voided.
 - [tolerance] Reading a chart is imprecise. A Manual Entry stands if its Zone 2 and Zone 3+ minutes are each within 5 minutes or 10% of what the evidence shows, whichever is more. Consistently landing at the generous end of that range is not imprecision.

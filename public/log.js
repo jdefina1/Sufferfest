@@ -79,10 +79,11 @@ $("#manual").onsubmit = async (e) => {
   $("#addbtn").disabled = true; say($("#manmsg"), "Saving");
   try {
     const date = $("#mdate").value, start = $("#mstart").value, file = $("#mproof").files[0];
+    if (!file) throw new Error("Add a screenshot of the workout.");
     const { id } = await api("manual", { method: "POST", auth, body: {
       kind: $("#mkind").value, date, start, start_ts: new Date(`${date}T${start}`).getTime() / 1000,
       minutes: $("#mmin").value, z2: isFlat() ? 0 : $("#m2").value, z3: isFlat() ? 0 : $("#m3").value,
-      ai: !!fromAI, confidence: fromAI?.confidence, read: fromAI?.read, proof: file ? await shrink(file) : null,
+      ai: !!fromAI, confidence: fromAI?.confidence, read: fromAI?.read, proof: await shrink(file),
     } });
     e.target.reset(); say($("#pastemsg"), ""); fromAI = null; typing = false;
     await load(); await celebrate(id);

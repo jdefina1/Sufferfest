@@ -232,14 +232,12 @@ async function saveManual(req, env) {
   if (!(Math.abs(start_ts - wall) <= 14 * 3600)) throw new Problem(400, "That start time doesn't look right.");
   if (start_ts + minutes * 60 > now() + 300) throw new Problem(400, "That workout hasn't finished yet. Check the start time and length.");
 
-  let proof_id = null;
-  if (b.proof) {
-    const jpeg = readJpeg(b.proof, MAX_PROOF);
-    if (!jpeg) throw new Problem(400, "That screenshot couldn't be read. Try a different one.");
-    proof_id = random(16);
-    await env.DB.prepare("INSERT INTO proofs (id, player_id, jpeg, created_at) VALUES (?,?,?,?)")
-      .bind(proof_id, player.id, jpeg, now()).run();
-  }
+  if (!b.proof) throw new Problem(400, "Add a screenshot of the workout.");
+  const jpeg = readJpeg(b.proof, MAX_PROOF);
+  if (!jpeg) throw new Problem(400, "That screenshot couldn't be read. Try a different one.");
+  const proof_id = random(16);
+  await env.DB.prepare("INSERT INTO proofs (id, player_id, jpeg, created_at) VALUES (?,?,?,?)")
+    .bind(proof_id, player.id, jpeg, now()).run();
   const changes = b.ai ? changesFrom(b.read, { ...b, minutes, z2, z3 }, flat) : "";
   const confidence = ["high", "medium", "low"].includes(b.confidence) ? b.confidence : null;
   const note = b.ai

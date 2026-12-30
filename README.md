@@ -28,7 +28,7 @@ Only 2 hours a day count, or 4 on weekends, so nobody wins by never leaving the 
 
 ### Workouts that log themselves
 
-After a one-time setup, workouts sync in the background. No sync? Take a screenshot of your heart rate graph. The site writes a prompt with your own zones in it, any AI app reads the graph, and you paste the answer back. It's marked as manual, along with anything you changed afterward.
+After a one-time setup, workouts sync in the background. No sync? Take a screenshot of your heart rate graph. The site writes a prompt with your own zones in it, any AI app reads the graph, and you paste the answer back and attach the screenshot. It's marked as manual, along with anything you changed afterward.
 
 ### A feed that shows the math
 
@@ -88,7 +88,7 @@ flowchart TB
 | Back end | One Cloudflare Worker, with no runtime dependencies |
 | Database | Cloudflare D1 (SQLite) |
 | Charts and recap picture | Hand-drawn SVG and canvas |
-| Tests | 134, on Node's built-in test runner with an in-memory SQLite database |
+| Tests | 135, on Node's built-in test runner with an in-memory SQLite database |
 | Deploys | Every push to `main` goes live |
 
 ### From heartbeat to points

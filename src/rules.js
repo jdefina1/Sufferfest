@@ -13,7 +13,7 @@ export const RULES = {
   // leaderboard. January 1 to 3 only count toward whole-month wagers.
   wagerWeeks: [["2027-01-04", "2027-01-10"], ["2027-01-11", "2027-01-17"], ["2027-01-18", "2027-01-24"], ["2027-01-25", "2027-01-31"]],
   // Recorded when someone joins. Raise it if you change what the terms mean.
-  termsVersion: "1.0",
+  termsVersion: "1.1",
 
   pointsPerMinute: { zone2: 1, zone3: 2 },
 
