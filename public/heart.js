@@ -15,7 +15,7 @@ export function estimate({ age, sex, fitness }) {
 }
 
 const steps = (...items) => el("ol", { class: "steps" }, items.map((i) => el("li", {}, i)));
-const p = (...t) => el("p", {}, ...t);
+const p = (...t) => el("p", t[0]?.class ? t.shift() : {}, ...t);
 const ask = (q, ...a) => el("details", { class: "ask", name: "heart-help" }, el("summary", {}, q), el("div", {}, a));
 
 export function calculator() {
@@ -36,6 +36,24 @@ export function calculator() {
   return el("div", { class: "example" },
     el("div", { class: "pair" }, el("div", {}, el("label", { for: "h-age" }, "Age"), age), sexBox), fitBox, out,
     el("p", { class: "quiet" }, "Your answers stay on this page and aren’t saved."));
+}
+
+const ZONES = ["Easy", "Moderate", "Hard", "Hard", "Hard"];
+/** "Under 141", "141 to 154" or "181+" */
+export const zoneRange = ([from, to]) => (from == null ? `Under ${to + 1}` : to == null ? `${from}+` : `${from} to ${to}`);
+export const zoneRows = (zones) => zones.map((z, i) => el("tr", {},
+  el("td", {}, el("i", { class: `z${i + 1}` }), `Zone ${i + 1} `, el("span", { class: "quiet" }, ZONES[i])), el("td", {}, `${zoneRange(z)} bpm`)));
+
+/** How to put these zones on a watch. From Apple's and Garmin's own manuals. */
+export function watchSteps(watch, zones, { hr_max, hr_rest }) {
+  if (watch === "apple") return steps(
+    "Open the Watch app on your iPhone.", "Tap Workout, then Heart Rate Zones, then Manual.",
+    `Set zone 2 to ${zoneRange(zones[1])}, zone 3 to ${zoneRange(zones[2])} and zone 4 to ${zoneRange(zones[3])}. Zones 1 and 5 are whatever is left.`);
+  return el("div", {}, steps(
+    "Hold the Menu button, or Up on some watches.", "Go to User Profile, then Heart Rate & Power Zones, then Heart Rate.",
+    `Set Max. HR to ${hr_max}. Set Resting HR to Custom, ${hr_rest}.`,
+    "Tap Zones, then Based On, then BPM.", "Enter the zones above. If zone 1 asks for a bottom number, any lower one is fine."),
+    p({ class: "quiet" }, "Menus differ a little by model. If you’ve set separate zones for a sport, such as running, change those too."));
 }
 
 export function heartHelp() {
@@ -60,10 +78,10 @@ export function heartHelp() {
     ask("No watch data? Count your resting heart rate",
       steps("Do it soon after waking, before coffee, sitting or lying still for five minutes.", "Put two fingers on your wrist or the side of your neck.", "Count beats for 30 seconds and double it.", "Do it two or three days in a row and use the average."),
       p("This takes a minute and beats the calculator for resting heart rate.")),
-    ask("Estimate both from age, sex and fitness",
+    el("details", { class: "ask", name: "heart-help", id: "guess" }, el("summary", {}, "Estimate both from age, sex and fitness"), el("div", {},
       p("A starting point if you have nothing else. Max is based on age and sex, because fitness barely changes it. Resting is based mostly on fitness."),
       calculator(),
-      p("Anyone’s real max can be 10 or even 20 beats away from the estimate. If a workout later shows a higher max, tell the organizer, who can correct it.")));
+      p("Anyone’s real max can be 10 or even 20 beats away from the estimate. If a workout later shows a higher max, tell the organizer, who can correct it."))));
 }
 
 export const LOW_MAX = 160;

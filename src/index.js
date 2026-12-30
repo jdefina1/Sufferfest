@@ -1,5 +1,5 @@
 import { RULES } from "./rules.js";
-import { SCORING_VERSION, isStrengthControl, scorePlayer, thresholds } from "./scoring.js";
+import { SCORING_VERSION, fiveZones, isStrengthControl, scorePlayer, thresholds } from "./scoring.js";
 import { KINDS, isKind, kindGroups, kindOr } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
@@ -408,6 +408,7 @@ const routes = {
       rules: publicRules(),
       player: { id: player.id, name: player.name, hr_max: player.hr_max, hr_rest: player.hr_rest, watch: watch?.watch ?? "apple", goal: profile?.goal ?? null, photo: profile?.photo_id ?? null },
       thresholds: s.thresholds, total: s.total, days: s.days,
+      zones: fiveZones(player),
       canEditHeartRates: today() < RULES.start,
       rungap: { url: url.origin + c.path, passkey: c.passkey, log: log.results, detail: detail && JSON.parse(detail.detail) },
       shortcut: { url: url.origin + c.shortcut },

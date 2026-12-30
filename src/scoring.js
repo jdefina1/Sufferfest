@@ -2,14 +2,22 @@ import { kindOr } from "./activity.js";
 import { MIN_WORKOUT_POINTS } from "./bets.js";
 import { RULES } from "./rules.js";
 
+/** The heart rate part of the way up, such as 0.6, whichever way the rules measure it. */
+const bpmAt = (player, p, rules) =>
+  Math.round(
+    rules.zoneMethod === "max"
+      ? player.hr_max * p
+      : player.hr_rest + (player.hr_max - player.hr_rest) * p,
+  );
+
 export function thresholds(player, rules = RULES) {
-  const at = (p) =>
-    Math.round(
-      rules.zoneMethod === "max"
-        ? player.hr_max * p
-        : player.hr_rest + (player.hr_max - player.hr_rest) * p,
-    );
-  return { zone2: at(rules.zone2From), zone3: at(rules.zone3From) };
+  return { zone2: bpmAt(player, rules.zone2From, rules), zone3: bpmAt(player, rules.zone3From, rules) };
+}
+
+/** All five zones for setting up a watch, as [from, to] in bpm. Zone 1 has no bottom and zone 5 has no top. */
+export function fiveZones(player, rules = RULES) {
+  const from = [rules.zone2From, rules.zone3From, rules.zone4From, rules.zone5From].map((p) => bpmAt(player, p, rules));
+  return [null, ...from].map((low, i) => [low, i < from.length ? from[i] - 1 : null]);
 }
 
 export function isWeekend(date, rules = RULES) {

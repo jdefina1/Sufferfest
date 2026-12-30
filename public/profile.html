@@ -30,10 +30,24 @@
     <button class="btn">Save</button><p class="msg" id="aboutmsg" role="status"></p>
   </form>
   <details class="card" id="heart"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4l2.5-6 4.5 12 2.5-6H21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>My heart rate</strong><span class="quiet" id="heartsub"></span></span></summary><div>
-    <div class="pair stats"><div><span class="quiet">Moderate (zone 2)</span><strong id="z2"></strong></div><div><span class="quiet">Hard (zone 3+)</span><strong id="z3"></strong></div></div>
-    <form id="hr" hidden><div class="pair"><div><label for="hr_rest">Resting</label><input id="hr_rest" type="number" min="30" max="100" required></div><div><label for="hr_max">Max <small>The highest it gets in an all-out workout, not today’s high</small></label><input id="hr_max" type="number" inputmode="numeric" required></div></div><div class="panel warn" id="lowmax" role="alert" hidden></div><button class="btn plain">Save</button><p class="msg" id="hrmsg" role="status"></p></form>
+    <form id="hr" hidden>
+      <div class="pair"><div><label for="hr_rest">Resting</label><input id="hr_rest" type="number" inputmode="numeric" min="30" max="100" required></div><div><label for="hr_max">Max</label><input id="hr_max" type="number" inputmode="numeric" required></div></div>
+      <p class="quiet">Max is the highest it gets in an all-out workout, not today’s high.</p>
+      <div class="panel warn" id="lowmax" role="alert" hidden></div>
+      <button class="btn">Save</button><p class="msg" id="hrmsg" role="status"></p>
+      <details class="ask" id="find"><summary>How to find them</summary><div id="findhelp"></div></details>
+    </form>
+    <div id="hrlocked" hidden>
+      <div class="pair stats"><div><span class="quiet">Resting</span><strong id="lockrest"></strong></div><div><span class="quiet">Max</span><strong id="lockmax"></strong></div></div>
+      <p class="quiet">Locked for the contest. If one is wrong, tell the organizer.</p>
+    </div>
+    <h3>Your zones</h3>
+    <table class="five"><thead class="sr"><tr><th scope="col">Zone</th><th scope="col">Heart rate</th></tr></thead><tbody id="zones5"></tbody></table>
+    <h3>Set your watch to match</h3>
+    <p class="quiet">Then the zones you see mid-workout are the ones you’re scored on.</p>
     <label for="watch">Watch</label><select id="watch"><option value="apple">Apple Watch</option><option value="garmin">Garmin</option></select>
-    <p class="quiet"><a href="/info#heart">Find your heart rates</a></p>
+    <p class="msg" id="watchmsg" role="status"></p>
+    <div id="watchsteps"></div>
   </div></details>
   <details class="card" id="login"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>My login link</strong><span class="quiet">For logging in on another device</span></span></summary><div>
     <label for="link" class="sr">Login link</label><div class="copyrow"><input id="link" readonly><button class="btn copy" id="copylink">Copy</button></div>

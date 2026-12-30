@@ -29,6 +29,9 @@ export const RULES = {
   zoneMethod: "reserve",
   zone2From: 0.6,
   zone3From: 0.7,
+  // Only shown on the profile page, so people can set their watch to match. Everything from zone 3 up scores the same.
+  zone4From: 0.8,
+  zone5From: 0.9,
 
   // Strength & Control: hard work that doesn't always raise the heart rate. Easy minutes count too,
   // as long as there is heart rate for them, up to
