@@ -12,7 +12,8 @@ export const RULES = {
   // Wagers cover one of these weeks or the whole contest. Monday to Sunday, like "This week" on the
   // leaderboard. January 1 to 3 only count toward whole-month wagers.
   wagerWeeks: [["2027-01-04", "2027-01-10"], ["2027-01-11", "2027-01-17"], ["2027-01-18", "2027-01-24"], ["2027-01-25", "2027-01-31"]],
-  // Recorded when someone joins. Raise it if you change what the terms mean.
+  // Recorded when someone joins. Raise it if you change what the terms mean, and everyone who
+  // accepted an older version is asked to accept the new one the next time they open the site.
   termsVersion: "1.4",
 
   // easy is anything below zone 2. It only earns points in Strength & Control, below.

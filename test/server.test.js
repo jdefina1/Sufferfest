@@ -601,3 +601,18 @@ test("each fire from someone else adds a point, on top of the daily cap", async 
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM scores WHERE player_id = 999").get().n, 0);
   Date.now = was;
 });
+test("someone who accepted older terms is asked for the latest until they accept", async () => {
+  const { token } = await call("/api/join", { body: { code: "code", name: "Terry", hr_max: 190, hr_rest: 50, accept: "1.4", watch: "apple" } });
+  const asked = async () => (await call("/api/bets/waiting", { token })).terms;
+  const record = () => ({ ...env.DB.raw.prepare("SELECT a.version, a.at FROM acceptances a JOIN players p ON p.id = a.player_id WHERE p.name = 'Terry'").get() });
+  assert.equal(await asked(), null); // just joined
+  env.DB.raw.prepare("UPDATE acceptances SET version = '1.0', at = 5 WHERE player_id = (SELECT id FROM players WHERE name = 'Terry')").run();
+  assert.equal(await asked(), "1.4");
+  assert.equal((await call("/api/terms", { token, body: { accept: "1.0" } })).status, 409);
+  assert.equal((await call("/api/terms", { token: "nope", body: { accept: "1.4" } })).status, 401);
+  assert.deepEqual(record(), { version: "1.0", at: 5 });
+  assert.equal((await call("/api/terms", { token, body: { accept: "1.4" } })).status, 200);
+  assert.equal(await asked(), null);
+  assert.equal(record().version, "1.4");
+  assert.ok(record().at > 5);
+});

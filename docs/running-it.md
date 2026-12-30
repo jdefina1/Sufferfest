@@ -36,7 +36,7 @@ All in `src/rules.js`. Change a number, push, and the whole month re-scores.
 - Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout in the feed to see the math.
 - Strength & Control (lifting, Pilates, yoga, barre): easy minutes, below zone 2 with heart rate recorded, also earn 1 point each, up to 45 a day across all of it. Zone 2 and up scores like anything else and doesn't use up the 45. Easy minutes that earn points count toward the daily cap. Change the list with `strengthControl` and the limit with `easyMinutes`.
 
-The terms live in `public/terms.js` and take their numbers from `src/rules.js`. The lists of activities come from `src/activity.js`, and the worked examples from `public/examples.js`. Joining requires accepting them, and `/admin` shows who accepted which version and when. After `closesAt`, the site refuses new workouts and changes; you can still void and correct.
+The terms live in `public/terms.js` and take their numbers from `src/rules.js`. The lists of activities come from `src/activity.js`, and the worked examples from `public/examples.js`. Joining requires accepting them. When you raise `termsVersion`, anyone who accepted an older version gets a box asking them to read and accept the new one the next time they open the site. Their workouts keep syncing in the meantime. `/admin` shows who accepted which version and when. After `closesAt`, the site refuses new workouts and changes; you can still void and correct.
 
 ## How workouts get in
 

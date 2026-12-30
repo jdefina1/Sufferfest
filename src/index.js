@@ -457,6 +457,15 @@ const routes = {
     return json({ ok: true });
   },
 
+  // Accepting newer terms than the ones they joined under. Accepting twice keeps the first time.
+  "POST /api/terms": async (req, env) => {
+    const player = await requirePlayer(req, env), { accept } = await readJson(req);
+    if (accept !== RULES.termsVersion) throw new Problem(409, "The terms just changed again. Reload the page and read the latest.");
+    await env.DB.prepare(`INSERT INTO acceptances (player_id, version, at) VALUES (?,?,?)
+      ON CONFLICT(player_id) DO UPDATE SET version=excluded.version, at=excluded.at WHERE version <> excluded.version`).bind(player.id, accept, now()).run();
+    return json({ ok: true });
+  },
+
   "POST /api/watch": async (req, env) => {
     const player = await requirePlayer(req, env), { watch } = await readJson(req);
     if (!isWatch(watch)) throw new Problem(400, "Pick Apple Watch or Garmin.");
@@ -553,14 +562,17 @@ const routes = {
     });
   },
 
-  // What every page's bars need: how many challenges wait on this person's answer, and their photo
+  // What every page's bars need: how many challenges wait on this person's answer, their photo,
+  // and the version of the terms they still have to accept, if they haven't accepted the latest
   "GET /api/bets/waiting": async (req, env) => {
     const me = await requireMember(req, env);
     if (!me) return json({ waiting: 0, me: null }); // the organizer has no wagers or profile
     const r = await env.DB.prepare(`SELECT COUNT(*) AS n FROM bets WHERE (to_id=?1 AND status='offered' AND start_date > ?2)
       OR (status='accepted' AND cancel_by IS NOT NULL AND cancel_by <> ?1 AND (from_id=?1 OR to_id=?1))`).bind(me.id, today()).first();
     const f = await env.DB.prepare("SELECT photo_id FROM profiles WHERE player_id=?").bind(me.id).first();
-    return json({ waiting: r.n, me: { name: me.name, photo: f?.photo_id ?? null } });
+    const accepted = await env.DB.prepare("SELECT version FROM acceptances WHERE player_id=?").bind(me.id).first();
+    const terms = accepted?.version === RULES.termsVersion || isClosed() ? null : RULES.termsVersion;
+    return json({ waiting: r.n, me: { name: me.name, photo: f?.photo_id ?? null }, terms });
   },
 
   "POST /api/bets": async (req, env) => {

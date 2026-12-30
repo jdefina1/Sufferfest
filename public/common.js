@@ -204,12 +204,37 @@ export function workoutItem(w, r, { who, extra, test, reacts } = {}) {
 
 /** Your photo in the top bar, which leads to your profile. */
 export const showMe = (player) => $("#mini")?.replaceChildren(avatar(player));
-/** The top bar and tabs: your photo, and a dot on Wager when a challenge needs an answer, since nothing else would tell them. */
+/**
+ * Asks someone who accepted older terms to accept the latest. It stays up until they do, except on
+ * the Info page, which is where they read them. Called again with nothing once they have.
+ */
+function askTerms(version) {
+  const open = $("#newterms");
+  if (!version || $("#termtext, [data-body=terms]")) return open?.remove();
+  if (open) return;
+  const msg = el("p", { class: "msg", role: "alert" });
+  const box = el("dialog", { id: "newterms", closedby: "none", "aria-labelledby": "newtermstitle", oncancel: (e) => e.preventDefault() },
+    el("h2", { id: "newtermstitle" }, "The terms have changed"),
+    el("p", {}, "Read the latest version, then accept it to keep going."),
+    el("a", { class: "btn plain", href: "/info#terms", target: "_blank" }, "Read the terms"),
+    el("button", { class: "btn", onclick: async (e) => {
+      e.target.disabled = true; say(msg, "");
+      try {
+        await api("terms", { method: "POST", body: { accept: version } });
+        keepCopy("bets/waiting", { ...copyOf("bets/waiting"), terms: null }); // so the next page doesn't ask again
+        box.remove();
+      } catch (err) { say(msg, err.message, true); e.target.disabled = false; }
+    } }, "I accept"), msg);
+  document.body.append(box);
+  box.showModal();
+}
+/** The top bar and tabs: your photo, and a dot on Wager when a challenge needs an answer, since nothing else would tell them. Also asks about new terms. */
 export async function drawBars() {
   const tab = $('.tabs a[href="/wagers"]');
   if (!tab || !token()) return;
   try {
-    await live("bets/waiting", ({ waiting: n, me }) => {
+    await live("bets/waiting", ({ waiting: n, me, terms }) => {
+      askTerms(terms);
       if (me) showMe(me); else $("#mini").hidden = true; // the organizer has no profile
       tab.classList.toggle("dot", n > 0);
       if (n) tab.setAttribute("aria-label", `Wager, ${n} waiting on you`); else tab.removeAttribute("aria-label");
