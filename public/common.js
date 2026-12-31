@@ -111,6 +111,8 @@ export async function squareSrc(photo) {
     .catch((e) => { photos.delete(photo); throw e; }));
   return photos.get(photo);
 }
+/** Marks a pro athlete, beside their name. */
+export const proTag = () => el("span", { class: "pro" }, "Pro");
 /** Someone's photo, or their initials. Decorative: their name is always beside it. */
 export function avatar({ name, photo }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase();

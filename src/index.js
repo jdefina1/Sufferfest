@@ -130,9 +130,9 @@ const describe = (thr) => (w) => ({
   duplicate: w.duplicate, voided: w.voided, counted: inMonth(w),
 });
 
-/** For any query on workouts w: how many fires and caps from other people. */
-const REACTED = `(SELECT COUNT(*) FROM reactions f WHERE f.owner_id = w.player_id AND f.ext_id = w.ext_id AND f.kind = 'fire' AND f.player_id <> w.player_id) AS fires,
-  (SELECT COUNT(*) FROM reactions c WHERE c.owner_id = w.player_id AND c.ext_id = w.ext_id AND c.kind = 'cap' AND c.player_id <> w.player_id) AS caps`;
+/** For any query on workouts w: how many fires and caps from other people. A pro's don't count. */
+const REACTED = `(SELECT COUNT(*) FROM reactions f WHERE f.owner_id = w.player_id AND f.ext_id = w.ext_id AND f.kind = 'fire' AND f.player_id <> w.player_id AND f.player_id NOT IN (SELECT player_id FROM pros)) AS fires,
+  (SELECT COUNT(*) FROM reactions c WHERE c.owner_id = w.player_id AND c.ext_id = w.ext_id AND c.kind = 'cap' AND c.player_id <> w.player_id AND c.player_id NOT IN (SELECT player_id FROM pros)) AS caps`;
 const FIRES_LOCKED = "The contest is over, so kudos are locked.";
 
 /** Add to any batch that changes a player's workouts or heart rates. */
@@ -159,20 +159,21 @@ async function rescore(env, p) {
   return data;
 }
 
+/** players is everyone competing. Pros come separately, so anything that ranks or adds up players leaves them out. */
 async function board(env) {
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.name, p.hr_max, p.hr_rest, s.rev, s.scored_rev, s.rules_key, s.data, f.photo_id, f.goal
+    `SELECT p.id, p.name, p.hr_max, p.hr_rest, s.rev, s.scored_rev, s.rules_key, s.data, f.photo_id, f.goal,
+            EXISTS (SELECT 1 FROM pros x WHERE x.player_id = p.id) AS pro
      FROM players p LEFT JOIN scores s ON s.player_id = p.id LEFT JOIN profiles f ON f.player_id = p.id`).all();
   const stale = results.filter((p) => !p.data || p.rev !== p.scored_rev || p.rules_key !== RULES_KEY);
   const fresh = new Map();
   for (const p of stale.slice(0, SCORE_AT_ONCE)) fresh.set(p.id, await rescore(env, p));
-  const rows = results.flatMap((p) => {
+  const rows = (pro) => results.filter((p) => !!p.pro === pro).flatMap((p) => {
     const data = fresh.get(p.id) ?? (p.data && JSON.parse(p.data));
     return data ? [{ id: p.id, name: p.name, photo: p.photo_id, goal: p.goal, ...data }] : [];
-  });
-  rows.sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+  }).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
   // catchingUp tells the page to come straight back for the rest (after a rule change, say)
-  return { rules: publicRules(), players: rows, catchingUp: stale.length > SCORE_AT_ONCE };
+  return { rules: publicRules(), players: rows(false), pros: rows(true), catchingUp: stale.length > SCORE_AT_ONCE };
 }
 
 /** Works out every open wager, and calls the ones that have ended. Runs on a timer, and whenever the page is opened. */
@@ -192,6 +193,8 @@ async function settle(env) {
   return { players, catchingUp, results, day };
 }
 const banned = (env, id) => env.DB.prepare("SELECT 1 FROM wager_bans WHERE player_id=?").bind(id).first();
+const isPro = async (env, id) => !!(await env.DB.prepare("SELECT 1 FROM pros WHERE player_id=?").bind(id).first());
+const PRO = "Pros are only on the leaderboard, so they can’t wager or react.";
 const BANNED = "The organizer has banned you from wagers. Ask them about it.";
 const BETS = `SELECT b.*, f.name AS from_name, t.name AS to_name, p.name AS pick_name, r.name AS rival_name, x.name AS third_name FROM bets b
   JOIN players f ON f.id = b.from_id JOIN players t ON t.id = b.to_id JOIN players p ON p.id = b.pick_id
@@ -287,7 +290,7 @@ async function withReactions(env, items, me) {
   const { results } = await env.DB.prepare(
     `SELECT r.owner_id, r.ext_id, r.kind, r.player_id, p.name FROM workouts w
      JOIN reactions r ON r.owner_id = w.player_id AND r.ext_id = w.ext_id JOIN players p ON p.id = r.player_id
-     WHERE w.local_date BETWEEN ? AND ? ORDER BY r.at, r.player_id`).bind(dates[0], dates.at(-1)).all();
+     WHERE w.local_date BETWEEN ? AND ? AND r.player_id NOT IN (SELECT player_id FROM pros) ORDER BY r.at, r.player_id`).bind(dates[0], dates.at(-1)).all();
   const by = Map.groupBy(results, (r) => `${r.owner_id}|${r.ext_id}`);
   for (const w of items) {
     w.reactions = {};
@@ -298,6 +301,9 @@ async function withReactions(env, items, me) {
   }
   return items;
 }
+
+/** Whose workouts the feed shows: one person's if asked, which is how a pro sees their own, or else everyone's but the pros'. */
+const SHOWN = (n) => `(w.player_id = ?${n} OR (?${n} IS NULL AND w.player_id NOT IN (SELECT player_id FROM pros)))`;
 
 const routes = {
   "GET /api/board": async (req, env) => {
@@ -319,27 +325,28 @@ const routes = {
   // ?pre=1 gets the newest test workouts from before the contest instead.
   // names is everyone who has joined, so the page can shorten names without mixing two people up.
   "GET /api/feed": async (req, env, url) => {
-    const me = (await requireMember(req, env))?.id ?? null, only = url.searchParams.has("mine") ? me : null;
+    const viewer = (await requireMember(req, env))?.id ?? null, only = url.searchParams.has("mine") ? viewer : null;
+    const me = viewer && (await isPro(env, viewer)) ? null : viewer; // a pro gets no reaction buttons, like the organizer
     if (url.searchParams.has("pre")) {
       const { results } = await env.DB.prepare(
         `SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
-         WHERE w.local_date < ?1 AND (?2 IS NULL OR w.player_id = ?2) ORDER BY w.start_ts DESC LIMIT ${PRE_LIMIT + 1}`).bind(RULES.start, only).all();
-      return json({ me, workouts: await withReactions(env, feedItems(results.slice(0, PRE_LIMIT), me), me), more: results.length > PRE_LIMIT });
+         WHERE w.local_date < ?1 AND ${SHOWN(2)} ORDER BY w.start_ts DESC LIMIT ${PRE_LIMIT + 1}`).bind(RULES.start, only).all();
+      return json({ me, workouts: await withReactions(env, feedItems(results.slice(0, PRE_LIMIT), viewer), me), more: results.length > PRE_LIMIT });
     }
-    const names = (await env.DB.prepare("SELECT name FROM players ORDER BY id").all()).results.map((p) => p.name);
+    const names = (await env.DB.prepare("SELECT name FROM players WHERE id NOT IN (SELECT player_id FROM pros) ORDER BY id").all()).results.map((p) => p.name);
     const asked = url.searchParams.get("before");
     const before = /^\d{4}-\d\d-\d\d$/.test(asked || "") ? asked : "9999-12-31";
     const { results: days } = await env.DB.prepare(
-      `SELECT DISTINCT local_date AS d FROM workouts WHERE local_date BETWEEN ?1 AND ?2 AND local_date < ?3 AND (?4 IS NULL OR player_id = ?4)
+      `SELECT DISTINCT local_date AS d FROM workouts w WHERE local_date BETWEEN ?1 AND ?2 AND local_date < ?3 AND ${SHOWN(4)}
        ORDER BY d DESC LIMIT ${FEED_DAYS + 1}`).bind(RULES.start, RULES.end, before, only).all();
     const shown = days.slice(0, FEED_DAYS).map((r) => r.d);
     if (!shown.length) return json({ rules: publicRules(), me, names, days: [], more: false });
     const { results } = await env.DB.prepare(
       `SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
        WHERE w.local_date BETWEEN date(?1, '-1 day') AND date(?2, '+1 day') AND w.local_date BETWEEN ?3 AND ?4
-         AND (?5 IS NULL OR w.player_id = ?5)`)
+         AND ${SHOWN(5)}`)
       .bind(shown.at(-1), shown[0], RULES.start, RULES.end, only).all(); // a day either side, to catch copies that straddle midnight
-    const items = feedItems(results, me).filter((w) => shown.includes(w.date));
+    const items = feedItems(results, viewer).filter((w) => shown.includes(w.date));
     const by = Map.groupBy(await withReactions(env, items, me), (w) => w.date);
     return json({
       rules: publicRules(), me, names,
@@ -422,7 +429,7 @@ const routes = {
     const { players, catchingUp, results, day } = await settle(env);
     const scored = await workoutsOf(env, player, true);
     const bets = results.filter((b) => b.status === "done");
-    return json({ rules: publicRules(), catchingUp, ...personalStats({ player, scored, players, bets, today: day, now: Date.now() }) });
+    return json({ rules: publicRules(), catchingUp, ...personalStats({ player, pro: await isPro(env, player.id), scored, players, bets, today: day, now: Date.now() }) });
   },
 
   "POST /api/me": async (req, env) => {
@@ -489,6 +496,7 @@ const routes = {
   "POST /api/react": async (req, env) => {
     const me = await requireSelf(req, env), { owner, id, kind, on } = await readJson(req);
     if (!Object.hasOwn(REACTIONS, kind)) throw new Problem(400, "Pick a reaction.");
+    if (await isPro(env, me.id)) throw new Problem(403, PRO);
     if (kind === "fire" && isClosed()) throw new Problem(403, FIRES_LOCKED);
     const key = [Number(owner) || 0, String(id), me.id, kind];
     await (on
@@ -540,6 +548,7 @@ const routes = {
     const me = await requireMember(req, env);
     const out = new Set((await env.DB.prepare("SELECT player_id FROM wager_bans").all()).results.map((r) => r.player_id));
     const { players, catchingUp, results, day } = await settle(env);
+    const pros = new Set((await env.DB.prepare("SELECT player_id FROM pros").all()).results.map((r) => r.player_id));
     const show = (b) => ({
       id: b.id, kind: b.kind, text: describeBet(b), from: { id: b.from_id, name: b.from_name, has: b.pick_name, score: b.from_score }, to: { id: b.to_id, name: b.to_name, has: b.rival_name, score: b.to_score },
       others: b.kind !== "duel" || b.pick_id !== b.from_id || b.rival_id !== b.to_id, // about somebody else
@@ -552,14 +561,14 @@ const routes = {
     const offer = (b) => b.start_date > day && me;
     const done = results.filter((b) => b.status === "done");
     return json({
-      rules: publicRules(), me: me?.id ?? null, banned: !!me && out.has(me.id), periods: periods(day),
+      rules: publicRules(), me: me && !pros.has(me.id) ? me.id : null, banned: !!me && out.has(me.id), periods: periods(day),
       metrics: Object.entries(METRICS).map(([key, m]) => ({ key, label: m.label, group: m.group })),
       races: Object.entries(RACES).map(([key, r]) => ({ key, label: r.label, need: r.need, ordered: !!r.ordered })),
       people: players.map((p) => ({ id: p.id, name: p.name, photo: p.photo ?? null, banned: out.has(p.id) })).sort((a, b) => a.name.localeCompare(b.name)), catchingUp,
       waiting: results.filter((b) => b.status === "offered" && offer(b) && b.to_id === me.id).map(show),
       sent: results.filter((b) => ["offered", "declined"].includes(b.status) && offer(b) && b.from_id === me.id).map(show),
       open: results.filter((b) => b.status === "accepted").sort((a, b) => a.end_date.localeCompare(b.end_date)).map(show),
-      done: done.sort((a, b) => b.end_date.localeCompare(a.end_date)).map(show), ranking: ranking(done),
+      done: done.sort((a, b) => b.end_date.localeCompare(a.end_date)).map(show), ranking: ranking(done).filter((r) => !pros.has(r.id)),
     });
   },
 
@@ -579,7 +588,8 @@ const routes = {
   "POST /api/bets": async (req, env) => {
     const me = await requirePlayer(req, env), b = await readJson(req);
     if (await banned(env, me.id)) throw new Problem(403, BANNED);
-    const to = await env.DB.prepare("SELECT id FROM players WHERE id=?").bind(Number(b.to) || 0).first();
+    if (await isPro(env, me.id)) throw new Problem(403, PRO);
+    const to = await env.DB.prepare("SELECT id FROM players WHERE id=? AND id NOT IN (SELECT player_id FROM pros)").bind(Number(b.to) || 0).first();
     if (!to || to.id === me.id) throw new Problem(400, "Pick someone to wager against.");
     if (await banned(env, to.id)) throw new Problem(400, "That person can’t take wagers right now.");
     const kind = b.kind ?? "duel", flip = kind !== "duel" && !!b.flip, race = kind === "race" && Object.hasOwn(RACES, b.race) ? RACES[b.race] : null;
@@ -592,7 +602,7 @@ const routes = {
     // Who it's about, and that nobody gains by doing badly themselves
     const who = kind === "duel" ? [Number(b.pick || me.id), Number(b.rival || to.id)] : [b.pick, b.rival, b.third].slice(0, race?.need ?? 1).map(Number);
     if (new Set(who).size !== who.length) throw new Problem(400, "Pick a different person each time.");
-    const real = await env.DB.prepare(`SELECT COUNT(*) AS n FROM players WHERE id IN (${who.map(() => "?").join()})`).bind(...who.map((x) => x || 0)).first();
+    const real = await env.DB.prepare(`SELECT COUNT(*) AS n FROM players WHERE id IN (${who.map(() => "?").join()}) AND id NOT IN (SELECT player_id FROM pros)`).bind(...who.map((x) => x || 0)).first();
     if (real.n !== who.length) throw new Problem(400, "Pick who it’s about.");
     const against = kind === "duel" ? who[0] === to.id || who[1] === me.id : who.includes(flip ? me.id : to.id);
     if (against) throw new Problem(400, "Nobody can wager on themselves to lose. Change your pick, or who you’re wagering with.");
@@ -643,6 +653,7 @@ const routes = {
                 COALESCE(SUM(w.source='manual'), 0) AS manual,
                 (SELECT token FROM links k WHERE k.player_id = p.id) AS token,
                 EXISTS (SELECT 1 FROM wager_bans g WHERE g.player_id = p.id) AS wagerBan,
+                EXISTS (SELECT 1 FROM pros x WHERE x.player_id = p.id) AS pro,
                 (SELECT version FROM acceptances a WHERE a.player_id = p.id) AS termsVersion,
                 (SELECT at FROM acceptances a WHERE a.player_id = p.id) AS termsAt,
                 (SELECT note FROM sync_log l WHERE l.player_id = p.id AND l.ok = 0
@@ -670,11 +681,11 @@ const routes = {
       return json({ ok: true });
     }
     if (b.action === "export") {
-      const { results } = await env.DB.prepare(`SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest FROM workouts w JOIN players p ON p.id = w.player_id ORDER BY w.local_date, p.name`).all();
+      const { results } = await env.DB.prepare(`SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, EXISTS (SELECT 1 FROM pros x WHERE x.player_id = p.id) AS pro FROM workouts w JOIN players p ON p.id = w.player_id ORDER BY w.local_date, p.name`).all();
       const rows = [...Map.groupBy(results, (w) => w.player_id).values()].flatMap((list) =>
         {
           const s = scorePlayer(list[0], list), d = describe(s.thresholds);
-          return s.workouts.map((w) => ({ name: w.name, title: w.title, ...d(w) }));
+          return s.workouts.map((w) => ({ name: w.name, pro: !!w.pro, title: w.title, ...d(w) }));
         });
       return json({ rows });
     }
@@ -686,12 +697,21 @@ const routes = {
         : [env.DB.prepare("DELETE FROM wager_bans WHERE player_id=?").bind(id)]);
       return json({ ok: true });
     }
+    // Wagers they are any part of can't be decided anymore, so those are cancelled. Everyone is scored again, since a pro's kudos don't count.
+    if (b.action === "pro") {
+      await env.DB.batch([...(b.on
+        ? [env.DB.prepare("INSERT OR IGNORE INTO pros (player_id, at) SELECT id, ? FROM players WHERE id=?").bind(now(), id),
+          env.DB.prepare("UPDATE bets SET status='cancelled' WHERE status IN ('offered','accepted') AND ?1 IN (from_id, to_id, pick_id, rival_id, third_id)").bind(id)]
+        : [env.DB.prepare("DELETE FROM pros WHERE player_id=?").bind(id)]),
+      env.DB.prepare("UPDATE scores SET rev = rev + 1")]);
+      return json({ ok: true });
+    }
     if (b.action === "bet") {
       await env.DB.prepare("UPDATE bets SET status='cancelled' WHERE id=?").bind(id).run();
       return json({ ok: true });
     }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans", "links", "profiles"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans", "pros", "links", "profiles"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM reactions WHERE ?1 IN (owner_id, player_id)").bind(id), env.DB.prepare("DELETE FROM bets WHERE ?1 IN (from_id, to_id, pick_id, rival_id, third_id)").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       await env.DB.prepare("UPDATE scores SET rev = rev + 1").run(); // their fires are gone too
       return json({ ok: true });

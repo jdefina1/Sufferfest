@@ -64,6 +64,8 @@ export const TABLES = [
   )`,
   `CREATE INDEX IF NOT EXISTS bets_status ON bets(status)`,
   `CREATE TABLE IF NOT EXISTS wager_bans (player_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
+  // Pro athletes: greyed out at the bottom of the leaderboard, and left out of everything else
+  `CREATE TABLE IF NOT EXISTS pros (player_id INTEGER PRIMARY KEY, at INTEGER NOT NULL)`,
   // Each person's login, so the organizer can send it again to someone who lost it
   `CREATE TABLE IF NOT EXISTS links (player_id INTEGER PRIMARY KEY, token TEXT NOT NULL)`,
   // What people add on their Profile page. photo_id changes with each new photo, so browsers can keep the old one forever.

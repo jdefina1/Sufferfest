@@ -59,6 +59,10 @@ Two people can wager each other any number of tokens on `/wagers`: head to head,
 
 `/recap` writes itself from the scores: a picture to share and a text version to edit. It has the winner, the biggest effort and longest streak, who gave and got the most kudos and caps, two people's goals, something good about everyone else who worked out, and both rankings. It works for the opening weekend and each wager week. The logic is in `public/recap-data.js`.
 
+## Pro athletes
+
+On `/admin`, **Make pro** keeps someone on the leaderboard, greyed out at the bottom with a Pro label and no place, and leaves them out of everything else: places, badges, charts, the feed, the recap, wagers and other people's stats. Their kudos don't count, and undecided wagers that involve them are cancelled. They can still log workouts and see their own. **Remove pro** puts them back in the contest with all their points, but doesn't bring back cancelled wagers. The server sends pros separately from `players`, so anything new that uses `players` leaves them out too.
+
 ## Settling disputes
 
 Kudos are the 🔥 in the feed, and `fire` in the code. Each one from someone else adds a point to a workout (`firePoints`). They lock at `closesAt`. The cap and skull change nothing.

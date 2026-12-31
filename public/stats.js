@@ -19,6 +19,8 @@ function drawToday() {
     t.left <= 0 && t.most > 0 && "You’re at the cap, but hard minutes still replace easier ones.",
     last && `The contest closes at ${closeTime(r)} Pacific.`].filter(Boolean).join(" ");
 
+  $("#chase").hidden = !c; // a pro isn't in the race
+  if (!c) return;
   $("#pace").replaceChildren(...[
     num("Place", `${c.place} of ${c.of}`), num("Total", fmt(c.total)),
     c.pace != null && num("Your pace", `${per(c.pace)} a day`),

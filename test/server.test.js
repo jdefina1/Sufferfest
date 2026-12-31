@@ -616,3 +616,48 @@ test("someone who accepted older terms is asked for the latest until they accept
   assert.equal(record().version, "1.4");
   assert.ok(record().at > 5);
 });
+test("a pro is on the leaderboard, apart from everyone else, and counts nowhere", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-05T20:00:00Z");
+  env.DB = d1(); const mod = await import("../src/schema.js"); await env.DB.batch(mod.TABLES.map((t) => env.DB.prepare(t)));
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.4", watch: "apple" } })).token;
+  const [amy, bo, max] = [await join("Amy"), await join("Bo"), await join("Max")];
+  const idOf = async (token) => (await call("/api/board", { token })).me, [a, b, m] = [await idOf(amy), await idOf(bo), await idOf(max)];
+  const log = async (token, date, z3) => (await call("/api/manual", { token, body: { kind: "run", date, start: "07:00", start_ts: at(date + "T07:00:00-08:00"), minutes: 60, z2: 0, z3 } })).id;
+  const run = await log(amy, "2027-01-04", 30);
+  await log(max, "2027-01-04", 60); await log(max, "2027-01-03", 60); await log(max, "2026-12-30", 60);
+  const react = (token, on = true) => call("/api/react", { token, body: { owner: a, id: run, kind: "fire", on } });
+  await react(max);
+  assert.equal(await total("Amy"), 61);
+  const bet = (token, body) => call("/api/bets", { token, body: { metric: "points", period: "w2", amount: 1, ...body } });
+  assert.equal((await bet(amy, { to: b, pick: m, rival: b })).status, 200); // only about Max
+  assert.equal((await bet(amy, { to: b })).status, 200);
+  const pro = (on, token = "admin") => call("/api/admin", { token, body: { action: "pro", id: m, on } });
+  assert.equal((await pro(true, max)).status, 401);
+  assert.equal((await pro(true)).status, 200);
+
+  const seen = await call("/api/board", { token: max });
+  assert.deepEqual([seen.players.map((p) => p.name), seen.pros.map((p) => [p.name, p.total]), seen.me], [["Amy", "Bo"], [["Max", 240]], m]);
+  assert.equal(await total("Amy"), 60); // a pro's kudos don't count
+  const feed = await call("/api/feed", { token: amy });
+  assert.deepEqual([feed.days.map((d) => d.date), feed.names], [["2027-01-04"], ["Amy", "Bo"]]);
+  assert.doesNotMatch(JSON.stringify([feed, await call("/api/feed?pre=1", { token: amy })]), /Max/);
+  const own = await call("/api/feed?mine=1", { token: max }); // but they can check their own
+  assert.deepEqual([own.me, own.days.map((d) => d.workouts.map((w) => [w.name, w.mine]))], [null, [[["Max", true]], [["Max", true]]]]);
+  const bets = await call("/api/bets", { token: amy });
+  assert.deepEqual([bets.sent.length, bets.people.map((p) => p.name)], [1, ["Amy", "Bo"]]);
+  assert.equal((await bet(max, { to: a })).status, 403);
+  assert.equal((await bet(amy, { to: m })).status, 400);
+  assert.equal((await bet(amy, { to: b, pick: m, rival: b })).status, 400);
+  assert.equal((await react(max)).status, 403);
+  const stats = await call("/api/stats", { token: amy }), theirs = await call("/api/stats", { token: max });
+  assert.deepEqual([stats.chase.place, stats.chase.of, stats.chase.above], [1, 2, null]);
+  assert.deepEqual([theirs.chase, theirs.workouts, theirs.today.points], [null, 2, 0]);
+  assert.deepEqual((await call("/api/admin", { token: "admin", body: { action: "list" } })).players.map((p) => p.pro), [0, 0, 1]);
+
+  await pro(false);
+  const back = await call("/api/board");
+  assert.deepEqual([back.players.map((p) => [p.name, p.total]), back.pros], [[["Max", 240], ["Amy", 61], ["Bo", 0]], []]);
+  await pro(true); await call("/api/admin", { token: "admin", body: { action: "remove", id: m } });
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM pros").get().n, 0);
+  Date.now = was;
+});

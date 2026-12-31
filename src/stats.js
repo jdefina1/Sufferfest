@@ -12,15 +12,16 @@ const capOf = (date, rules) => (isWeekend(date, rules) ? rules.capMinutes.weeken
 /**
  * @param scored   scorePlayer's answer for this player's workouts
  * @param players  everyone on the board, as {id, name, total, days}
+ * @param pro      a pro isn't in the race, so they get no place and nobody to chase
  * @param bets     finished wagers
  */
-export function personalStats({ player, scored, players, bets, today, now, rules = RULES }) {
+export function personalStats({ player, pro = false, scored, players, bets, today, now, rules = RULES }) {
   if (today < rules.start) return { state: "before" };
   const live = today <= rules.end && now < Date.parse(rules.closesAt);
   const counted = scored.workouts.filter((w) => !w.voided && !w.duplicate && w.local_date >= rules.start && w.local_date <= rules.end);
   return {
     state: live ? "live" : "over",
-    ...(live && chase({ player, scored, players, today, now, rules })),
+    ...(live && (pro ? { today: room(scored.days[today], today, now, rules), chase: null } : chase({ player, scored, players, today, now, rules }))),
     workouts: counted.length,
     heart: heart(scored, counted),
     activities: activities(counted),
