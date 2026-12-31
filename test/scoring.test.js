@@ -216,19 +216,17 @@ test("RunGap address changes when a personal link is replaced", async () => {
 
 test("AI answers paste in, however the AI dresses them up", () => {
   const kinds = { run: "Run", strength: "Weight training" };
-  const clean = parsePasted("Here you go!\nSUFFERFEST ENTRY\ndate: 2027-01-04\nstart: 07:10\nactivity: run\nduration: 45\nzone2: 10\nzone3: 29\nconfidence: medium\nEND", kinds);
-  assert.deepEqual(clean, { date: "2027-01-04", start: "07:10", kind: "run", minutes: 45, z2: 10, z3: 29, confidence: "medium" });
-  const messy = parsePasted("**date:** 2027-01-04\n- **Start:** 6:05 PM\n* `activity`: Weight training\n**duration**: 50 minutes\nzone2: unknown\nzone3: 0", kinds);
-  assert.deepEqual(messy, { date: "2027-01-04", start: "18:05", kind: "strength", minutes: 50, z3: 0 });
+  const clean = parsePasted("Here you go!\nSUFFERFEST ENTRY\ndate: 2027-01-04\nstart: 07:10\nactivity: run\nduration: 45\nzone1: 6\nzone2: 10\nzone3: 14\nzone4: 12\nzone5: 3\nconfidence: medium\nEND", kinds);
+  assert.deepEqual(clean, { date: "2027-01-04", start: "07:10", kind: "run", minutes: 45, z1: 6, z2: 10, z3: 14, z4: 12, z5: 3, confidence: "medium" });
+  const messy = parsePasted("**date:** 2027-01-04\n- **Start:** 6:05 PM\n* `activity`: Weight training\n**duration**: 50 minutes\nzone2: unknown\nzone3: 0\nzone4: 0\nzone5: 0", kinds);
+  assert.deepEqual(messy, { date: "2027-01-04", start: "18:05", kind: "strength", minutes: 50, z3: 0, z4: 0, z5: 0 });
   assert.equal(parsePasted("I can't see a chart in this image.", kinds), null);
 });
-test("an answer with five zones fills in the hard minutes added up, and keeps the split", () => {
-  const read = (lines) => parsePasted(`date: 2027-01-04\nduration: 45\n${lines}`, KINDS);
-  const five = read("zone1: 6\nzone2: 10\nzone3: 14\nzone4: 12\nzone5: 3");
-  assert.deepEqual([five.z2, five.z3, five.zones], [10, 29, [6, 10, 14, 12, 3]]);
-  assert.deepEqual(read("zone2: 10\nzone3: 14\nzone4: 12\nzone5: 0").zones, [null, 10, 14, 12, 0]);
-  for (const old of ["zone2: 10\nzone3: 29", "zone2: 10\nzone 3+: 29", "zone2: 10\nzone3+: 29\nzone4: 5\nzone5: 1"]) assert.deepEqual([read(old).z3, read(old).zones], [29, undefined], old);
-  assert.equal(read("zone2: 10\nzone3: 14\nzone4: unknown\nzone5: 0").z3, undefined); // asks, instead of scoring too low
+test("an answer fills in all five zones, and one from the older prompt leaves the ones it can't know", () => {
+  const read = (lines) => { const x = parsePasted(`date: 2027-01-04\nduration: 45\n${lines}`, KINDS); return [x.z1, x.z2, x.z3, x.z4, x.z5]; };
+  assert.deepEqual(read("zone1: 6\nzone2: 10\nzone3: 14, not counting 4 and 5\nzone 4: 12\n**zone5**: 0"), [6, 10, 14, 12, 0]);
+  assert.deepEqual(read("zone1: 6\nzone2: 10\nzone3: 14\nzone4: unknown\nzone5: 3"), [6, 10, 14, undefined, 3]);
+  for (const old of ["zone3: 29", "zone 3+: 29", "zone3+: 29\nzone4: 5"]) assert.equal(read("zone2: 10\n" + old)[2], undefined, old);
 });
 test("five zones for a synced workout come from its heart rates, on the right side of every line", () => {
   assert.deepEqual(fiveZoneMinutes({ hist: { 133: 60, 134: 120, 147: 60, 148: 60, 161: 60, 162: 240, 175: 6, 176: 300 } }, me, rules), [1, 3, 2, 4.1, 5]);

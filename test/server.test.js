@@ -30,7 +30,7 @@ const env = { DB: d1(), JOIN_CODE: "code", ADMIN_KEY: "admin" };
 const MEMBER = /^\/api\/(board|feed|player|proof)/;
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1, 2, 3]).toString("base64");
 const call = async (path, { method, token, body, headers } = {}) => {
-  if (path === "/api/manual" && body) body = { proof: JPEG, ...body }; // every manual workout needs a screenshot
+  if (path === "/api/manual" && body) body = { proof: JPEG, zones: [body.minutes - body.z2 - body.z3 || 0, body.z2, body.z3, 0, 0], ...body }; // every manual workout needs a screenshot and five zones. Most tests only care about two
   if (token === undefined && MEMBER.test(path)) token = "admin"; // the organizer can look at everything
   const res = await worker.fetch(new Request("https://x.test" + path, {
     method: method || (body ? "POST" : "GET"),
@@ -439,20 +439,20 @@ test("a manual entry needs its zones, but only strength & control can be all eas
 test("a manual entry shows exactly what was changed after the AI read it", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
   const { token } = await call("/api/join", { body: { code: "code", name: "Editor", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
-  const read = { date: "2027-01-19", start: "18:10", minutes: 60, z2: 5, z3: 45 };
+  const read = { date: "2027-01-19", start: "18:10", minutes: 60, z1: 10, z2: 5, z3: 45, z4: 0, z5: 0 };
   const note = async (over, from = read) => {
     const e = { kind: "elliptical", ...read, start: "18:10", ...over };
-    const { id } = await call("/api/manual", { token, body: { ...e, start_ts: Date.parse(`${e.date}T${e.start}:00-08:00`) / 1000, ai: true, confidence: "medium", read: from } });
+    const { id } = await call("/api/manual", { token, body: { ...e, zones: [e.z1, e.z2, e.z3, e.z4, e.z5], start_ts: Date.parse(`${e.date}T${e.start}:00-08:00`) / 1000, ai: true, confidence: "medium", read: from } });
     const w = (await call("/api/me", { token })).workouts.find((x) => x.id === id);
     await call("/api/manual/delete", { token, body: { id } });
     assert.equal(w.type, e.kind === "strength" ? "Weight training" : "Elliptical");
     return w.note.replace("Read from a screenshot by AI, medium confidence", "");
   };
   assert.equal(await note({}), "");
-  assert.equal(await note({ z3: "47", z2: "3" }), ", then edited by hand: moderate minutes 5 → 3, hard minutes 45 → 47");
+  assert.equal(await note({ z3: "47", z2: "3" }), ", then edited by hand: zone 2 minutes 5 → 3, zone 3 minutes 45 → 47");
   assert.equal(await note({ date: "2027-01-18", start: "00:05", minutes: 61 }), ", then edited by hand: date 1/19 → 1/18, start time 6:10 PM → 12:05 AM, length 60 → 61");
   assert.equal(await note({}, { ...read, start: undefined }), ". Not in the AI’s answer, added by hand: start time");
-  assert.equal(await note({ z3: 46 }, { ...read, start: undefined }), ", then edited by hand: hard minutes 45 → 46. Not in the AI’s answer, added by hand: start time");
+  assert.equal(await note({ z3: 46 }, { ...read, start: undefined }), ", then edited by hand: zone 3 minutes 45 → 46. Not in the AI’s answer, added by hand: start time");
   assert.equal(await note({ kind: "strength" }, { ...read }), "");
   assert.equal(await note({ kind: "strength", z2: 0, z3: 0 }, { ...read, z2: 0, z3: 0 }), "");
   assert.ok(!(await note({}, { ...read, z3: "<b>x</b>" })).includes("<b>"));
@@ -668,15 +668,18 @@ test("the export has all five zones, for synced and manual workouts, and removin
   const mine = (await call("/api/me", { token })).rungap;
   assert.equal((await send(mine, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 165 }))).status, 200);
   const add = (start, over) => call("/api/manual", { token, body: { kind: "run", date: "2027-01-19", start, start_ts: at(`2027-01-19T${start}:00-08:00`), minutes: 45, z2: 10, z3: 29, ai: true, ...over } });
-  const read = { minutes: 45, z2: 10, z3: 29, zones: [6, 10, 14, 12, 3] };
-  const { id } = await add("07:00", { read });
-  await add("09:00", { read, z3: 25 });
-  await add("11:00", { ai: false });
-  assert.equal((await add("13:00", { read: { ...read, zones: [6, 10, "14", -1, 3] } })).status, 200);
+  const zones = ["6", "10", "14", "12", "3"];
+  const { id } = await add("07:00", { zones });
+  await add("09:00", { zones: [8, 10, 14, 12, 3], ai: false }); // rounded a little over the 45
+  for (const [bad, why] of [[undefined, /Reload/], [[6, 10, 29], /Reload/], [[6, 10, 14, "", 3], /all five/], [["", 10, 14, 12, 3], /all five/], [[6, 10, 14, -1, 3], /negative/], [[9, 10, 14, 12, 3], /add up/], [[0, 10, 24, 12, 0], /add up/], [[6, 10, "x", 12, 3], /negative/]]) {
+    const r = await add("11:00", { zones: bad });
+    assert.equal(r.status, 400); assert.match(r.error, why);
+  }
+  const { id: early } = await add("13:00", { ai: false });
+  env.DB.raw.prepare("DELETE FROM manual_zones WHERE ext_id=?").run(early); // logged before all five were asked for
   const rows = async () => (await call("/api/admin", { token: "admin", body: { action: "export" } })).rows.filter((r) => r.name === "Zoner").sort((a, b) => a.start - b.start);
   assert.deepEqual((await rows()).map((r) => [r.zone1, r.zone2, r.zone3, r.zone4, r.zone5, r.zonesFrom, r.z3]), [
-    [0, 0, 0, 30, 0, "heart rate", 30], [6, 10, 14, 12, 3, "AI", 29], [10, 10, 14, 12, 3, "AI, hard minutes edited", 25],
-    [6, 10, null, null, null, "no split", 29], [6, 10, null, null, null, "no split", 29]]);
+    [0, 0, 0, 30, 0, "heart rate", 30], [6, 10, 14, 12, 3, "AI", 29], [8, 10, 14, 12, 3, "typed", 29], [6, 10, undefined, undefined, undefined, "no split", 29]]);
   const kept = () => env.DB.raw.prepare("SELECT COUNT(*) AS n FROM manual_zones").get().n;
   const before = kept();
   await call("/api/manual/delete", { token, body: { id } });

@@ -7,7 +7,7 @@ function draw() {
   const d = data, r = d.rules;
   $("#hello").textContent = `${d.player.name}, ${fmt(d.total)} points`;
   for (const n of document.querySelectorAll("[data-watch]")) n.hidden = n.dataset.watch !== d.player.watch;
-  $("#r2").textContent = `${d.thresholds.zone2} to ${d.thresholds.zone3 - 1} bpm`; $("#r3").textContent = `${d.thresholds.zone3}+ bpm`;
+  d.zones.forEach(([low, high], i) => { $("#r" + (i + 1)).textContent = low == null ? `below ${high + 1} bpm` : high == null ? `${low}+ bpm` : `${low}-${high} bpm`; });
 
   $("#rg-url").value = d.rungap.url; $("#rg-key").value = d.rungap.passkey; $("#sc-url").value = d.shortcut.url;
   const last = d.rungap.log[0], at = (l) => new Date(l.at * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -32,6 +32,7 @@ async function load() {
 }
 
 // Manual entry
+const ZONES = ["#m1", "#m2", "#m3", "#m4", "#m5"];
 const isControl = () => data.rules.strengthControl.includes($("#mkind").value);
 function worth() {
   if (!data) return;
@@ -42,8 +43,8 @@ function worth() {
   $("#chart").hidden = !picked || typing;
   $("#typeit").hidden = !!fromAI;
   $("#fields").hidden = $("#fields").disabled = !show; // disabled, so a hidden box can't block the button
-  const filled = $("#mmin").value && $("#m2").value && $("#m3").value; // the flat rate waits until the zones are in
-  const hr = n("#m2") * p.zone2 + n("#m3") * p.zone3, pts = control && filled ? Math.max(hr, Math.min(n("#mmin"), r.flatMinutes)) : hr;
+  const filled = $("#mmin").value && ZONES.every((id) => $(id).value); // the flat rate waits until the zones are in
+  const hr = n("#m2") * p.zone2 + (n("#m3") + n("#m4") + n("#m5")) * p.zone3, pts = control && filled ? Math.max(hr, Math.min(n("#mmin"), r.flatMinutes)) : hr;
   $("#worth").textContent = pts ? `${fmt(pts)} points` : "";
 }
 $("#manual").oninput = (e) => { if (e.target.id === "mkind") say($("#manmsg"), ""); if (e.target.id === "paste") return; worth(); };
@@ -54,7 +55,7 @@ $("#paste").oninput = () => {
   if (!text) { fromAI = null; worth(); return say($("#pastemsg"), ""); }
   const got = parsePasted(text, data.rules.kinds);
   if (!got) { fromAI = null; worth(); return say($("#pastemsg"), "Couldn’t read that. Paste the AI’s whole answer.", true); }
-  const map = { date: "#mdate", start: "#mstart", minutes: "#mmin", z2: "#m2", z3: "#m3" };
+  const map = { date: "#mdate", start: "#mstart", minutes: "#mmin", z1: "#m1", z2: "#m2", z3: "#m3", z4: "#m4", z5: "#m5" };
   const missing = [];
   for (const [k, sel] of Object.entries(map)) {
     $(sel).value = got[k] ?? "";
@@ -84,7 +85,7 @@ $("#manual").onsubmit = async (e) => {
     if (!file) throw new Error("Add a screenshot of your heart rate.");
     const { id } = await api("manual", { method: "POST", auth, body: {
       kind: $("#mkind").value, date, start, start_ts: new Date(`${date}T${start}`).getTime() / 1000,
-      minutes: $("#mmin").value, z2: $("#m2").value, z3: $("#m3").value,
+      minutes: $("#mmin").value, zones: ZONES.map((z) => $(z).value),
       ai: !!fromAI, confidence: fromAI?.confidence, read: fromAI?.read, proof: await shrink(file),
     } });
     e.target.reset(); say($("#pastemsg"), ""); fromAI = null; typing = false;

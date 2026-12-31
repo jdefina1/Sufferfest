@@ -75,7 +75,7 @@ export const TABLES = [
     owner_id INTEGER NOT NULL, ext_id TEXT NOT NULL, player_id INTEGER NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL,
     PRIMARY KEY (owner_id, ext_id, player_id, kind)
   )`,
-  // How a manual entry's minutes split across all five zones, as the AI read them. Not used for scoring, only
+  // A manual entry's minutes in all five zones. Not used for scoring, only
   // for trying out other point systems later. Synced workouts don't need it: hist already has every zone.
   `CREATE TABLE IF NOT EXISTS manual_zones (
     player_id INTEGER NOT NULL, ext_id TEXT NOT NULL, z1 INTEGER, z2 INTEGER, z3 INTEGER, z4 INTEGER, z5 INTEGER,

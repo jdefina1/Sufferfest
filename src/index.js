@@ -229,11 +229,15 @@ async function saveManual(req, env) {
   if (!isKind(b.kind)) throw new Problem(400, "Pick an activity.");
   const minutes = Math.round(Number(b.minutes));
   if (!(minutes >= 1 && minutes <= 1440)) throw new Problem(400, "Enter how many minutes the workout lasted.");
-  if ([b.z2, b.z3].some((v) => v == null || v === "")) throw new Problem(400, "Enter your moderate and hard minutes. Put 0 if there were none.");
-  const z2 = Math.round(Number(b.z2 || 0)), z3 = Math.round(Number(b.z3 || 0));
-  if (!(z2 >= 0 && z3 >= 0)) throw new Problem(400, "Minutes can't be negative.");
+  if (!Array.isArray(b.zones) || b.zones.length !== 5) throw new Problem(400, "This page is out of date. Reload it, then log the workout again.");
+  if (b.zones.some((v) => v == null || v === "")) throw new Problem(400, "Enter your minutes in all five zones. Put 0 if there were none.");
+  const zones = b.zones.map((v) => Math.round(Number(v)));
+  if (!zones.every((v) => v >= 0)) throw new Problem(400, "Minutes can't be negative.");
+  // Zones 3 to 5 score the same. The split is kept for trying out other point systems.
+  const [z1, z2] = zones, z3 = zones[2] + zones[3] + zones[4];
   if (!isStrengthControl(b.kind) && z2 + z3 === 0) throw new Problem(400, "Enter your moderate or hard minutes.");
-  if (z2 + z3 > minutes) throw new Problem(400, "Moderate and hard minutes can't add up to more than the workout.");
+  // A little over is only rounding, once five numbers have each been rounded
+  if (z2 + z3 > minutes || z1 + z2 + z3 > minutes + 2) throw new Problem(400, "Your zones can't add up to more than the workout.");
 
   // The browser sends the exact start; it must agree with the date and time on the form.
   const wall = Date.parse(`${b.date}T${b.start}:00Z`) / 1000;
@@ -247,7 +251,7 @@ async function saveManual(req, env) {
   const proof_id = random(16);
   await env.DB.prepare("INSERT INTO proofs (id, player_id, jpeg, created_at) VALUES (?,?,?,?)")
     .bind(proof_id, player.id, jpeg, now()).run();
-  const changes = b.ai ? changesFrom(b.read, { ...b, minutes, z2, z3 }) : "";
+  const changes = b.ai ? changesFrom(b.read, { ...b, minutes, z1, z2, z3: zones[2], z4: zones[3], z5: zones[4] }) : "";
   const confidence = ["high", "medium", "low"].includes(b.confidence) ? b.confidence : null;
   const note = b.ai
     ? `Read from a screenshot by AI${confidence ? `, ${confidence} confidence` : ""}${changes}`
@@ -256,28 +260,19 @@ async function saveManual(req, env) {
   await env.DB.batch([saveWorkout(env, player, {
     ext_id, source: "manual", kind: b.kind, title: text(b.title, 60),
     local_date: b.date, start_ts, end_ts: start_ts + minutes * 60, manual_z2: z2, manual_z3: z3, note, proof_id,
-  }), ...saveZones(env, player, ext_id, b.ai && b.read?.zones), touch(env, player.id)]);
+  }), env.DB.prepare("INSERT INTO manual_zones (player_id, ext_id, z1, z2, z3, z4, z5) VALUES (?,?,?,?,?,?,?)").bind(player.id, ext_id, ...zones), touch(env, player.id)]);
   return json({ ok: true, id: ext_id });
 }
 
-/** Keeps the AI's five-zone split of a manual entry. It never affects points, so a bad one is dropped instead of refused. */
-function saveZones(env, player, ext_id, zones) {
-  const ok = Array.isArray(zones) && zones.length === 5 && zones.every((n, i) => (n === null && i < 2) || (Number.isInteger(n) && n >= 0 && n <= 1440));
-  return ok ? [env.DB.prepare("INSERT INTO manual_zones (player_id, ext_id, z1, z2, z3, z4, z5) VALUES (?,?,?,?,?,?,?)").bind(player.id, ext_id, ...zones)] : [];
-}
-
 /**
- * The five zones for the export, in minutes. zonesFrom says how far to trust them: "heart rate" is exact,
- * "AI" was read off a chart, "AI, hard minutes edited" no longer adds up to what was scored, and
- * "no split" is a manual entry where only zone 2 and zone 3+ are known.
+ * The five zones for the export, in minutes. zonesFrom says how far to trust them: "heart rate" is exact, "AI" and
+ * "typed" were read off a chart, and "no split" is a manual entry from before all five were asked for.
  */
 function exportZones(w) {
-  if (w.source !== "manual") {
-    const [zone1, zone2, zone3, zone4, zone5] = fiveZoneMinutes(w, w);
-    return { zone1, zone2, zone3, zone4, zone5, zonesFrom: w.hist === "{}" ? "no heart rate" : "heart rate" };
-  }
-  const known = w.split3 != null, same = known && w.split3 + w.split4 + w.split5 === w.z3;
-  return { zone1: w.easy, zone2: w.z2, zone3: w.split3, zone4: w.split4, zone5: w.split5, zonesFrom: !known ? "no split" : same ? "AI" : "AI, hard minutes edited" };
+  const row = ([zone1, zone2, zone3, zone4, zone5], zonesFrom) => ({ zone1, zone2, zone3, zone4, zone5, zonesFrom });
+  if (w.source !== "manual") return row(fiveZoneMinutes(w, w), w.hist === "{}" ? "no heart rate" : "heart rate");
+  if (w.split3 == null) return row([w.easy, w.z2], "no split");
+  return row([w.split1, w.split2, w.split3, w.split4, w.split5], w.note?.startsWith("Read from") ? "AI" : "typed");
 }
 
 /** What someone changed after the AI filled in the form, such as ", then edited by hand: hard minutes 45 → 47". */
@@ -288,7 +283,7 @@ function changesFrom(read, entry) {
   const whole = (v) => /^\d{1,4}$/.test(v) ? String(+v) : null;
   const edited = [], added = [];
   for (const [key, name, show] of [["date", "date", day], ["start", "start time", clock], ["minutes", "length", whole],
-    ["z2", "moderate minutes", whole], ["z3", "hard minutes", whole]]) {
+    ...[1, 2, 3, 4, 5].map((n) => [`z${n}`, `zone ${n} minutes`, whole])]) {
     const was = show(String(read[key] ?? "")), is = show(String(entry[key]));
     if (was == null) added.push(name);
     else if (was !== is) edited.push(`${name} ${was} → ${is}`);
@@ -704,7 +699,7 @@ const routes = {
     }
     if (b.action === "export") {
       const { results } = await env.DB.prepare(`SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, EXISTS (SELECT 1 FROM pros x WHERE x.player_id = p.id) AS pro,
-        m.z3 AS split3, m.z4 AS split4, m.z5 AS split5
+        m.z1 AS split1, m.z2 AS split2, m.z3 AS split3, m.z4 AS split4, m.z5 AS split5
         FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN manual_zones m ON m.player_id = w.player_id AND m.ext_id = w.ext_id ORDER BY w.local_date, p.name`).all();
       const rows = [...Map.groupBy(results, (w) => w.player_id).values()].flatMap((list) =>
         {

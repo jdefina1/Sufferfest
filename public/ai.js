@@ -1,5 +1,5 @@
 // The prompt people copy into their own AI, and the reader for what it sends back.
-// It asks for all five zones. Zones 3 to 5 score the same, so the form gets them added up, and the split is only kept as data.
+// It asks for all five zones. Zones 3 to 5 score the same, but the split is kept for trying out other point systems.
 export function buildPrompt({ thresholds: t, zones, rules: r }) {
   return `I'm logging a workout for a fitness competition. I've attached one or more screenshots from my watch or fitness app that show my heart rate over time. Work out how many minutes I spent in each zone.
 
@@ -57,19 +57,14 @@ export function parsePasted(text, kinds) {
   const said = (found.activity || "").toLowerCase();
   const kind = Object.keys(kinds).find((k) => said === k || said === kinds[k].toLowerCase());
   if (kind) out.kind = kind;
-  for (const [from, to] of [["duration", "minutes"], ["zone2", "z2"]]) {
+  for (const [from, to] of [["duration", "minutes"], ["zone1", "z1"], ["zone2", "z2"], ["zone4", "z4"], ["zone5", "z5"]]) {
     const n = num(found[from]);
     if (n != null) out[to] = n;
   }
-  // z3 is everything from zone 3 up. An answer to the older prompt gives that as one number, with no zone 4 or 5.
-  const total = num(found["zone3+"]), hard = ["zone3", "zone4", "zone5"].map((k) => num(found[k]));
-  if (total != null) out.z3 = total;
-  else if (found.zone4 == null && found.zone5 == null) { if (hard[0] != null) out.z3 = hard[0]; }
-  else if (hard.every((n) => n != null)) {
-    out.z3 = hard[0] + hard[1] + hard[2];
-    out.zones = [num(found.zone1), num(found.zone2), ...hard];
-  }
+  // An answer to the older prompt gives everything from zone 3 up as one number, with no zone 4 or 5. That can't be split, so the form asks.
+  const z3 = num(found.zone3);
+  if (z3 != null && (found.zone4 != null || found.zone5 != null)) out.z3 = z3;
   const sure = /high|medium|low/i.exec(found.confidence || "");
   if (sure) out.confidence = sure[0].toLowerCase();
-  return Object.keys(out).filter((k) => k !== "confidence" && k !== "zones").length >= 2 ? out : null;
+  return Object.keys(out).filter((k) => k !== "confidence").length >= 2 ? out : null;
 }
