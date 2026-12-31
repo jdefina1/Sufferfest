@@ -16,14 +16,19 @@
 <link rel="preload" href="/storm.webp" as="image">
 </head>
 <body class="joinpage">
-<header class="invite"><a class="mini" id="mini" href="/profile" aria-label="Profile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM4.5 20c0-3.9 3.2-6.2 7.5-6.2s7.5 2.3 7.5 6.2z"/></svg></a>
-  <p id="hi" tabindex="-1">You’ve been invited to</p>
+<header class="invite">
+  <p id="hi" tabindex="-1"><span class="new">You’ve been invited to</span><span class="already">You’re already in</span></p>
   <h1>SUFFERFEST <span>2027</span></h1>
   <img src="/storm.webp" width="1290" height="848" alt="">
 </header>
-<nav class="tabs" aria-label="Pages"><div class="pill"><i class="here" aria-hidden="true"></i><a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h4v9zM10 20V4h4v16zM16 20v-6h4v6z"/></svg><span>Board</span></a><a href="/feed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4zM4 10.5h16v3H4zM4 16h10v3H4z"/></svg><span>Feed</span></a><a href="/wagers"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9.1" stroke-width="1.6"/><circle cx="12" cy="12" r="7.2" stroke-width="3" stroke-dasharray="3.77 3.77" stroke-dashoffset="1.885"/><circle cx="12" cy="12" r="4.4" stroke-width="1.4"/></g></svg><span>Wager</span></a></div><a class="round" href="/log" aria-label="Log activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg><span>Log</span></a></nav>
 <main>
-  <section id="joining">
+  <section class="already">
+    <p class="pitch">You have an account, and you’re logged in on this device.</p>
+    <a class="btn wide" href="/">Go to the leaderboard</a>
+    <a class="btn wide plain" href="/profile">Set up my watch</a>
+    <p class="quiet">Signing up someone else? Have them open the invite on their own phone.</p>
+  </section>
+  <section id="joining" class="new">
   <p class="pitch">Work out in January. Earn points. Beat your friends.</p>
   <p class="outonly">Already in? <a href="/welcome">Log in</a></p>
   <form id="form">
