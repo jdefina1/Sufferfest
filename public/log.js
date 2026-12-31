@@ -38,13 +38,12 @@ function worth() {
   const r = data.rules, n = (id) => Math.max(0, +$(id).value || 0);
   const picked = !!$("#mkind").value, show = picked && (typing || !!fromAI), control = isControl(), p = r.pointsPerMinute;
   $("#control").hidden = !control;
-  $("#control").textContent = `Strength & Control: easy minutes earn points too, up to ${r.easyMinutes} a day.`;
+  $("#control").textContent = `Strength & Control: heart rate points or 1 a minute up to ${r.flatMinutes} a day, whichever is higher.`;
   $("#chart").hidden = !picked || typing;
   $("#typeit").hidden = !!fromAI;
   $("#fields").hidden = $("#fields").disabled = !show; // disabled, so a hidden box can't block the button
-  const easy = control ? Math.min(Math.max(0, n("#mmin") - n("#m2") - n("#m3")), r.easyMinutes) : 0;
-  const filled = $("#mmin").value && $("#m2").value && $("#m3").value; // easy points wait until the zones are in
-  const pts = n("#m2") * p.zone2 + n("#m3") * p.zone3 + (filled ? easy * p.easy : 0);
+  const filled = $("#mmin").value && $("#m2").value && $("#m3").value; // the flat rate waits until the zones are in
+  const hr = n("#m2") * p.zone2 + n("#m3") * p.zone3, pts = control && filled ? Math.max(hr, Math.min(n("#mmin"), r.flatMinutes)) : hr;
   $("#worth").textContent = pts ? `${fmt(pts)} points` : "";
 }
 $("#manual").oninput = (e) => { if (e.target.id === "mkind") say($("#manmsg"), ""); if (e.target.id === "paste") return; worth(); };

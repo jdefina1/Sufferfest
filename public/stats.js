@@ -101,7 +101,7 @@ function drawRecords() {
   $("#best").replaceChildren(...[
     num("Best day", k.best ? fmt(k.best.points) : "0", k.best && short(k.best.date)),
     num("Longest workout", `${fmt(k.longest)} min`), num("Longest streak", plural(k.streak, "day")), num("Active days", fmt(k.active)),
-    num("Hard minutes", fmt(k.hard)), num("Moderate minutes", fmt(k.moderate)), num("Easy minutes", fmt(k.easy), "That earned points"),
+    num("Hard minutes", fmt(k.hard)), num("Moderate minutes", fmt(k.moderate)), num("Flat rate top-up", fmt(k.easy), "Points above heart rate"),
     w && num("Wagers", `${w.net > 0 ? "+" : w.net < 0 ? "−" : ""}${plural(Math.abs(w.net), "token")}`, `${w.won} won, ${w.lost} lost${w.tied ? `, ${w.tied} tied` : ""}`)].filter(Boolean));
 }
 

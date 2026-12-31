@@ -37,7 +37,7 @@ test("what most says is what scoring would give", () => {
 test("activities: most points first, and the best rate needs half an hour", () => {
   const a = stats("2027-01-20", [w("2027-01-18", { 140: 60 }), w("2027-01-17", { 140: 60 }), w("2027-01-16", { 160: 40 }, { kind: "row" }),
     w("2027-01-15", { 160: 10 }, { kind: "hiit" }), lift("2027-01-14", 60), w("2027-01-13", { 100: 60 }, { kind: "walk" })]).activities;
-  assert.deepEqual(a.list.map((x) => [x.kind, x.workouts, x.points, x.hourly]), [["run", 2, 120, 60], ["row", 1, 80, 120], ["strength", 1, 45, 45], ["hiit", 1, 20, 120]]);
+  assert.deepEqual(a.list.map((x) => [x.kind, x.workouts, x.points, x.hourly]), [["run", 2, 120, 60], ["row", 1, 80, 120], ["strength", 1, 30, 30], ["hiit", 1, 20, 120]]);
   assert.equal(a.fastest, "row");
   // The cap lowers what a workout earned, not what the activity is worth an hour
   assert.deepEqual(stats("2027-01-20", [w("2027-01-18", { 160: 180 })]).activities.list[0], { kind: "run", workouts: 1, minutes: 180, points: 240, hourly: 120 });

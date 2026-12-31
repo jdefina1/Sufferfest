@@ -161,13 +161,19 @@ function math(w, r) {
   };
   line("hard", HARD, w.count3, w.z3, p.zone3);
   line("moderate", MODERATE, w.count2, w.z2, p.zone2);
-  line(w.control ? "easy" : "none", EASY, w.control ? w.countEasy : w.easy, w.easy, w.control ? p.easy : 0);
+  line(w.flat ? "easy" : "none", EASY, w.easy, w.easy, 0);
+  const hr = w.z2 * p.zone2 + w.z3 * p.zone3, recorded = w.easy + w.z2 + w.z3;
+  if (w.flat) { // one or the other, never both, so the zones stay in the bar and leave the sum
+    lines.length = 0;
+    lines.push(el("tr", {}, el("td", {}, el("i", { class: "easy" }), "Flat rate"), el("td", {}, `${w.flat < recorded ? `${w.flat} of ${recorded}` : recorded} min × 1`), el("td", {}, fmt(w.flat))));
+    why.push(`Flat rate instead of heart rate points, which would be ${fmt(hr)}.`);
+  }
   line("none", "No heart rate", w.silent, w.silent, 0);
   if (w.bonus) lines.push(el("tr", {}, el("td", {}, "🔥 Kudos"), el("td", {}, `${w.fires} × ${r.firePoints}`), el("td", {}, fmt(w.bonus))));
-  const lost = w.z2 + w.z3 - w.count2 - w.count3, lostEasy = w.control ? w.easy - w.countEasy : 0;
-  const cap = `${capFor(w.date, r) / 60}-hour daily cap`, limit = `${r.easyMinutes}-a-day limit`;
+  const lost = w.z2 + w.z3 - w.count2 - w.count3, lostFlat = w.control ? Math.max(0, Math.min(recorded, r.flatMinutes) - (w.flat || hr)) : 0;
+  const cap = `${capFor(w.date, r) / 60}-hour daily cap`, limit = `${r.flatMinutes}-a-day flat rate limit`;
   if (lost) why.push(`${lost} min over the ${cap}.`);
-  if (lostEasy) why.push(`${lostEasy} easy min over the ${limit}${w.dayCapped ? ` or the ${cap}` : ""}.`);
+  if (lostFlat) why.push(`${lostFlat} min over the ${limit}${w.dayCapped ? ` or the ${cap}` : ""}.`);
   return el("div", {}, bar, el("table", { class: "math" }, el("tbody", {}, lines)), why.length > 0 && el("p", { class: "quiet" }, why.join(" ")));
 }
 

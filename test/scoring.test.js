@@ -43,37 +43,47 @@ test("the same session from two devices counts once; back-to-back sessions both 
   assert.equal(scorePlayer(me, [w(MON, { 160: 1800 }, 5e8, 30), w(MON, { 160: 1800 }, 5e8 + 1800, 30)], rules).total, 120);
 });
 const EASY = 100, lift = (date, hist, mins, extra = {}) => ({ ...w(date, hist, undefined, mins), kind: "strength", ...extra });
-test("strength & control: easy minutes earn 1 point, up to 45 a day", () => {
+test("strength & control: the flat rate is 1 point a minute, up to 30 a day", () => {
   assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 1200 }, 20)], rules).total, 20);
-  assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 5400 }, 90)], rules).total, 45);
+  assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 5400 }, 90)], rules).total, 30);
   for (const kind of ["strength", "pilates", "yoga", "barre"]) assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 1800 }, 30, { kind })], rules).total, 30, kind);
   for (const kind of Object.keys(KINDS).filter((k) => !rules.strengthControl.includes(k))) assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 1800 }, 30, { kind })], rules).total, 0, kind);
 });
-test("the 45 is shared across the whole day, and starts again the next day", () => {
+test("the flat 30 is shared across the whole day, and starts again the next day", () => {
   const s = scorePlayer(me, [lift(MON, { [EASY]: 1800 }, 30), lift(MON, { [EASY]: 2400 }, 40, { kind: "pilates" }), lift("2027-01-05", { [EASY]: 2700 }, 45)], rules);
-  assert.deepEqual(s.workouts.map((x) => x.points), [30, 15, 45]);
-  assert.equal(s.days[MON].capped, false); // the easy limit, not the daily cap
+  assert.deepEqual(s.workouts.map((x) => x.points), [30, 0, 30]);
+  assert.equal(s.days[MON].capped, false); // the flat limit, not the daily cap
 });
-test("zone 2 and 3 in strength & control score like cardio and don't use up the 45", () => {
-  assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 1800, 160: 900 }, 45)], rules).total, 60);
-  assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 3600, 140: 600, 160: 900 }, 85)], rules).total, 45 + 10 + 30);
+test("strength & control gets heart rate points or the flat rate, whichever is higher, never both", () => {
+  for (const [hard, points] of [[0, 30], [5, 30], [10, 30], [15, 30], [16, 32], [20, 40]]) {
+    const [x] = scorePlayer(me, [lift(MON, { [EASY]: (45 - hard) * 60, 160: hard * 60 }, 45)], rules).workouts;
+    assert.deepEqual([x.points, x.flat], [points, hard < 15 ? 30 : 0], `${hard} hard`);
+  }
+  assert.equal(scorePlayer(me, [lift(MON, { [EASY]: 3600, 140: 600, 160: 900 }, 85)], rules).total, 10 + 30);
   assert.equal(scorePlayer(me, [lift(MON, { 160: 3600 }, 60)], rules).total, scorePlayer(me, [w(MON, { 160: 3600 })], rules).total);
+});
+test("the flat 30 goes where it helps the day most, and heart rate points don't use it up", () => {
+  const day = (...list) => scorePlayer(me, list, rules).workouts.map((x) => x.points);
+  assert.deepEqual(day(lift(MON, { [EASY]: 2700 }, 45), lift(MON, { [EASY]: 2400, 160: 1200 }, 60, { kind: "yoga" })), [30, 40]);
+  assert.deepEqual(day(lift(MON, { [EASY]: 1200, 160: 600 }, 30), lift(MON, { [EASY]: 1800 }, 30)), [20, 30]); // not 30 and 30
+  assert.deepEqual(day(lift(MON, { [EASY]: 1200 }, 20), lift(MON, { [EASY]: 1200 }, 20)), [20, 10]);
+  assert.deepEqual(day(lift(MON, { [EASY]: 900 }, 15), lift(MON, { [EASY]: 900 }, 15), lift(MON, { [EASY]: 1740, 140: 60 }, 30)), [15, 15, 1]);
 });
 test("no heart rate, no points, in any activity", () => {
   for (const kind of Object.keys(KINDS)) assert.equal(scorePlayer(me, [lift(MON, "{}", 60, { kind })], rules).total, 0, kind);
   const [x] = scorePlayer(me, [lift(MON, { [EASY]: 900, 160: 600 }, 40)], rules).workouts; // lost it for 15 minutes
-  assert.deepEqual([x.points, x.easy, x.z3, x.silent], [35, 15, 10, 15]);
+  assert.deepEqual([x.points, x.easy, x.z3, x.silent], [25, 15, 10, 15]);
 });
-test("easy minutes are the last to count toward the daily cap", () => {
+test("the flat rate is the last to count toward the daily cap", () => {
   const s = scorePlayer(me, [lift(MON, { [EASY]: 2700 }, 45), w(MON, { 160: 6000 }, undefined, 100)], rules);
   assert.deepEqual(s.workouts.map((x) => x.points), [20, 200]);
   assert.equal(s.days[MON].capped, true);
 });
 test("the rule applies to manual entries and corrected types", () => {
   const typed = (z2, z3) => lift(MON, "{}", 50, { source: "manual", manual_z2: z2, manual_z3: z3 });
-  assert.equal(scorePlayer(me, [typed(0, 0)], rules).total, 45);
-  assert.equal(scorePlayer(me, [typed(10, 15)], rules).total, 25 + 10 + 30);
-  assert.equal(scorePlayer(me, [{ ...w(MON, { [EASY]: 3600 }), kind: "other", kind_override: "pilates" }], rules).total, 45);
+  assert.equal(scorePlayer(me, [typed(0, 0)], rules).total, 30);
+  assert.equal(scorePlayer(me, [typed(10, 15)], rules).total, 10 + 30);
+  assert.equal(scorePlayer(me, [{ ...w(MON, { [EASY]: 3600 }), kind: "other", kind_override: "pilates" }], rules).total, 30);
 });
 test("lifting minutes for wagers are weight training only", () => {
   const { days } = scorePlayer(me, [lift(MON, { [EASY]: 3600 }, 60), lift(MON, { [EASY]: 2400 }, 40, { kind: "yoga" })], rules);
@@ -88,8 +98,8 @@ test("a synced workout replaces the manual entry for it, even if the manual one 
 test("two copies of a lift: the watch beats a manual entry if it has heart rate, then the higher score wins", () => {
   const silent = { ...lift(MON, "{}", 60), start_ts: 5e8, end_ts: 5e8 + 3600 }, manual = { ...silent, ext_id: "m", source: "manual", manual_z2: 0, manual_z3: 40 };
   assert.equal(scorePlayer(me, [silent, w(MON, { 160: 3600 }, 5e8)], rules).total, 120);
-  assert.equal(scorePlayer(me, [silent, manual], rules).total, 80 + 20);
-  assert.equal(scorePlayer(me, [manual, { ...silent, hist: { [EASY]: 3600 } }], rules).total, 45);
+  assert.equal(scorePlayer(me, [silent, manual], rules).total, 80);
+  assert.equal(scorePlayer(me, [manual, { ...silent, hist: { [EASY]: 3600 } }], rules).total, 30);
 });
 test("a voided workout scores nothing and frees up its twin", () => {
   const s = scorePlayer(me, [{ ...w(MON, { 160: 3600 }, 5e8), voided: "nope" }, w(MON, { 140: 3600 }, 5e8)], rules);
@@ -231,15 +241,21 @@ test("everything adds up, for 500 random months", () => {
       assert.equal(x.points, x.count2 + 2 * x.count3 + x.countEasy + x.bonus);
       assert.ok(x.z2 >= 0 && x.easy >= 0 && x.silent >= 0 && x.easy + x.silent + x.z2 + x.z3 === x.minutes && x.count2 <= x.z2 && x.count3 <= x.z3 && x.countEasy <= x.easy);
       if (!rules.strengthControl.includes(x.kind)) assert.equal(x.countEasy, 0);
+      assert.ok(x.points - x.bonus <= x.worth);
+      assert.equal(x.flat, x.countEasy ? x.points - x.bonus : 0);
     }
     for (const [d, day] of Object.entries(s.days)) {
       assert.equal(day.points, s.workouts.filter((x) => x.local_date === d).reduce((n, x) => n + x.points, 0));
       assert.ok(day.z2 + day.z3 + day.easy <= (d === "2027-01-02" || d === "2027-01-03" ? 240 : 120));
-      assert.ok(day.easy <= 45);
+      const flat = s.workouts.filter((x) => x.local_date === d).reduce((n, x) => n + x.flat, 0);
+      assert.ok(flat <= 30 && day.easy <= flat);
     }
     assert.equal(s.total, Object.values(s.days).reduce((n, d) => n + d.points, 0));
     for (const d of Object.values(s.days)) assert.equal(Object.values(d.by).reduce((n, v) => n + v, 0), d.points);
     assert.equal(s.total, s.z2 + 2 * s.z3 + s.easy + s.bonus);
+    // Logging another workout never costs anyone points
+    const plain = list.map((x) => ({ ...x, fires: 0 })), apart = plain.map((x, j) => ({ ...x, start_ts: 1e6 * (j + 1), end_ts: 1e6 * (j + 1) + x.end_ts - x.start_ts }));
+    assert.ok(scorePlayer(me, apart.slice(1), rules).total <= scorePlayer(me, apart, rules).total);
   }
 });
 test("over the cap, a later hard workout pushes out earlier easy minutes", () => {
@@ -268,7 +284,7 @@ test("Garmin's numbers for the newer activities", () => {
 test("a workout saved under a type that was removed is an Other sport, unless it was corrected", () => {
   const old = { ...w(MON, { [EASY]: 1800, 160: 600 }, undefined, 40), kind: "mobility" };
   const [a] = scorePlayer(me, [old], rules).workouts, [b] = scorePlayer(me, [{ ...old, kind_override: "yoga" }], rules).workouts;
-  assert.deepEqual([a.kind, a.points, b.kind, b.points], ["sport", 20, "yoga", 50]);
+  assert.deepEqual([a.kind, a.points, b.kind, b.points], ["sport", 20, "yoga", 30]);
 });
 test("fires add nothing to a workout that was worth nothing", () => {
   assert.equal(scorePlayer(me, [{ ...w(MON, { [EASY]: 3600 }), fires: 5 }], rules).total, 0);

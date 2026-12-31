@@ -24,7 +24,7 @@ const and = (list) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${
 /** Needs what the site sends with the rules: kinds and groups, as well as rules.js itself. */
 export function termsText(r) {
   const days = dateRange(r.start, r.end), ends = days.filter((d) => isWeekend(d, r)).length, week = days.length - ends;
-  const wd = r.capMinutes.weekday, we = r.capMinutes.weekend, z2 = r.pointsPerMinute.zone2, z3 = r.pointsPerMinute.zone3, ez = r.pointsPerMinute.easy, lim = r.easyMinutes;
+  const wd = r.capMinutes.weekday, we = r.capMinutes.weekend, z2 = r.pointsPerMinute.zone2, z3 = r.pointsPerMinute.zone3, lim = r.flatMinutes;
   const name = (k) => r.kinds[k], control = and(r.strengthControl.map((k) => (k === "pilates" ? name(k) : name(k).toLowerCase())));
   const others = r.groups.filter(([, list]) => list !== r.strengthControl && !r.strengthControl.includes(list[0]));
   const best = (week * wd + ends * we) * z3;
@@ -43,9 +43,9 @@ export function termsText(r) {
 - You earn Points by the minute. Your heart rate decides how much each minute is worth:
   * Hard (Zone 3 and up): ${pts(z3)} a minute, whatever the activity;
   * Moderate (Zone 2): ${pts(z2)} a minute, whatever the activity; and
-  * Easy (below Zone 2): ${pts(ez)} a minute in Strength & Control, and 0 in everything else.
+  * Easy (below Zone 2): 0.
 - Strength & Control means ${control}. Nothing else is in it.
-- Easy minutes in Strength & Control stop earning after ${lim} a day. That is one limit for the whole day, not one for each workout. Moderate and hard minutes don't use it up.
+- A Strength & Control workout earns those heart rate Points or a flat 1 Point a minute, whichever is higher, never both. The flat rate stops at ${lim} Points a day. That is one limit for the whole day, not one for each workout.
 - At most ${wd / 60} hours a day count on Weekdays, and ${we / 60} hours on Saturdays and Sundays. If you go over, your best minutes are the ones that count.
 - The zones are your own. They come from your resting and maximum heart rate, not from your watch's settings.
 - A workout you log yourself needs a screenshot of its heart rate chart. Everyone can see it.
@@ -77,7 +77,8 @@ export function termsText(r) {
 - "Easy Minutes" means minutes with heart rate recorded, below Zone 2.
 - "Zone Minutes" means minutes in Zone 2 or Zone 3+.
 - "Strength & Control" means the activities listed in {{control}}: ${control}.
-- "Easy Limit" means the ${lim} Easy Minutes a day that can earn Points in Strength & Control, under {{easylimit}}.
+- "Heart Rate Points" means the Points a Workout earns from its Zone Minutes, under {{rates}}.
+- "Flat Rate" means 1 Point a minute for a Strength & Control Workout in place of its Heart Rate Points, under {{flat}}. "Flat Limit" means the ${lim} Points a day it can give.
 - "Daily Cap" means the limit in {{cap}}. "Weekend Cap" means the Daily Cap for a Weekend Day.
 - "Weekend Day" means a Saturday or Sunday, and any date listed in {{holidays}}. Every other day is a "Weekday".
 - "Point" means a unit of score with no cash value, no exchange value, and an unreasonable amount of emotional value.
@@ -136,7 +137,7 @@ export function termsText(r) {
 # Eligible Activity
 > If you did it on purpose, with your own body, as exercise, it counts. Saunas, stress and caffeine do not.
 - "Eligible Activity" means deliberate physical exercise by the Participant, in the Participant's own body, recorded as a workout.
-- Every kind of exercise can earn Points in Zone 2 and Zone 3+. Running, cycling, swimming, skiing, hiking, walking, rowing, climbing, surfing, dancing, team sports, lifting, Pilates, pickleball and chasing children on purpose are all eligible. The kind of activity matters only for Easy Minutes, under {{easylimit}}.
+- Every kind of exercise can earn Points in Zone 2 and Zone 3+. Running, cycling, swimming, skiing, hiking, walking, rowing, climbing, surfing, dancing, team sports, lifting, Pilates, pickleball and chasing children on purpose are all eligible. The kind of activity matters only for the Flat Rate, under {{flat}}.
 - Exercise that is also useful is eligible if it is recorded as a workout, including commuting on foot or by bike, shoveling snow, moving furniture and yard work.
 - E-bikes, indoor trainers, treadmills and pulled sleds are eligible. Heart rate already accounts for how much help the machine gave.
 - [notexercise] The following are not Eligible Activity, whatever the heart rate:
@@ -174,8 +175,8 @@ export function termsText(r) {
 - [rates] What each minute earns:
   * Zone 3+ (Hard): ${pts(z3)}, in any activity;
   * Zone 2 (Moderate): ${pts(z2)}, in any activity;
-  * below Zone 2 (Easy), in Strength & Control: ${pts(ez)}, up to the Easy Limit; and
-  * below Zone 2 (Easy), in anything else: nothing.
+  * below Zone 2 (Easy): nothing.
+- The only exception is the Flat Rate for Strength & Control, under {{flat}}.
 - An Easy Minute that earns nothing uses up none of the Daily Cap.
 - [examples] Examples, each as the only Workout that day:
 ${EXAMPLES.map((x, i) => { const w = workOut(x, r); return `  * ${x.what}: ${w.sum} = ${w.points === 1 ? "1 Point" : w.points + " Points"}${i === EXAMPLES.length - 1 ? "." : ";"}`; }).join("\n")}
@@ -183,7 +184,7 @@ ${EXAMPLES.map((x, i) => { const w = workOut(x, r); return `  * ${x.what}: ${w.s
 - Because each minute is scored on its average, very short efforts may average into a lower zone. This affects everyone equally.
 
 # Strength & Control
-> Lifting, Pilates, yoga and barre are hard in ways a heart rate can miss, so their easy minutes count too, up to ${lim} a day. Moderate and hard minutes score like cardio.
+> Lifting, Pilates, yoga and barre are hard in ways a heart rate can miss, so they earn heart rate points or a flat 1 a minute up to ${lim} a day, whichever is higher. Never both.
 - [control] These activities, and only these, are Strength & Control:
 ${r.strengthControl.map((k, i, l) => `  * ${name(k)}${INCLUDES[k] ? `: ${INCLUDES[k]}` : ""}${i === l.length - 1 ? "." : ";"}`).join("\n")}
 - [notcontrol] Everything else scores on heart rate only, so its Easy Minutes earn nothing. The Log page offers these types:
@@ -193,21 +194,24 @@ ${others.map(([g, list], i) => `  * ${g}: ${and(list.map(name))}${i === others.l
   * HIIT, CrossFit, circuits and bootcamps, which are "${name("hiit")}", except under {{hybrid}};
   * climbing, boxing, martial arts and dance, which have their own types; and
   * carrying, shoveling and yard work, which count as "${name("sport")}", however heavy it was.
-- [easylimit] In Strength & Control, each Easy Minute earns ${pts(ez)}, for up to ${lim} Easy Minutes a day (the "Easy Limit"). In detail:
-  * the Easy Limit is for the whole day. A lift in the morning and Pilates at night share the same ${lim};
-  * Zone 2 and Zone 3+ minutes do not use up the Easy Limit, and keep earning after it is reached;
-  * Easy Minutes that count do use up the Daily Cap; and
-  * unused Easy Minutes do not carry over to another day.
-- For example, 40 easy minutes of lifting and 40 easy minutes of yoga on the same day earn ${Math.min(80, lim) * ez} Points, not ${80 * ez}. If 10 more minutes of that yoga had been hard, they would add ${10 * z3} on top.
-- [rest] Time runs from the start to the end of the recording. Normal rest between sets is included, and counts for whatever zone it is in. A pause records no heart rate, so it earns nothing. Travel, changing, long conversations and guarding a bench are not part of the Workout, and must not be recorded.
-- Strength & Control needs heart rate like everything else, even though its Easy Minutes earn Points. If a watch loses the heart rate partway, the missing minutes earn nothing, under {{nohr}}.
+- [flat] Each Strength & Control Workout earns its Heart Rate Points or the Flat Rate, whichever is higher, and never both. In detail:
+  * the Flat Rate is 1 Point for each minute with heart rate recorded, in any zone;
+  * it gives at most ${lim} Points a day (the "Flat Limit"), across all Strength & Control that day. A lift in the morning and Pilates at night share the same ${lim};
+  * Workouts that score Heart Rate Points do not use up the Flat Limit;
+  * the Site chooses for each Workout, in whichever way gives the day the most Points. If two ways are level, the earlier Workout gets the Flat Rate;
+  * the Flat Rate never uses up more minutes of the Daily Cap than the Points it gives; and
+  * whatever is left of the Flat Limit does not carry over to another day.
+- For example, 40 easy minutes of lifting and 40 easy minutes of yoga on the same day earn ${lim} Points, not 80. If that yoga had 20 hard minutes as well, it would earn ${20 * z3} Heart Rate Points instead, and the day would be ${lim + 20 * z3}.
+- Hard minutes add nothing to a Workout until its Heart Rate Points pass the Flat Rate. That is the rule working as intended.
+- [rest] Time runs from the start to the end of the recording. Normal rest between sets is included, and counts like any other minute. A pause records no heart rate, so it earns nothing. Travel, changing, long conversations and guarding a bench are not part of the Workout, and must not be recorded.
+- Strength & Control needs heart rate like everything else, even at the Flat Rate. If a watch loses the heart rate partway, the missing minutes earn nothing, under {{nohr}}.
 - [hybrid] For sessions that are partly Strength & Control and partly something else:
   * if they were recorded separately, each is scored as what it was;
   * if they were recorded together, the whole recording is whichever took up more of the time;
   * a HIIT, circuit or CrossFit session is Strength & Control only if most of it was lifting in sets with real rest between them; and
   * a class with a blended name, such as Pilates fusion or yoga sculpt, goes by what most of the class was.
 - If either the app or the recording describes a session as strength training, the Site treats it as ${name("strength")}.
-- Labeling something as Strength & Control to collect Easy Minutes it should not earn, such as logging a walk as yoga, is cheating under {{cheating}}.
+- Labeling something as Strength & Control to collect a Flat Rate it should not earn, such as logging a walk as yoga, is cheating under {{cheating}}.
 
 # The Daily Cap
 > ${wd / 60} hours on weekdays, ${we / 60} on weekends. Go over, and your best minutes are kept.
@@ -218,7 +222,7 @@ ${others.map(([g, list], i) => `  * ${g}: ${and(list.map(name))}${i === others.l
 - [order] If a day's minutes exceed the Daily Cap, they count in this order until it is full:
   * first, all Zone 3+ minutes;
   * then, all Zone 2 minutes; and
-  * last, Easy Minutes in Strength & Control, up to the Easy Limit.
+  * last, whatever the Flat Rate adds above Heart Rate Points.
 - Within each step, the minutes of the Workout that started earlier count first. This decides only which Workout shows the Points. It does not change the day's total.
 - A Workout's Points may therefore go down when a harder Workout is added on the same day. The day's total does not go down as a result.
 - Unused cap does not carry over, cannot be banked, borrowed, traded or donated, and is not refunded for illness, travel, work, weddings or hangovers.
@@ -259,8 +263,8 @@ ${others.map(([g, list], i) => `  * ${g}: ${and(list.map(name))}${i === others.l
 - The cap 🧢 and the skull 💀 are only for fun. However many a Workout gets, its Points do not change.
 
 # Activity types
-> Pick what you actually did. It matters because Strength & Control scores easy minutes and nothing else does.
-- Every Workout needs the type that best describes it. The type matters for Points only because Strength & Control earns Easy Minutes, but it also shows in the Feed, the charts and some wagers.
+> Pick what you actually did. It matters because Strength & Control has a flat rate and nothing else does.
+- Every Workout needs the type that best describes it. The type matters for Points only because Strength & Control can earn the Flat Rate, but it also shows in the Feed, the charts and some wagers.
 - The types a Participant can pick, by heading, are:
 ${r.groups.map(([g, list], i, all) => `  * ${g}: ${and(list.map(name))}${i === all.length - 1 ? "." : ";"}`).join("\n")}
 - Watches use their own names. The Site matches them to this list as best it can, and the Participant must check that it did.

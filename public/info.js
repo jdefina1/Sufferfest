@@ -17,7 +17,7 @@ const day = (d) => niceDate(d, { month: "long", day: "numeric" });
 function about(r) {
   return [
     p(`${r.title} is a month-long competition among friends to see who puts in the most work. It runs from ${day(r.start)} to ${day(r.end)}.`),
-    p(`You earn points for every minute your heart rate is up, whatever the activity. Harder minutes are worth more. Lifting, Pilates, yoga and barre earn points for easy minutes too, up to ${r.easyMinutes} a day. The zones are set to your own heart, so a beginner and a marathoner earn points for the same effort, not the same speed.`),
+    p(`You earn points for every minute your heart rate is up, whatever the activity. Harder minutes are worth more. Lifting, Pilates, yoga and barre earn that or a flat 1 point a minute, up to ${r.flatMinutes} a day, whichever is higher. The zones are set to your own heart, so a beginner and a marathoner earn points for the same effort, not the same speed.`),
     p("Most points at the end wins."),
     el("h3", {}, "The short version"),
     el("ol", { class: "steps" },
@@ -73,7 +73,7 @@ const WHAT = {
   pilates: "mat or reformer", yoga: "any style", barre: "any class or workout",
 };
 function points(r) {
-  const z = r.pointsPerMinute, wd = r.capMinutes.weekday, we = r.capMinutes.weekend, lim = r.easyMinutes, pct = (x) => Math.round(x * 100) + "%";
+  const z = r.pointsPerMinute, wd = r.capMinutes.weekday, we = r.capMinutes.weekend, lim = r.flatMinutes, pct = (x) => Math.round(x * 100) + "%";
   const max = el("input", { id: "c-max", type: "number", inputmode: "numeric", value: 190 }), rest = el("input", { id: "c-rest", type: "number", inputmode: "numeric", value: 55 }), out = el("p", { class: "state", role: "status" });
   const calc = () => {
     const a = +max.value, b = +rest.value;
@@ -84,26 +84,26 @@ function points(r) {
   max.oninput = rest.oninput = calc; calc();
   // Two worked days, using whatever the rules currently say
   const a3 = 29, a2 = 10, run3 = 60, ride2 = 90, room = Math.max(0, wd - run3), got2 = Math.min(ride2, room);
-  const special = r.strengthControl, both = Math.min(70, lim);
+  const special = r.strengthControl, hard = 20;
   return [
     p("Every minute of a workout is easy, moderate or hard, depending on your heart rate. No heart rate, no points."),
     table(["Each minute", "Strength & Control", "Everything else"], [
       [HARD, plural(z.zone3, "point"), plural(z.zone3, "point")], [MODERATE, plural(z.zone2, "point"), plural(z.zone2, "point")],
-      [EASY, `${plural(z.easy, "point")}*`, "0"]]),
-    el("p", { class: "quiet" }, `* For the first ${lim} easy minutes a day.`),
+      [EASY, "0*", "0"]]),
+    el("p", { class: "quiet" }, `* Strength & Control can take a flat 1 point a minute instead, up to ${lim} a day. You get whichever is higher, never both.`),
     el("h3", {}, "What’s in Strength & Control?"),
     el("ul", {}, special.map((k) => el("li", {}, el("strong", {}, r.kinds[k]), WHAT[k] ? `: ${WHAT[k]}` : ""))),
-    p("That’s the whole list. These can be brutal without raising your heart rate, so the easy minutes count too."),
+    p("That’s the whole list. These can be brutal without raising your heart rate, so they can score a flat rate instead."),
     ask("What’s in everything else?", el("ul", {}, r.groups.filter(([, list]) => !special.includes(list[0])).map(([name, list]) => el("li", {}, el("strong", {}, name), `: ${list.map((k) => r.kinds[k]).join(", ")}`))),
       p("Stretching, mobility, foam rolling, tai chi and physical therapy exercises are “Other sport”, not Strength & Control.")),
     el("h3", {}, "Examples"),
     ...[[true, "Strength & Control"], [false, "Everything else"]].map(([control, title]) => example(p(title),
       table(null, EXAMPLES.map((x) => [x, workOut(x, r)]).filter(([, w]) => w.control === control).map(([x, w]) => [[x.what, el("span", { class: "sum" }, w.sum)], el("strong", {}, fmt(w.points))])))),
-    el("h3", {}, `The ${lim}-minute easy limit`),
-    p(`Easy minutes in Strength & Control stop earning after ${lim} a day. It’s one limit for the whole day, not one per workout.`),
-    example(p("Lifting in the morning, yoga at night"), table(["", "Easy", "Counts", "Points"],
-      [["Lifting", "30 min", `${Math.min(30, lim)} min`, fmt(Math.min(30, lim) * z.easy)], ["Yoga", "40 min", `${both - Math.min(30, lim)} min`, fmt((both - Math.min(30, lim)) * z.easy)]], ["Day", "70 min", `${both} min`, fmt(both * z.easy)])),
-    p("Moderate and hard minutes don’t use up the limit. They keep earning, however long you go."),
+    el("h3", {}, "The flat rate"),
+    p(`Each Strength & Control workout earns its heart rate points, or 1 point a minute, whichever is higher. The site picks for you. The flat rate stops at ${lim} points a day, for the whole day, not per workout.`),
+    example(p("Lifting in the morning, yoga at night"), table(["", "Scores", "Points"],
+      [["Lifting, 45 min easy", "Flat rate", fmt(lim)], [`Yoga, 40 min easy and ${hard} hard`, `${hard} hard × ${z.zone3}`, fmt(hard * z.zone3)]], ["Day", "", fmt(lim + hard * z.zone3)])),
+    p("Heart rate points don’t use up the flat rate, and have no limit besides the daily cap."),
     el("h3", {}, "Your zones"),
     p(`Zones come from the gap between your resting and max heart rate. Zone 2 starts ${pct(r.zone2From)} of the way up, and zone 3 starts ${pct(r.zone3From)} of the way up. Your watch’s own zones may be different, and they don’t count here.`),
     el("div", { class: "example" }, el("div", { class: "pair" }, el("div", {}, el("label", { for: "c-max" }, "Max heart rate"), max), el("div", {}, el("label", { for: "c-rest" }, "Resting heart rate"), rest)), out),
@@ -112,8 +112,8 @@ function points(r) {
     p("Each minute gets the average heart rate for that minute, which puts it in a zone. Pauses don’t count. Then the workout is rounded to whole minutes and added up."),
     example(p("A 45-minute run"), table(null, [["Hard (zone 3+)", `${a3} min × ${z.zone3}`, fmt(a3 * z.zone3)], ["Moderate (zone 2)", `${a2} min × ${z.zone2}`, fmt(a2 * z.zone2)], ["Easy (below zone 2)", `${45 - a3 - a2} min × 0`, "0"]], ["Points", "", fmt(a3 * z.zone3 + a2 * z.zone2)])),
     el("h3", {}, "The daily cap"),
-    p(`Up to ${wd / 60} hours a day count on weekdays, and ${we / 60} hours on Saturdays and Sundays${r.extraWeekendDays.length ? `, plus ${r.extraWeekendDays.map(day).join(" and ")}` : ". Holidays on a weekday get the weekday cap"}. It covers the whole day, with all your workouts pooled together. Easy minutes only use it up when they earn points.`),
-    p("If you go over, your best minutes are kept: zone 3+ first, then zone 2, then easy minutes. It doesn’t matter what order you did them in."),
+    p(`Up to ${wd / 60} hours a day count on weekdays, and ${we / 60} hours on Saturdays and Sundays${r.extraWeekendDays.length ? `, plus ${r.extraWeekendDays.map(day).join(" and ")}` : ". Holidays on a weekday get the weekday cap"}. It covers the whole day, with all your workouts pooled together. Minutes that earn nothing don’t use it up.`),
+    p("If you go over, your best minutes are kept: zone 3+ first, then zone 2, then the flat rate. It doesn’t matter what order you did them in."),
     example(p("A weekday with an easy ride in the morning and a hard run at night"),
       table(["", "In zone", "Counts", "Points"], [["Ride, moderate (zone 2)", `${ride2} min`, `${got2} min`, fmt(got2 * z.zone2)], ["Run, hard (zone 3+)", `${run3} min`, `${run3} min`, fmt(run3 * z.zone3)]], ["Day", `${ride2 + run3} min`, `${run3 + got2} min`, fmt(run3 * z.zone3 + got2 * z.zone2)]),
       p(`Before the run, the ride was worth ${ride2 * z.zone2}. The run pushed some of it out, but the day still went up.`)),
@@ -123,7 +123,7 @@ function points(r) {
     p("Workouts add up to the day’s tile on the leaderboard, and the tiles add up to the total. Tap any workout in the feed to see its math. On the leaderboard, a brighter tile means more points, and gaps separate the weeks."),
     el("h3", {}, "Common questions"),
     ask("Does rest between sets count?", p("Yes, in Strength & Control, for normal rests. Leave the recording running between sets, and stop it when you’re done. Paused time doesn’t count.")),
-    ask("I did Pilates and my heart rate got high", p(`Then you earn more. Hard minutes are worth ${z.zone3} in Pilates, the same as in a run, and they don’t use up the ${lim}.`)),
+    ask("I did Pilates and my heart rate got high", p(`Hard minutes are worth ${z.zone3} in Pilates, the same as in a run. Once your heart rate points pass the flat rate, you get those instead.`)),
     ask("My watch lost my heart rate partway", p("The minutes it recorded count. The missing ones don’t, in any activity. Wear it snug, above the wrist bone.")),
     ask("My class was a mix", p("Pick whatever took up most of the time. If you recorded the parts separately, each one is scored as what it was.")),
     ask("My activity isn’t on the list", p("Pick the closest one, or Other sport. Everything outside Strength & Control scores the same, so it won’t change your points.")),

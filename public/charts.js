@@ -94,7 +94,7 @@ let split = "zones"; // or "kinds"
 function partsOf(players) {
   if (split === "zones") {
     const rate = data.rules.pointsPerMinute, part = (name, color, minutes, per) => ({ name, color, of: (p) => minutes(p) * per, sum: (p) => `${fmt(minutes(p))} min × ${per} = ` });
-    return [part(HARD, "var(--e4)", (p) => p.z3, rate.zone3), part(MODERATE, "var(--e3)", (p) => p.z2, rate.zone2), part("Easy (Strength & Control)", "var(--e2)", (p) => p.easy, rate.easy)];
+    return [part(HARD, "var(--e4)", (p) => p.z3, rate.zone3), part(MODERATE, "var(--e3)", (p) => p.z2, rate.zone2), part("Flat rate top-up", "var(--e2)", (p) => p.easy, 1)];
   }
   const from = (p, k) => Object.values(p.days).reduce((s, d) => s + (d.by?.[k] || 0), 0), group = (k) => players.reduce((s, p) => s + from(p, k), 0);
   return Object.entries(data.rules.kinds).map(([k, name]) => ({ name, of: (p) => from(p, k), all: group(k) }))

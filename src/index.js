@@ -122,7 +122,8 @@ const describe = (thr) => (w) => ({
   id: w.ext_id, source: w.source, kind: w.kind, type: KINDS[w.kind], date: w.local_date,
   start: w.start_ts, minutes: w.minutes, z2: w.z2, z3: w.z3, easy: w.easy, silent: w.silent, control: w.control, zones: thr,
   // What counted after the daily cap. points = these minutes times their rate.
-  count2: w.count2, count3: w.count3, countEasy: w.countEasy, points: w.points, fires: w.fires, bonus: w.bonus,
+  // flat is what the flat rate gave a Strength & Control workout, or 0 if it scored on heart rate.
+  count2: w.count2, count3: w.count3, countEasy: w.countEasy, flat: w.flat, points: w.points, fires: w.fires, bonus: w.bonus,
   dayPoints: w.dayPoints, dayCapped: w.dayCapped,
   manual: w.source === "manual", note: w.note, proof: w.proof_id, entered: w.created_at,
   typeWas: w.kind_override && w.kind_override !== w.device_kind ? KINDS[kindOr(w.device_kind)] : null,

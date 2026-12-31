@@ -18,7 +18,9 @@ Points come from your own heart rate zones, not pace or distance. A beginner and
 |---|---|
 | Hard (zone 3+) | 2 a minute |
 | Moderate (zone 2) | 1 a minute |
-| Easy (below zone 2) | 1 a minute in lifting, Pilates, yoga and barre, up to 45 minutes a day. 0 in everything else |
+| Easy (below zone 2) | 0 |
+
+Lifting, Pilates, yoga and barre earn those points or a flat 1 a minute, up to 30 a day, whichever is higher.
 
 Only 2 hours a day count, or 4 on weekends, so nobody wins by never leaving the gym. Each square is a day of the month, and brighter means more points. Tap a name to see their January goal, awards and minutes.
 

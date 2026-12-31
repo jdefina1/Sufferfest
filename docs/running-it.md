@@ -32,9 +32,9 @@ All in `src/rules.js`. Change a number, push, and the whole month re-scores.
 
 - Zone 2: 1 point a minute. Zone 3 and up: 2 points. Each minute scores on its average heart rate.
 - Zones start at 60% and 70% of the gap between resting and max heart rate.
-- Up to 2 hours a day count on weekdays, 4 on weekends. Zone 3+ counts first, then zone 2, then easy minutes. Within each, the day's earlier workouts count first.
+- Up to 2 hours a day count on weekdays, 4 on weekends. Zone 3+ counts first, then zone 2, then the flat rate. Within each, the day's earlier workouts count first.
 - Everything adds up: each workout is rounded to whole minutes, workouts add up to the day's tile, and tiles add up to the total. Tap any workout in the feed to see the math.
-- Strength & Control (lifting, Pilates, yoga, barre): easy minutes, below zone 2 with heart rate recorded, also earn 1 point each, up to 45 a day across all of it. Zone 2 and up scores like anything else and doesn't use up the 45. Easy minutes that earn points count toward the daily cap. Change the list with `strengthControl` and the limit with `easyMinutes`.
+- Strength & Control (lifting, Pilates, yoga, barre): each workout earns its heart rate points or a flat 1 point a minute, whichever is higher, never both. The flat rate needs heart rate recorded, and gives at most 30 points a day across all of it. Change the list with `strengthControl` and the limit with `flatMinutes`.
 
 The terms live in `public/terms.js` and take their numbers from `src/rules.js`. The lists of activities come from `src/activity.js`, and the worked examples from `public/examples.js`. Joining requires accepting them. When you raise `termsVersion`, anyone who accepted an older version gets a box asking them to read and accept the new one the next time they open the site. Their workouts keep syncing in the meantime. `/admin` shows who accepted which version and when. After `closesAt`, the site refuses new workouts and changes; you can still void and correct.
 
