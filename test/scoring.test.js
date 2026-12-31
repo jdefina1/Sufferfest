@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeFit } from "./make-fit.js";
 import { RULES } from "../src/rules.js";
-import { histogram, scorePlayer, thresholds } from "../src/scoring.js";
+import { fiveZoneMinutes, fiveZones, histogram, scorePlayer, thresholds } from "../src/scoring.js";
 import { parseDate, parseHealthExport } from "../src/health.js";
 import { KINDS, kindFromFit, kindGroups, kindFromText, pickKind } from "../src/activity.js";
 import { credentials, parseDelivery, signatureOk } from "../src/rungap.js";
@@ -222,9 +222,21 @@ test("AI answers paste in, however the AI dresses them up", () => {
   assert.deepEqual(messy, { date: "2027-01-04", start: "18:05", kind: "strength", minutes: 50, z3: 0 });
   assert.equal(parsePasted("I can't see a chart in this image.", kinds), null);
 });
+test("an answer with five zones fills in the hard minutes added up, and keeps the split", () => {
+  const read = (lines) => parsePasted(`date: 2027-01-04\nduration: 45\n${lines}`, KINDS);
+  const five = read("zone1: 6\nzone2: 10\nzone3: 14\nzone4: 12\nzone5: 3");
+  assert.deepEqual([five.z2, five.z3, five.zones], [10, 29, [6, 10, 14, 12, 3]]);
+  assert.deepEqual(read("zone2: 10\nzone3: 14\nzone4: 12\nzone5: 0").zones, [null, 10, 14, 12, 0]);
+  for (const old of ["zone2: 10\nzone3: 29", "zone2: 10\nzone 3+: 29", "zone2: 10\nzone3+: 29\nzone4: 5\nzone5: 1"]) assert.deepEqual([read(old).z3, read(old).zones], [29, undefined], old);
+  assert.equal(read("zone2: 10\nzone3: 14\nzone4: unknown\nzone5: 0").z3, undefined); // asks, instead of scoring too low
+});
+test("five zones for a synced workout come from its heart rates, on the right side of every line", () => {
+  assert.deepEqual(fiveZoneMinutes({ hist: { 133: 60, 134: 120, 147: 60, 148: 60, 161: 60, 162: 240, 175: 6, 176: 300 } }, me, rules), [1, 3, 2, 4.1, 5]);
+  assert.deepEqual(fiveZoneMinutes({ hist: "{}" }, me, rules), [0, 0, 0, 0, 0]);
+});
 test("the prompt carries this person's own zones", () => {
-  const p = buildPrompt({ thresholds: { zone2: 134, zone3: 148 }, rules: { ...RULES, today: "2027-01-04", kinds: KINDS } });
-  assert.match(p, /never in a zone, put 0/); assert.match(p, /134 to 147 bpm/); assert.match(p, /148 bpm and up/); assert.match(p, /2027-01-04/);
+  const p = buildPrompt({ thresholds: { zone2: 134, zone3: 148 }, zones: fiveZones(me, rules), rules: { ...RULES, today: "2027-01-04", kinds: KINDS } });
+  assert.match(p, /never in a zone, put 0/); assert.match(p, /134 to 147 bpm/); assert.match(p, /148 to 161 bpm: zone 3/); assert.match(p, /162 to 175 bpm: zone 4/); assert.match(p, /176 bpm and up: zone 5/); assert.match(p, /2027-01-04/);
 });
 
 test("everything adds up, for 500 random months", () => {

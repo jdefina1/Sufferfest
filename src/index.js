@@ -1,5 +1,5 @@
 import { RULES } from "./rules.js";
-import { SCORING_VERSION, fiveZones, isStrengthControl, scorePlayer, thresholds } from "./scoring.js";
+import { SCORING_VERSION, fiveZoneMinutes, fiveZones, isStrengthControl, scorePlayer, thresholds } from "./scoring.js";
 import { KINDS, isKind, kindGroups, kindOr } from "./activity.js";
 import { parseHealthExport } from "./health.js";
 import { openFit, parseFit } from "./fit.js";
@@ -256,8 +256,28 @@ async function saveManual(req, env) {
   await env.DB.batch([saveWorkout(env, player, {
     ext_id, source: "manual", kind: b.kind, title: text(b.title, 60),
     local_date: b.date, start_ts, end_ts: start_ts + minutes * 60, manual_z2: z2, manual_z3: z3, note, proof_id,
-  }), touch(env, player.id)]);
+  }), ...saveZones(env, player, ext_id, b.ai && b.read?.zones), touch(env, player.id)]);
   return json({ ok: true, id: ext_id });
+}
+
+/** Keeps the AI's five-zone split of a manual entry. It never affects points, so a bad one is dropped instead of refused. */
+function saveZones(env, player, ext_id, zones) {
+  const ok = Array.isArray(zones) && zones.length === 5 && zones.every((n, i) => (n === null && i < 2) || (Number.isInteger(n) && n >= 0 && n <= 1440));
+  return ok ? [env.DB.prepare("INSERT INTO manual_zones (player_id, ext_id, z1, z2, z3, z4, z5) VALUES (?,?,?,?,?,?,?)").bind(player.id, ext_id, ...zones)] : [];
+}
+
+/**
+ * The five zones for the export, in minutes. zonesFrom says how far to trust them: "heart rate" is exact,
+ * "AI" was read off a chart, "AI, hard minutes edited" no longer adds up to what was scored, and
+ * "no split" is a manual entry where only zone 2 and zone 3+ are known.
+ */
+function exportZones(w) {
+  if (w.source !== "manual") {
+    const [zone1, zone2, zone3, zone4, zone5] = fiveZoneMinutes(w, w);
+    return { zone1, zone2, zone3, zone4, zone5, zonesFrom: w.hist === "{}" ? "no heart rate" : "heart rate" };
+  }
+  const known = w.split3 != null, same = known && w.split3 + w.split4 + w.split5 === w.z3;
+  return { zone1: w.easy, zone2: w.z2, zone3: w.split3, zone4: w.split4, zone5: w.split5, zonesFrom: !known ? "no split" : same ? "AI" : "AI, hard minutes edited" };
 }
 
 /** What someone changed after the AI filled in the form, such as ", then edited by hand: hard minutes 45 → 47". */
@@ -517,6 +537,7 @@ const routes = {
       env.DB.prepare("DELETE FROM proofs WHERE id = (SELECT proof_id FROM workouts WHERE player_id=? AND ext_id=? AND voided IS NULL)").bind(player.id, id),
       env.DB.prepare("DELETE FROM workouts WHERE player_id=? AND ext_id=? AND source='manual' AND voided IS NULL").bind(player.id, id),
       env.DB.prepare("DELETE FROM reactions WHERE owner_id=?1 AND ext_id=?2 AND NOT EXISTS (SELECT 1 FROM workouts WHERE player_id=?1 AND ext_id=?2)").bind(player.id, id),
+      env.DB.prepare("DELETE FROM manual_zones WHERE player_id=?1 AND ext_id=?2 AND NOT EXISTS (SELECT 1 FROM workouts WHERE player_id=?1 AND ext_id=?2)").bind(player.id, id),
       touch(env, player.id),
     ]);
     return json({ ok: true });
@@ -682,11 +703,13 @@ const routes = {
       return json({ ok: true });
     }
     if (b.action === "export") {
-      const { results } = await env.DB.prepare(`SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, EXISTS (SELECT 1 FROM pros x WHERE x.player_id = p.id) AS pro FROM workouts w JOIN players p ON p.id = w.player_id ORDER BY w.local_date, p.name`).all();
+      const { results } = await env.DB.prepare(`SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, EXISTS (SELECT 1 FROM pros x WHERE x.player_id = p.id) AS pro,
+        m.z3 AS split3, m.z4 AS split4, m.z5 AS split5
+        FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN manual_zones m ON m.player_id = w.player_id AND m.ext_id = w.ext_id ORDER BY w.local_date, p.name`).all();
       const rows = [...Map.groupBy(results, (w) => w.player_id).values()].flatMap((list) =>
         {
           const s = scorePlayer(list[0], list), d = describe(s.thresholds);
-          return s.workouts.map((w) => ({ name: w.name, pro: !!w.pro, title: w.title, ...d(w) }));
+          return s.workouts.map((w) => ({ name: w.name, pro: !!w.pro, title: w.title, ...d(w), ...exportZones(w) }));
         });
       return json({ rows });
     }
@@ -712,7 +735,7 @@ const routes = {
       return json({ ok: true });
     }
     if (b.action === "remove") {
-      await env.DB.batch(["workouts", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans", "pros", "links", "profiles"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
+      await env.DB.batch(["workouts", "manual_zones", "proofs", "sync_log", "sync_detail", "scores", "acceptances", "watches", "wager_bans", "pros", "links", "profiles"].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE player_id=?`).bind(id))
         .concat(env.DB.prepare("DELETE FROM reactions WHERE ?1 IN (owner_id, player_id)").bind(id), env.DB.prepare("DELETE FROM bets WHERE ?1 IN (from_id, to_id, pick_id, rival_id, third_id)").bind(id), env.DB.prepare("DELETE FROM players WHERE id=?").bind(id)));
       await env.DB.prepare("UPDATE scores SET rev = rev + 1").run(); // their fires are gone too
       return json({ ok: true });

@@ -661,3 +661,25 @@ test("a pro is on the leaderboard, apart from everyone else, and counts nowhere"
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM pros").get().n, 0);
   Date.now = was;
 });
+
+test("the export has all five zones, for synced and manual workouts, and removing one removes its split", async () => {
+  const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
+  const { token } = await call("/api/join", { body: { code: "code", name: "Zoner", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const mine = (await call("/api/me", { token })).rungap;
+  assert.equal((await send(mine, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 165 }))).status, 200);
+  const add = (start, over) => call("/api/manual", { token, body: { kind: "run", date: "2027-01-19", start, start_ts: at(`2027-01-19T${start}:00-08:00`), minutes: 45, z2: 10, z3: 29, ai: true, ...over } });
+  const read = { minutes: 45, z2: 10, z3: 29, zones: [6, 10, 14, 12, 3] };
+  const { id } = await add("07:00", { read });
+  await add("09:00", { read, z3: 25 });
+  await add("11:00", { ai: false });
+  assert.equal((await add("13:00", { read: { ...read, zones: [6, 10, "14", -1, 3] } })).status, 200);
+  const rows = async () => (await call("/api/admin", { token: "admin", body: { action: "export" } })).rows.filter((r) => r.name === "Zoner").sort((a, b) => a.start - b.start);
+  assert.deepEqual((await rows()).map((r) => [r.zone1, r.zone2, r.zone3, r.zone4, r.zone5, r.zonesFrom, r.z3]), [
+    [0, 0, 0, 30, 0, "heart rate", 30], [6, 10, 14, 12, 3, "AI", 29], [10, 10, 14, 12, 3, "AI, hard minutes edited", 25],
+    [6, 10, null, null, null, "no split", 29], [6, 10, null, null, null, "no split", 29]]);
+  const kept = () => env.DB.raw.prepare("SELECT COUNT(*) AS n FROM manual_zones").get().n;
+  const before = kept();
+  await call("/api/manual/delete", { token, body: { id } });
+  assert.equal(kept(), before - 1);
+  Date.now = was;
+});

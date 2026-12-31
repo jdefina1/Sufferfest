@@ -20,6 +20,13 @@ export function fiveZones(player, rules = RULES) {
   return [null, ...from].map((low, i) => [low, i < from.length ? from[i] - 1 : null]);
 }
 
+/** Minutes in each of the five zones for a synced workout, to a tenth. For trying out other point systems, not for scoring. */
+export function fiveZoneMinutes(w, player, rules = RULES) {
+  const from = fiveZones(player, rules).slice(1).map(([low]) => low), secs = [0, 0, 0, 0, 0];
+  for (const [bpm, s] of Object.entries(typeof w.hist === "string" ? JSON.parse(w.hist) : w.hist)) secs[from.filter((low) => +bpm >= low).length] += s;
+  return secs.map((s) => Math.round(s / 6) / 10);
+}
+
 export function isWeekend(date, rules = RULES) {
   const day = new Date(date + "T12:00:00Z").getUTCDay();
   return day === 0 || day === 6 || rules.extraWeekendDays.includes(date);
