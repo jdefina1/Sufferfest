@@ -43,7 +43,7 @@ function reactions(w, rules, me) {
       const on = (r.mine = !r.mine);
       taps++; draw();
       saving = saving.then(() => api("react", { method: "POST", body: { owner: w.owner, id: w.id, kind, on } }))
-        .then(() => { r.saved = on; if (kind === "fire") load(); /* the points may have changed */ }, (e) => { r.mine = r.saved; draw(); alert(e.message); });
+        .then(() => { r.saved = on; }, (e) => { r.mine = r.saved; draw(); alert(e.message); });
     } }, emoji, r.n);
     return r;
   });

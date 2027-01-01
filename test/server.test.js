@@ -47,7 +47,7 @@ const total = async (name) => (await call("/api/board")).players.find((p) => p.n
 let ann, rg;
 test("join, then sync a run and a lift through RunGap", async () => {
   assert.equal((await call("/api/join", { body: { code: "wrong", name: "Ann", hr_max: 190, hr_rest: 50 } })).status, 403);
-  ann = (await call("/api/join", { body: { code: "code", name: "Ann", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  ann = (await call("/api/join", { body: { code: "code", name: "Ann", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   rg = (await call("/api/me", { token: ann })).rungap;
   assert.equal(await total("Ann"), 0);
   assert.equal((await send(rg, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 160 }))).status, 200);
@@ -113,7 +113,7 @@ test("every kind of change reaches the leaderboard", async () => {
 });
 test("players can't change heart rates after the start, or touch anyone else's workouts", async () => {
   assert.equal((await call("/api/me", { token: ann, body: { hr_max: 150, hr_rest: 50 } })).status, 403);
-  const bob = (await call("/api/join", { body: { code: "code", name: "Bob", hr_max: 180, hr_rest: 60, accept: "1.5", watch: "apple" } })).token;
+  const bob = (await call("/api/join", { body: { code: "code", name: "Bob", hr_max: 180, hr_rest: 60, accept: "1.6", watch: "apple" } })).token;
   const run = (await call("/api/me", { token: ann })).workouts[0];
   await call("/api/kind", { token: bob, body: { id: run.id, kind: "yoga" } });
   await call("/api/manual/delete", { token: bob, body: { id: run.id } });
@@ -127,7 +127,7 @@ test("unchanged scores aren't worked out again", async () => {
   assert.equal(env.DB.prepare.count - before, 1);
 });
 test("a rule change re-scores everyone, a few at a time", async () => {
-  for (let i = 0; i < 8; i++) await call("/api/join", { body: { code: "code", name: "P" + i, hr_max: 180, hr_rest: 60, accept: "1.5", watch: "apple" } });
+  for (let i = 0; i < 8; i++) await call("/api/join", { body: { code: "code", name: "P" + i, hr_max: 180, hr_rest: 60, accept: "1.6", watch: "apple" } });
   env.DB.raw.exec("UPDATE scores SET rules_key = 'old rules'");
   let b, tries = 0;
   do { b = await call("/api/board"); tries++; } while (b.catchingUp && tries < 10);
@@ -136,7 +136,7 @@ test("a rule change re-scores everyone, a few at a time", async () => {
   assert.equal(b.players[0].total, 90);
 });
 test("the feed groups by day, newest first, and pages back", async () => {
-  const cat = (await call("/api/join", { body: { code: "code", name: "Cat", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const cat = (await call("/api/join", { body: { code: "code", name: "Cat", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   const c = (await call("/api/me", { token: cat })).rungap;
   for (const d of ["04", "05", "06", "07", "08", "18"]) await send(c, makeFit({ start: at(`2027-01-${d}T12:00:00-08:00`), seconds: 600, bpm: 160 }));
   await send(c, makeFit({ start: at("2027-01-18T12:01:00-08:00"), seconds: 580, bpm: 160 })); // a second copy
@@ -185,7 +185,7 @@ test("joining needs the current terms, and the organizer can see who accepted", 
   assert.equal((await call("/api/join", { body })).status, 400);
   assert.equal((await call("/api/join", { body: { ...body, accept: "0.1" } })).status, 400);
   const { players } = await call("/api/admin", { token: "admin", body: { action: "list" } });
-  assert.ok(players.every((p) => p.termsVersion === "1.5" && p.termsAt > 0));
+  assert.ok(players.every((p) => p.termsVersion === "1.6" && p.termsAt > 0));
 });
 test("after the entry deadline every route is closed to players, but not to the organizer", async () => {
   const was = Date.now;
@@ -196,7 +196,7 @@ test("after the entry deadline every route is closed to players, but not to the 
   const run = (await call("/api/me", { token: ann })).workouts[0];
   assert.equal((await send(rg, fit)).status, 403);
   for (const [path, body] of [["/api/manual", { kind: "run" }], ["/api/kind", { id: run.id, kind: "yoga" }], ["/api/manual/delete", { id: run.id }], ["/api/ingest/file", fit], ["/api/ingest/health", { data: { workouts: [] } }],
-    ["/api/join", { code: "code", name: "Late", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" }]])
+    ["/api/join", { code: "code", name: "Late", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" }]])
     assert.equal((await call(path, { token: ann, body })).status, 403, path);
   const id = (await call("/api/board")).players.find((p) => p.name === "Ann").id;
   assert.equal((await call("/api/admin", { token: "admin", body: { action: "void", id, workout: run.id, reason: "x" } })).status, 200);
@@ -211,7 +211,7 @@ test("replacing a link shuts off the old link and the old RunGap address", async
 });
 test.after(() => { Date.now = realNow; });
 test("joining needs an Apple Watch or a Garmin, and the choice can be fixed later", async () => {
-  const me = { code: "code", name: "Wanda", hr_max: 190, hr_rest: 50, accept: "1.5" };
+  const me = { code: "code", name: "Wanda", hr_max: 190, hr_rest: 50, accept: "1.6" };
   for (const watch of [undefined, "fitbit"]) assert.equal((await call("/api/join", { body: { ...me, watch } })).status, 400);
   const { token } = await call("/api/join", { body: { ...me, watch: "garmin" } });
   assert.equal((await call("/api/me", { token })).player.watch, "garmin");
@@ -221,7 +221,7 @@ test("joining needs an Apple Watch or a Garmin, and the choice can be fixed late
 });
 test("a bet goes from challenge to result, and only the two people can answer it", async () => {
   const was = Date.now, on = (iso) => { Date.now = () => Date.parse(iso); };
-  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   on("2027-01-03T20:00:00Z");
   const [a, b, c] = [await join("Bea"), await join("Cal"), await join("Dot")];
   const { me: calId } = await call("/api/bets", { token: b });
@@ -281,7 +281,7 @@ test("weeks end at midnight and the last day at 5 PM", async () => {
 });
 test("a wager ban cancels what's undecided and blocks new wagers until it's lifted", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-05T20:00:00Z");
-  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   const [a, b] = [await join("Eve"), await join("Fay")];
   const [ea, eb] = [(await call("/api/bets", { token: a })).me, (await call("/api/bets", { token: b })).me];
   const bet = (token, to) => call("/api/bets", { token, body: { to, metric: "points", period: "w2", amount: 1 } });
@@ -301,7 +301,7 @@ test("a wager ban cancels what's undecided and blocks new wagers until it's lift
 test("a wager can be about two other people, but never on yourself to lose", async () => {
   const was = Date.now, on = (iso) => { Date.now = () => Date.parse(iso); }; on("2027-01-10T20:00:00Z");
   const who = {};
-  for (const name of ["Gus", "Hal", "Ivy", "Jan"]) { const { token } = await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } }); who[name] = { token, id: (await call("/api/bets", { token })).me }; }
+  for (const name of ["Gus", "Hal", "Ivy", "Jan"]) { const { token } = await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } }); who[name] = { token, id: (await call("/api/bets", { token })).me }; }
   const { Gus, Hal, Ivy, Jan } = who;
   const send = (pick, rival) => call("/api/bets", { token: Gus.token, body: { to: Hal.id, pick: pick.id, rival: rival.id, metric: "points", period: "w2", amount: 100 } });
   for (const [p, r] of [[Ivy, Ivy], [Hal, Ivy], [Ivy, Gus], [Hal, Gus], [Ivy, { id: 9999 }]]) assert.equal((await send(p, r)).status, 400);
@@ -326,7 +326,7 @@ test("a wager can be about two other people, but never on yourself to lose", asy
 test("goals and races settle from the same scores, and each side can risk a different amount", async () => {
   const was = Date.now, on = (iso) => { Date.now = () => Date.parse(iso); }; on("2027-01-22T20:00:00Z");
   const who = {};
-  for (const name of ["Kit", "Lou", "Max", "Ned"]) { const { token } = await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } }); who[name] = { token, id: (await call("/api/bets", { token })).me }; }
+  for (const name of ["Kit", "Lou", "Max", "Ned"]) { const { token } = await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } }); who[name] = { token, id: (await call("/api/bets", { token })).me }; }
   const { Kit, Lou, Max, Ned } = who;
   const make = async (x) => { const r = await call("/api/bets", { token: Kit.token, body: { to: Lou.id, period: "w4", amount: 100, toAmount: 500, ...x } }); if (r.status !== 200) return r.error;
     const { waiting } = await call("/api/bets", { token: Lou.token }); await call("/api/bets/answer", { token: Lou.token, body: { id: waiting[0].id, answer: "accept" } }); return waiting[0].id; };
@@ -392,7 +392,7 @@ test("the wager dates in the terms are the ones the site uses", async () => {
 });
 test("the organizer can copy someone's login link, including for people who joined before links were kept", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const { token } = await call("/api/join", { body: { code: "code", name: "Lost", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const { token } = await call("/api/join", { body: { code: "code", name: "Lost", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } });
   const row = async () => (await call("/api/admin", { token: "admin", body: { action: "list" } })).players.find((p) => p.name === "Lost");
   assert.equal((await row()).token, token);
   env.DB.raw.exec("DELETE FROM links");
@@ -407,7 +407,7 @@ test("the organizer can copy someone's login link, including for people who join
 });
 test("a manual workout needs a screenshot, whatever the type", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const { token } = await call("/api/join", { body: { code: "code", name: "Prover", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const { token } = await call("/api/join", { body: { code: "code", name: "Prover", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } });
   const add = (over) => call("/api/manual", { token, body: { kind: "run", date: "2027-01-19", start: "07:00", start_ts: at("2027-01-19T07:00:00-08:00"), minutes: 30, z2: 0, z3: 30, ...over } });
   const mine = async () => (await call("/api/me", { token })).workouts;
   for (const over of [{ proof: null }, { proof: "" }, { proof: null, kind: "strength" }, { proof: null, ai: true }]) {
@@ -423,7 +423,7 @@ test("a manual workout needs a screenshot, whatever the type", async () => {
 });
 test("a manual entry needs its zones, but only strength & control can be all easy", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const { token } = await call("/api/join", { body: { code: "code", name: "Reformer", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const { token } = await call("/api/join", { body: { code: "code", name: "Reformer", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } });
   const add = (kind, over) => call("/api/manual", { token, body: { kind, date: "2027-01-19", start: "07:00", start_ts: at("2027-01-19T07:00:00-08:00"), minutes: 40, z2: "", z3: "", ...over } });
   for (const kind of ["pilates", "run"]) assert.match((await add(kind)).error, /Put 0/);
   const none = { z2: 0, z3: 0 };
@@ -438,7 +438,7 @@ test("a manual entry needs its zones, but only strength & control can be all eas
 });
 test("a manual entry shows exactly what was changed after the AI read it", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const { token } = await call("/api/join", { body: { code: "code", name: "Editor", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const { token } = await call("/api/join", { body: { code: "code", name: "Editor", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } });
   const read = { date: "2027-01-19", start: "18:10", minutes: 60, z1: 10, z2: 5, z3: 45, z4: 0, z5: 0 };
   const note = async (over, from = read) => {
     const e = { kind: "elliptical", ...read, start: "18:10", ...over };
@@ -460,7 +460,7 @@ test("a manual entry shows exactly what was changed after the AI read it", async
 });
 test("people can change their name, goal and photo, and everyone who joined sees them", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   const token = await join("Pat"), other = await join("Quinn"), row = async (name) => {
     let b;
     do b = await call("/api/board", { token: other }); while (b.catchingUp); // it scores a few people at a time
@@ -497,7 +497,7 @@ test("people can change their name, goal and photo, and everyone who joined sees
 });
 test("the feed can show only your own workouts, and marks which ones are yours", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const { token } = await call("/api/join", { body: { code: "code", name: "Solo", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const { token } = await call("/api/join", { body: { code: "code", name: "Solo", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } });
   for (const date of ["2027-01-19", "2026-12-28"]) await call("/api/manual", { token, body: { kind: "run", date, start: "07:00", minutes: 30, z2: 0, z3: 30, start_ts: at(date + "T07:00:00-08:00") } });
   const flat = (r) => (r.days ? r.days.flatMap((d) => d.workouts) : r.workouts), pick = (w) => [w.name, w.mine, w.points];
   const all = flat(await call("/api/feed", { token }));
@@ -509,7 +509,7 @@ test("the feed can show only your own workouts, and marks which ones are yours",
 });
 test("reactions: on, off, who left them, and gone with the workout or the player", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   const wes = await join("Wes"), xia = await join("Xia");
   const add = async (date) => (await call("/api/manual", { token: wes, body: { kind: "run", date, start: "07:00", minutes: 30, z2: 0, z3: 30, start_ts: at(date + "T07:00:00-08:00") } })).id;
   const id = await add("2027-01-19"), early = await add("2026-12-28");
@@ -527,7 +527,7 @@ test("reactions: on, off, who left them, and gone with the workout or the player
   assert.equal(await react(xia, "cap"), 200);
   assert.deepEqual((await find(xia)).reactions, { fire: { mine: true, names: ["Wes"] }, cap: { mine: true, names: [] } });
   assert.deepEqual((await find("admin")).reactions.fire, { mine: false, names: ["Wes", "Xia"] });
-  assert.equal((await find(xia)).points, 61); // one cap is only a joke, and Wes's own fire doesn't count
+  assert.equal((await find(xia)).points, 60); // reactions are only for fun
   assert.equal(await react(xia, "cap", false), 200);
   assert.deepEqual(Object.keys((await find(xia)).reactions), ["fire"]);
   assert.equal(await react(xia, "skull", true, early), 200);
@@ -541,7 +541,8 @@ test("reactions: on, off, who left them, and gone with the workout or the player
   assert.equal(count(), n);
   Date.now = () => Date.parse("2027-02-01T12:00:00Z");
   assert.equal(await react(xia, "skull"), 200); // entries have closed, but a skull changes nothing
-  assert.equal(await react(xia, "fire", false), 403);
+  assert.equal(await react(xia, "fire", false), 200);
+  assert.equal(await react(xia, "fire"), 200);
   Date.now = () => Date.parse("2027-01-20T20:00:00Z");
 
   // Nobody else can clear them by asking to remove a workout that isn't theirs
@@ -557,7 +558,7 @@ test("reactions: on, off, who left them, and gone with the workout or the player
 });
 test("stats belong to whoever is asking, and nobody else gets heart rate totals", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   const una = await join("Una"), vic = await join("Vic");
   await send((await call("/api/me", { token: una })).rungap, makeFit({ start: at("2027-01-19T07:00:00-08:00"), seconds: 1800, bpm: 160 }));
   for (const token of [null, "nope"]) assert.equal((await call("/api/stats", { token })).status, 401);
@@ -576,50 +577,46 @@ test("stats belong to whoever is asking, and nobody else gets heart rate totals"
   Date.now = was;
 });
 
-test("each fire from someone else adds a point, on top of the daily cap", async () => {
+test("no reaction changes points, but the badges count fires and caps", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
   env.DB = d1(); const mod = await import("../src/schema.js"); await env.DB.batch(mod.TABLES.map((t) => env.DB.prepare(t)));
-  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   const [amy, ...rest] = [await join("Amy"), await join("Bo"), await join("Cy"), await join("Di"), await join("Ed")];
   const log = async (start, minutes, z3) => (await call("/api/manual", { token: amy, body: { kind: "run", date: "2027-01-19", start, start_ts: at(`2027-01-19T${start}:00-08:00`), minutes, z2: 0, z3 } })).id;
   const id = await log("07:00", 150, 150), owner = (await call("/api/board", { token: amy })).me;
   const react = (token, kind, on = true) => call("/api/react", { token, body: { owner, id, kind, on } });
   assert.equal(await total("Amy"), 240);
-  await react(amy, "fire"); assert.equal(await total("Amy"), 240);
-  for (const t of rest.slice(0, 3)) await react(t, "fire");
-  assert.equal(await total("Amy"), 243);
-  const amyRow = (await call("/api/board")).players[0];
-  assert.deepEqual([amyRow.bonus, amyRow.z3], [3, 120]);
-  await react(rest[0], "fire", false); assert.equal(await total("Amy"), 242);
-  for (const t of rest.slice(0, 3)) await react(t, "cap"); // however many, a cap changes nothing
-  assert.equal(await total("Amy"), 242);
-  assert.equal((await call("/api/board")).players.find((p) => p.name === "Amy").days["2027-01-19"].caps, 3); // but the badge counts them
-  for (const t of rest.slice(0, 3)) await react(t, "cap", false);
+  const day = async () => (await call("/api/board")).players.find((p) => p.name === "Amy").days["2027-01-19"];
+  await react(amy, "fire"); // her own isn't counted
+  for (const t of rest.slice(0, 3)) { await react(t, "fire"); await react(t, "cap"); }
+  assert.equal(await total("Amy"), 240);
+  assert.deepEqual([(await day()).fires, (await day()).caps], [3, 3]);
+  await react(rest[0], "fire", false); assert.equal((await day()).fires, 2);
   await call("/api/admin", { token: "admin", body: { action: "remove", id: (await call("/api/board", { token: rest[1] })).me } });
-  assert.equal(await total("Amy"), 241); // their fire went with them
+  assert.deepEqual([(await day()).fires, await total("Amy")], [1, 240]); // their fire went with them
   await call("/api/react", { token: rest[0], body: { owner: 999, id: "x", kind: "fire", on: true } });
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM scores WHERE player_id = 999").get().n, 0);
   Date.now = was;
 });
 test("someone who accepted older terms is asked for the latest until they accept", async () => {
-  const { token } = await call("/api/join", { body: { code: "code", name: "Terry", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const { token } = await call("/api/join", { body: { code: "code", name: "Terry", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } });
   const asked = async () => (await call("/api/bets/waiting", { token })).terms;
   const record = () => ({ ...env.DB.raw.prepare("SELECT a.version, a.at FROM acceptances a JOIN players p ON p.id = a.player_id WHERE p.name = 'Terry'").get() });
   assert.equal(await asked(), null); // just joined
   env.DB.raw.prepare("UPDATE acceptances SET version = '1.0', at = 5 WHERE player_id = (SELECT id FROM players WHERE name = 'Terry')").run();
-  assert.equal(await asked(), "1.5");
+  assert.equal(await asked(), "1.6");
   assert.equal((await call("/api/terms", { token, body: { accept: "1.0" } })).status, 409);
-  assert.equal((await call("/api/terms", { token: "nope", body: { accept: "1.5" } })).status, 401);
+  assert.equal((await call("/api/terms", { token: "nope", body: { accept: "1.6" } })).status, 401);
   assert.deepEqual(record(), { version: "1.0", at: 5 });
-  assert.equal((await call("/api/terms", { token, body: { accept: "1.5" } })).status, 200);
+  assert.equal((await call("/api/terms", { token, body: { accept: "1.6" } })).status, 200);
   assert.equal(await asked(), null);
-  assert.equal(record().version, "1.5");
+  assert.equal(record().version, "1.6");
   assert.ok(record().at > 5);
 });
-test("a pro is on the leaderboard, apart from everyone else, and counts nowhere", async () => {
+test("a pro is on the leaderboard and in the feed, and counts nowhere", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-05T20:00:00Z");
   env.DB = d1(); const mod = await import("../src/schema.js"); await env.DB.batch(mod.TABLES.map((t) => env.DB.prepare(t)));
-  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } })).token;
+  const join = async (name) => (await call("/api/join", { body: { code: "code", name, hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } })).token;
   const [amy, bo, max] = [await join("Amy"), await join("Bo"), await join("Max")];
   const idOf = async (token) => (await call("/api/board", { token })).me, [a, b, m] = [await idOf(amy), await idOf(bo), await idOf(max)];
   const log = async (token, date, z3) => (await call("/api/manual", { token, body: { kind: "run", date, start: "07:00", start_ts: at(date + "T07:00:00-08:00"), minutes: 60, z2: 0, z3 } })).id;
@@ -627,7 +624,7 @@ test("a pro is on the leaderboard, apart from everyone else, and counts nowhere"
   await log(max, "2027-01-04", 60); await log(max, "2027-01-03", 60); await log(max, "2026-12-30", 60);
   const react = (token, on = true) => call("/api/react", { token, body: { owner: a, id: run, kind: "fire", on } });
   await react(max);
-  assert.equal(await total("Amy"), 61);
+  assert.equal((await call("/api/board")).players.find((p) => p.name === "Amy").days["2027-01-04"].fires, 1);
   const bet = (token, body) => call("/api/bets", { token, body: { metric: "points", period: "w2", amount: 1, ...body } });
   assert.equal((await bet(amy, { to: b, pick: m, rival: b })).status, 200); // only about Max
   assert.equal((await bet(amy, { to: b })).status, 200);
@@ -637,11 +634,12 @@ test("a pro is on the leaderboard, apart from everyone else, and counts nowhere"
 
   const seen = await call("/api/board", { token: max });
   assert.deepEqual([seen.players.map((p) => p.name), seen.pros.map((p) => [p.name, p.total]), seen.me], [["Amy", "Bo"], [["Max", 240]], m]);
-  assert.equal(await total("Amy"), 60); // a pro's kudos don't count
+  assert.equal(seen.players[0].days["2027-01-04"].fires, 0); // a pro's kudos don't count
   const feed = await call("/api/feed", { token: amy });
-  assert.deepEqual([feed.days.map((d) => d.date), feed.names], [["2027-01-04"], ["Amy", "Bo"]]);
-  assert.doesNotMatch(JSON.stringify([feed, await call("/api/feed?pre=1", { token: amy })]), /Max/);
-  const own = await call("/api/feed?mine=1", { token: max }); // but they can check their own
+  assert.deepEqual(feed.days.map((d) => [d.date, d.workouts.map((w) => [w.name, w.pro]).sort()]), [["2027-01-04", [["Amy", undefined], ["Max", true]]], ["2027-01-03", [["Max", true]]]]);
+  assert.deepEqual(feed.names, ["Amy", "Bo", "Max"]);
+  assert.deepEqual((await call("/api/feed?pre=1", { token: amy })).workouts.map((w) => [w.name, w.pro]), [["Max", true]]);
+  const own = await call("/api/feed?mine=1", { token: max });
   assert.deepEqual([own.me, own.days.map((d) => d.workouts.map((w) => [w.name, w.mine]))], [null, [[["Max", true]], [["Max", true]]]]);
   const bets = await call("/api/bets", { token: amy });
   assert.deepEqual([bets.sent.length, bets.people.map((p) => p.name)], [1, ["Amy", "Bo"]]);
@@ -656,7 +654,7 @@ test("a pro is on the leaderboard, apart from everyone else, and counts nowhere"
 
   await pro(false);
   const back = await call("/api/board");
-  assert.deepEqual([back.players.map((p) => [p.name, p.total]), back.pros], [[["Max", 240], ["Amy", 61], ["Bo", 0]], []]);
+  assert.deepEqual([back.players.map((p) => [p.name, p.total]), back.pros], [[["Max", 240], ["Amy", 60], ["Bo", 0]], []]);
   await pro(true); await call("/api/admin", { token: "admin", body: { action: "remove", id: m } });
   assert.equal(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM pros").get().n, 0);
   Date.now = was;
@@ -664,7 +662,7 @@ test("a pro is on the leaderboard, apart from everyone else, and counts nowhere"
 
 test("the export has all five zones, for synced and manual workouts, and removing one removes its split", async () => {
   const was = Date.now; Date.now = () => Date.parse("2027-01-20T20:00:00Z");
-  const { token } = await call("/api/join", { body: { code: "code", name: "Zoner", hr_max: 190, hr_rest: 50, accept: "1.5", watch: "apple" } });
+  const { token } = await call("/api/join", { body: { code: "code", name: "Zoner", hr_max: 190, hr_rest: 50, accept: "1.6", watch: "apple" } });
   const mine = (await call("/api/me", { token })).rungap;
   assert.equal((await send(mine, makeFit({ start: at("2027-01-18T07:00:00-08:00"), seconds: 1800, bpm: 165 }))).status, 200);
   const add = (start, over) => call("/api/manual", { token, body: { kind: "run", date: "2027-01-19", start, start_ts: at(`2027-01-19T${start}:00-08:00`), minutes: 45, z2: 10, z3: 29, ai: true, ...over } });

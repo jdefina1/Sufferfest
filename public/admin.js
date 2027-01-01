@@ -28,7 +28,7 @@ async function load() {
         if (!p.wagerBan && !confirm(`Ban ${p.name} from wagers? This also cancels all their pending and active wagers.`)) return;
         await act({ action: "ban", id: p.id, on: !p.wagerBan }); await load(); }),
       button(p.pro ? "Remove pro" : "Make pro", async () => {
-        if (!p.pro && !confirm(`Make ${p.name} a pro? They’ll sit greyed out at the bottom of the leaderboard and show up nowhere else. This also cancels any undecided wagers that involve them.`)) return;
+        if (!p.pro && !confirm(`Make ${p.name} a pro? They’ll be greyed out on the leaderboard with no place, and their workouts stay in the feed, but they’re out of the competition and everything else. This also cancels any undecided wagers that involve them.`)) return;
         await act({ action: "pro", id: p.id, on: !p.pro }); await load(); }),
       button("Remove", async () => {
         if (!confirm(`Remove ${p.name} and all their workouts? This can't be undone.`)) return;
@@ -43,7 +43,7 @@ $("#login").onsubmit = async (e) => { e.preventDefault(); auth = $("#key").value
 // A copy for safekeeping, or for your own charts
 $("#export").onclick = run(async () => {
   const { rows } = await act({ action: "export" });
-  const cols = ["name", "pro", "date", "start", "type", "typeWas", "title", "minutes", "easy", "z2", "z3", "silent", "zone1", "zone2", "zone3", "zone4", "zone5", "zonesFrom", "countEasy", "count2", "count3", "flat", "fires", "bonus", "points", "counted", "source", "note", "entered", "duplicate", "voided"];
+  const cols = ["name", "pro", "date", "start", "type", "typeWas", "title", "minutes", "easy", "z2", "z3", "silent", "zone1", "zone2", "zone3", "zone4", "zone5", "zonesFrom", "countEasy", "count2", "count3", "flat", "fires", "points", "counted", "source", "note", "entered", "duplicate", "voided"];
   const stamp = (ts) => new Date(ts * 1000).toISOString();
   const cell = (v) => {
     let s = v == null ? "" : String(v);

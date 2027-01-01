@@ -14,7 +14,7 @@ export const RULES = {
   wagerWeeks: [["2027-01-04", "2027-01-10"], ["2027-01-11", "2027-01-17"], ["2027-01-18", "2027-01-24"], ["2027-01-25", "2027-01-31"]],
   // Recorded when someone joins. Raise it if you change what the terms mean, and everyone who
   // accepted an older version is asked to accept the new one the next time they open the site.
-  termsVersion: "1.5",
+  termsVersion: "1.6",
 
   // Below zone 2 is easy, and earns nothing. Strength & Control has a flat rate instead, below.
   pointsPerMinute: { zone2: 1, zone3: 2 },
@@ -39,8 +39,4 @@ export const RULES = {
   // The names are from KINDS in activity.js. The menus, the Info page and the terms all follow this list.
   strengthControl: ["strength", "pilates", "yoga", "barre"],
   flatMinutes: 30,
-
-  // What each kudos (a fire in the feed) from someone else adds to a workout. On top of the daily cap.
-  firePoints: 1,
-
 };

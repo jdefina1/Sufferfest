@@ -34,7 +34,7 @@ After a one-time setup, workouts sync in the background. No sync? Take a screens
 
 ### A feed that shows the math
 
-Every workout, with the exact minutes behind the points. Friends can react with 🔥, 💀 or 🧢 (for when they don't believe you). A 🔥 is kudos, and adds a point.
+Every workout, with the exact minutes behind the points. Friends can react with 🔥, 💀 or 🧢 (for when they don't believe you). A 🔥 is kudos. None of them change points.
 
 <p align="center">
   <img src="docs/images/log.webp" alt="Log page, with steps for adding a workout from a screenshot" width="300">

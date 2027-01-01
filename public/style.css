@@ -313,7 +313,7 @@ dialog { color: var(--text); background: var(--raise); border: 0; border-radius:
 .mine .row .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--hot); }
 .total .ahead { font-size: .85rem; font-weight: 500; letter-spacing: 0; color: var(--dim); margin-right: .45rem; vertical-align: .2em; }
 
-/* A pro athlete: on the board but not in the race, so all of it steps back */
+/* A pro athlete: in the order but not in the race, so all of it steps back */
 .pro { display: inline-block; margin-left: .25rem; padding: .16rem .45rem; border: 1px solid #3f4959; border-radius: 99px; font-size: .72rem; font-weight: 600; line-height: 1.2; letter-spacing: 0; color: var(--dim); vertical-align: .12em; }
 .ispro :is(.name, .total) { color: var(--dim); } .ispro .avatar { filter: grayscale(1); opacity: .6; } .ispro .strip { filter: grayscale(1); opacity: .5; }
 

@@ -69,3 +69,8 @@ test("no reactions, no awards, and a tie of more than three is nobody", () => {
   assert.deepEqual(recap(b, [w("P1", "05", 5)], 1).awards, []);
   assert.deepEqual(recap(b, [1, 2, 3, 4].map((i) => one(i, "P5")), 1).awards.map((a) => a.title), ["Biggest cheerleader"]);
 });
+test("a pro's workouts are in the feed but never in the recap", () => {
+  const b = make([who(1, "Ann", { "05": 10 })]), x = (name, points, pro) => ({ ...w(name, "05", points), pro, reactions: {} });
+  const r = recap(b, [x("Ann", 10), x("Max", 500, true)], 1);
+  assert.deepEqual(r.highlights.find((h) => h.key === "bestday").who.map((p) => p.name), ["Ann"]);
+});
