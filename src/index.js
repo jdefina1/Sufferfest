@@ -112,8 +112,8 @@ const logSync = (env, player, ok, note) =>
       (SELECT rowid FROM sync_log WHERE player_id=?1 ORDER BY at DESC, rowid DESC LIMIT 5)`).bind(player.id),
   ]);
 
-// What people can tap under a workout in the feed. A fire is kudos, and adds a point. The others are only for fun.
-const REACTIONS = { fire: ["🔥", "Kudos, adds a point"], skull: ["💀", "Dead"], cap: ["🧢", "Cap, I don’t believe you"] };
+// What people can tap under a workout in the feed. A fire is kudos. They are all only for fun, and never change points.
+const REACTIONS = { fire: ["🔥", "Kudos"], skull: ["💀", "Dead"], cap: ["🧢", "Cap, I don’t believe you"] };
 const publicRules = () => ({ ...RULES, today: today(), kinds: KINDS, groups: kindGroups(RULES), reactions: REACTIONS });
 const inMonth = (w) => w.local_date >= RULES.start && w.local_date <= RULES.end;
 
@@ -123,7 +123,7 @@ const describe = (thr) => (w) => ({
   start: w.start_ts, minutes: w.minutes, z2: w.z2, z3: w.z3, easy: w.easy, silent: w.silent, control: w.control, zones: thr,
   // What counted after the daily cap. points = these minutes times their rate.
   // flat is what the flat rate gave a Strength & Control workout, or 0 if it scored on heart rate.
-  count2: w.count2, count3: w.count3, countEasy: w.countEasy, flat: w.flat, points: w.points, fires: w.fires, bonus: w.bonus,
+  count2: w.count2, count3: w.count3, countEasy: w.countEasy, flat: w.flat, points: w.points, fires: w.fires,
   dayPoints: w.dayPoints, dayCapped: w.dayCapped,
   manual: w.source === "manual", note: w.note, proof: w.proof_id, entered: w.created_at,
   typeWas: w.kind_override && w.kind_override !== w.device_kind ? KINDS[kindOr(w.device_kind)] : null,
@@ -134,7 +134,6 @@ const describe = (thr) => (w) => ({
 /** For any query on workouts w: how many fires and caps from other people. A pro's don't count. */
 const REACTED = `(SELECT COUNT(*) FROM reactions f WHERE f.owner_id = w.player_id AND f.ext_id = w.ext_id AND f.kind = 'fire' AND f.player_id <> w.player_id AND f.player_id NOT IN (SELECT player_id FROM pros)) AS fires,
   (SELECT COUNT(*) FROM reactions c WHERE c.owner_id = w.player_id AND c.ext_id = w.ext_id AND c.kind = 'cap' AND c.player_id <> w.player_id AND c.player_id NOT IN (SELECT player_id FROM pros)) AS caps`;
-const FIRES_LOCKED = "The contest is over, so kudos are locked.";
 
 /** Add to any batch that changes a player's workouts or heart rates. */
 const touch = (env, id) =>
@@ -160,7 +159,7 @@ async function rescore(env, p) {
   return data;
 }
 
-/** players is everyone competing. Pros come separately, so anything that ranks or adds up players leaves them out. */
+/** players is everyone competing. Pros come separately, so anything that ranks or adds up players leaves them out. The leaderboard puts them back in by points, with no place. */
 async function board(env) {
   const { results } = await env.DB.prepare(
     `SELECT p.id, p.name, p.hr_max, p.hr_rest, s.rev, s.scored_rev, s.rules_key, s.data, f.photo_id, f.goal,
@@ -195,7 +194,7 @@ async function settle(env) {
 }
 const banned = (env, id) => env.DB.prepare("SELECT 1 FROM wager_bans WHERE player_id=?").bind(id).first();
 const isPro = async (env, id) => !!(await env.DB.prepare("SELECT 1 FROM pros WHERE player_id=?").bind(id).first());
-const PRO = "Pros are only on the leaderboard, so they can’t wager or react.";
+const PRO = "Pros aren’t in the competition, so they can’t wager or react.";
 const BANNED = "The organizer has banned you from wagers. Ask them about it.";
 const BETS = `SELECT b.*, f.name AS from_name, t.name AS to_name, p.name AS pick_name, r.name AS rival_name, x.name AS third_name FROM bets b
   JOIN players f ON f.id = b.from_id JOIN players t ON t.id = b.to_id JOIN players p ON p.id = b.pick_id
@@ -295,7 +294,7 @@ function changesFrom(read, entry) {
 const feedItems = (rows, me) => [...Map.groupBy(rows, (w) => w.player_id).values()]
   .flatMap((list) => {
     const s = scorePlayer(list[0], list), d = describe(s.thresholds);
-    return s.workouts.filter((w) => !w.duplicate).map((w) => ({ owner: w.player_id, name: w.name, photo: w.photo, mine: w.player_id === me || undefined, ...d(w) }));
+    return s.workouts.filter((w) => !w.duplicate).map((w) => ({ owner: w.player_id, name: w.name, photo: w.photo, pro: !!w.pro || undefined, mine: w.player_id === me || undefined, ...d(w) }));
   })
   .sort((a, b) => b.start - a.start);
 
@@ -318,8 +317,9 @@ async function withReactions(env, items, me) {
   return items;
 }
 
-/** Whose workouts the feed shows: one person's if asked, which is how a pro sees their own, or else everyone's but the pros'. */
-const SHOWN = (n) => `(w.player_id = ?${n} OR (?${n} IS NULL AND w.player_id NOT IN (SELECT player_id FROM pros)))`;
+/** Whose workouts the feed shows: one person's if asked, or else everyone's. */
+const SHOWN = (n) => `(?${n} IS NULL OR w.player_id = ?${n})`;
+const IS_PRO = "EXISTS (SELECT 1 FROM pros x WHERE x.player_id = p.id) AS pro";
 
 const routes = {
   "GET /api/board": async (req, env) => {
@@ -345,11 +345,11 @@ const routes = {
     const me = viewer && (await isPro(env, viewer)) ? null : viewer; // a pro gets no reaction buttons, like the organizer
     if (url.searchParams.has("pre")) {
       const { results } = await env.DB.prepare(
-        `SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
+        `SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, ${IS_PRO}, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
          WHERE w.local_date < ?1 AND ${SHOWN(2)} ORDER BY w.start_ts DESC LIMIT ${PRE_LIMIT + 1}`).bind(RULES.start, only).all();
       return json({ me, workouts: await withReactions(env, feedItems(results.slice(0, PRE_LIMIT), viewer), me), more: results.length > PRE_LIMIT });
     }
-    const names = (await env.DB.prepare("SELECT name FROM players WHERE id NOT IN (SELECT player_id FROM pros) ORDER BY id").all()).results.map((p) => p.name);
+    const names = (await env.DB.prepare("SELECT name FROM players ORDER BY id").all()).results.map((p) => p.name);
     const asked = url.searchParams.get("before");
     const before = /^\d{4}-\d\d-\d\d$/.test(asked || "") ? asked : "9999-12-31";
     const { results: days } = await env.DB.prepare(
@@ -358,7 +358,7 @@ const routes = {
     const shown = days.slice(0, FEED_DAYS).map((r) => r.d);
     if (!shown.length) return json({ rules: publicRules(), me, names, days: [], more: false });
     const { results } = await env.DB.prepare(
-      `SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
+      `SELECT w.*, w.kind AS device_kind, ${REACTED}, p.name, p.hr_max, p.hr_rest, ${IS_PRO}, f.photo_id AS photo FROM workouts w JOIN players p ON p.id = w.player_id LEFT JOIN profiles f ON f.player_id = p.id
        WHERE w.local_date BETWEEN date(?1, '-1 day') AND date(?2, '+1 day') AND w.local_date BETWEEN ?3 AND ?4
          AND ${SHOWN(5)}`)
       .bind(shown.at(-1), shown[0], RULES.start, RULES.end, only).all(); // a day either side, to catch copies that straddle midnight
@@ -508,18 +508,17 @@ const routes = {
     return json({ ok: true });
   },
 
-  // Tap a reaction on or off. Still open after entries close, so people can react to the last day, except fires, which change points.
+  // Tap a reaction on or off. Still open after entries close, so people can react to the last day. None of them change points.
   "POST /api/react": async (req, env) => {
     const me = await requireSelf(req, env), { owner, id, kind, on } = await readJson(req);
     if (!Object.hasOwn(REACTIONS, kind)) throw new Problem(400, "Pick a reaction.");
     if (await isPro(env, me.id)) throw new Problem(403, PRO);
-    if (kind === "fire" && isClosed()) throw new Problem(403, FIRES_LOCKED);
     const key = [Number(owner) || 0, String(id), me.id, kind];
     await (on
       ? env.DB.prepare(`INSERT OR IGNORE INTO reactions (owner_id, ext_id, player_id, kind, at)
           SELECT player_id, ext_id, ?3, ?4, ?5 FROM workouts WHERE player_id=?1 AND ext_id=?2`).bind(...key, now())
       : env.DB.prepare("DELETE FROM reactions WHERE owner_id=? AND ext_id=? AND player_id=? AND kind=?").bind(...key)).run();
-    if (kind !== "skull") await env.DB.prepare("UPDATE scores SET rev = rev + 1 WHERE player_id=?").bind(key[0]).run();
+    if (kind !== "skull") /* the badges count the others */ await env.DB.prepare("UPDATE scores SET rev = rev + 1 WHERE player_id=?").bind(key[0]).run();
     return json({ ok: true });
   },
 
@@ -716,7 +715,7 @@ const routes = {
         : [env.DB.prepare("DELETE FROM wager_bans WHERE player_id=?").bind(id)]);
       return json({ ok: true });
     }
-    // Wagers they are any part of can't be decided anymore, so those are cancelled. Everyone is scored again, since a pro's kudos don't count.
+    // Wagers they are any part of can't be decided anymore, so those are cancelled. Everyone is scored again, since a pro's reactions don't count toward badges.
     if (b.action === "pro") {
       await env.DB.batch([...(b.on
         ? [env.DB.prepare("INSERT OR IGNORE INTO pros (player_id, at) SELECT id, ? FROM players WHERE id=?").bind(now(), id),

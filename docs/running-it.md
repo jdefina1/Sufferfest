@@ -61,11 +61,11 @@ Two people can wager each other any number of tokens on `/wagers`: head to head,
 
 ## Pro athletes
 
-On `/admin`, **Make pro** keeps someone on the leaderboard, greyed out at the bottom with a Pro label and no place, and leaves them out of everything else: places, badges, charts, the feed, the recap, wagers and other people's stats. Their kudos don't count, and undecided wagers that involve them are cancelled. They can still log workouts and see their own. **Remove pro** puts them back in the contest with all their points, but doesn't bring back cancelled wagers. The server sends pros separately from `players`, so anything new that uses `players` leaves them out too.
+On `/admin`, **Make pro** keeps someone on the leaderboard, sorted in by points but greyed out, with a Pro label and no place. Tapping them says their points don't count. Their workouts are in the feed with the same label. They are left out of everything else: places, badges, charts, the recap, wagers and other people's stats. They can't react, and undecided wagers that involve them are cancelled. They can still log workouts. **Remove pro** puts them back in the contest with all their points, but doesn't bring back cancelled wagers. The server sends pros separately from `players`, so anything new that uses `players` leaves them out too. Feed items from a pro have `pro: true`.
 
 ## Settling disputes
 
-Kudos are the 🔥 in the feed, and `fire` in the code. Each one from someone else adds a point to a workout (`firePoints`). They lock at `closesAt`. The cap and skull change nothing.
+Kudos are the 🔥 in the feed, and `fire` in the code. No reaction changes points. Fires and caps only count toward badges and the recap.
 
 Scroll the feed to see every workout. Manual ones show whether AI read them, how confident it was, exactly what was changed afterward ("hard minutes 45 → 47"), when they were added, and the screenshot. If someone corrects an activity type, the original stays visible. From `/admin` you can void any workout with a reason everyone sees, and undo it. The same page downloads every workout as a CSV, worth doing weekly as a backup.
 

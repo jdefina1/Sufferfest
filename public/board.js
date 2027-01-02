@@ -26,7 +26,8 @@ function when(r) {
 const detail = (p, earned) => el("div", { class: "detail", id: "d" + p.id },
   p.goal && el("p", { class: "goal" }, `“${p.goal}”`),
   earned.length > 0 && el("ul", { class: "earned" }, earned.map(meaning)),
-  !p.goal && !earned.length && el("p", { class: "quiet" }, p.pro ? "Not competing" : "No goal or badges yet"));
+  p.pro ? el("p", { class: "quiet" }, `${p.name} is a pro, so their points don’t count toward the competition.`)
+    : !p.goal && !earned.length && el("p", { class: "quiet" }, "No goal or badges yet"));
 
 function drawBoard() {
   const { rules: r } = data, dates = dateRange(r.start, r.end);
@@ -37,7 +38,8 @@ function drawBoard() {
   const days = windowDays(r);
   const ranked = (people) => people.map((p) => ({ ...p, total: days ? days.reduce((s, d) => s + (p.days[d]?.points || 0), 0) : p.total }))
     .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-  const players = ranked(data.players), pros = ranked(data.pros ?? []).map((p) => ({ ...p, pro: true })); // pros always go last, with no place or badges
+  // Pros are sorted in by their points, but have no place or badges, and nobody else's place counts them
+  const everyone = ranked([...data.players, ...(data.pros ?? []).map((p) => ({ ...p, pro: true }))]), players = everyone.filter((p) => !p.pro);
   const earned = badges(data.players, r, days);
   const list = $("#board");
   const hadFocus = document.activeElement?.dataset?.id;
@@ -46,9 +48,9 @@ function drawBoard() {
   // Your total in this view, so everyone above you can show how far ahead they are. null for the organizer.
   // At 0 the gap would just repeat their score, so it isn't shown.
   const myTotal = players.find((p) => p.id === data.me)?.total ?? null;
-  list.replaceChildren(...[...players, ...pros].map((p, i) => {
+  list.replaceChildren(...everyone.map((p) => {
     const won = earned.get(p.id) ?? [];
-    if (!p.pro && p.total !== last) { place = i + 1; last = p.total; }
+    if (!p.pro && p.total !== last) { place = players.indexOf(p) + 1; last = p.total; }
     const strip = el("span", { class: "strip", style: `--days:${dates.length}`, "aria-hidden": "true" }, dates.map((d) => {
       const pts = p.days[d]?.points || 0;
       return el("i", { class: [d > r.today ? "future" : pts ? "l" + level(pts) : "", new Date(d + "T12:00:00Z").getUTCDay() === 1 && "mon"].filter(Boolean).join(" ") || null, title: d > r.today ? null : `${niceDate(d)}: ${plural(pts, "point")}` });
@@ -65,7 +67,7 @@ function drawBoard() {
         won.length > 0 && el("span", { class: "badges" }, won.map(badge)), strip),
       isOpen && detail(p, won));
   }));
-  if (!players.length && !pros.length) list.append(el("li", {}, el("p", {}, "Nobody here yet.")));
+  if (!everyone.length) list.append(el("li", {}, el("p", {}, "Nobody here yet.")));
   if (hadFocus) $(`[data-id="${hadFocus}"]`)?.focus();
 }
 

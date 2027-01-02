@@ -83,7 +83,7 @@ export function zoneSeconds(w, thr) {
 export const isStrengthControl = (kind, rules = RULES) => rules.strengthControl.includes(kind);
 
 /** Bump when the scoring code itself changes, so saved scores are worked out again. */
-export const SCORING_VERSION = 10;
+export const SCORING_VERSION = 11;
 
 /**
  * Shares out the day's flat minutes. Each workout's flat minutes replace its heart rate points, so
@@ -131,7 +131,7 @@ export function scorePlayer(player, workouts, rules = RULES) {
     const easy = Math.min(minutes, Math.round((z.easy + z.z2 + z.z3) / 60)) - z2 - z3, silent = minutes - easy - z2 - z3;
     const hr = z2 * p.zone2 + z3 * p.zone3, recorded = easy + z2 + z3;
     const worth = control ? Math.max(hr, Math.min(recorded, rules.flatMinutes)) : hr;
-    return { ...w, kind, control, minutes, silent, easy, z2, z3, hr, recorded, worth, topUp: 0, flat: 0, duplicate: false, count2: 0, count3: 0, countEasy: 0, fires: w.fires || 0, bonus: 0, points: 0 };
+    return { ...w, kind, control, minutes, silent, easy, z2, z3, hr, recorded, worth, topUp: 0, flat: 0, duplicate: false, count2: 0, count3: 0, countEasy: 0, fires: w.fires || 0, points: 0 };
   });
 
   // The same session from two places counts once. A device that scored beats a manual entry,
@@ -149,7 +149,7 @@ export function scorePlayer(player, workouts, rules = RULES) {
   }
 
   const days = {};
-  let total = 0, z2 = 0, z3 = 0, easy = 0, bonus = 0;
+  let total = 0, z2 = 0, z3 = 0, easy = 0;
   kept.sort((a, b) => a.start_ts - b.start_ts);
   for (const [date, list] of Map.groupBy(kept, (w) => w.local_date)) {
     let left = isWeekend(date, rules) ? rules.capMinutes.weekend : rules.capMinutes.weekday;
@@ -159,12 +159,10 @@ export function scorePlayer(player, workouts, rules = RULES) {
     shareFlat(list.filter((w) => w.control), rules.flatMinutes);
     for (const w of list) if (w.topUp) { w.countEasy = take(w.topUp); if (w.countEasy) w.flat = w.hr + w.countEasy; }
 
-    const day = { points: 0, z2: 0, z3: 0, easy: 0, bonus: 0, fires: 0, caps: 0, workouts: 0, minutes: 0, longest: 0, lifting: 0, kinds: [], by: {}, manuals: 0, capped: false, manual: false };
+    const day = { points: 0, z2: 0, z3: 0, easy: 0, fires: 0, caps: 0, workouts: 0, minutes: 0, longest: 0, lifting: 0, kinds: [], by: {}, manuals: 0, capped: false, manual: false };
     for (const w of list) {
       w.points = w.count2 * p.zone2 + w.count3 * p.zone3 + w.countEasy;
-      day.fires += w.fires; day.caps += w.caps || 0; // for the badges
-      // Fires from other people, for any workout that was worth something
-      if (w.worth > 0) { w.bonus = w.fires * rules.firePoints; w.points += w.bonus; day.bonus += w.bonus; }
+      day.fires += w.fires; day.caps += w.caps || 0; // only for the badges
       day.points += w.points; day.z2 += w.count2; day.z3 += w.count3; day.easy += w.countEasy;
       if (w.points) day.by[w.kind] = (day.by[w.kind] || 0) + w.points; // for the charts: adds up to the day's points
       // For wagers: whole workouts, before the daily cap, as long as they were worth something
@@ -180,7 +178,7 @@ export function scorePlayer(player, workouts, rules = RULES) {
     for (const w of list) { w.dayPoints = day.points; w.dayCapped = day.capped; }
     if (!inMonth(list[0])) continue; // practice workouts are scored for show, but never counted
     days[date] = day;
-    total += day.points; z2 += day.z2; z3 += day.z3; easy += day.easy; bonus += day.bonus;
+    total += day.points; z2 += day.z2; z3 += day.z3; easy += day.easy;
   }
-  return { thresholds: thr, total, z2, z3, easy, bonus, days, workouts: scored };
+  return { thresholds: thr, total, z2, z3, easy, days, workouts: scored };
 }

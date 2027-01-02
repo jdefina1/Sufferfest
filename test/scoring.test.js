@@ -248,11 +248,11 @@ test("everything adds up, for 500 random months", () => {
     });
     const s = scorePlayer(me, list, rules);
     for (const x of s.workouts) {
-      assert.equal(x.points, x.count2 + 2 * x.count3 + x.countEasy + x.bonus);
+      assert.equal(x.points, x.count2 + 2 * x.count3 + x.countEasy);
       assert.ok(x.z2 >= 0 && x.easy >= 0 && x.silent >= 0 && x.easy + x.silent + x.z2 + x.z3 === x.minutes && x.count2 <= x.z2 && x.count3 <= x.z3 && x.countEasy <= x.easy);
       if (!rules.strengthControl.includes(x.kind)) assert.equal(x.countEasy, 0);
-      assert.ok(x.points - x.bonus <= x.worth);
-      assert.equal(x.flat, x.countEasy ? x.points - x.bonus : 0);
+      assert.ok(x.points <= x.worth);
+      assert.equal(x.flat, x.countEasy ? x.points : 0);
     }
     for (const [d, day] of Object.entries(s.days)) {
       assert.equal(day.points, s.workouts.filter((x) => x.local_date === d).reduce((n, x) => n + x.points, 0));
@@ -262,7 +262,7 @@ test("everything adds up, for 500 random months", () => {
     }
     assert.equal(s.total, Object.values(s.days).reduce((n, d) => n + d.points, 0));
     for (const d of Object.values(s.days)) assert.equal(Object.values(d.by).reduce((n, v) => n + v, 0), d.points);
-    assert.equal(s.total, s.z2 + 2 * s.z3 + s.easy + s.bonus);
+    assert.equal(s.total, s.z2 + 2 * s.z3 + s.easy);
     // Logging another workout never costs anyone points
     const plain = list.map((x) => ({ ...x, fires: 0 })), apart = plain.map((x, j) => ({ ...x, start_ts: 1e6 * (j + 1), end_ts: 1e6 * (j + 1) + x.end_ts - x.start_ts }));
     assert.ok(scorePlayer(me, apart.slice(1), rules).total <= scorePlayer(me, apart, rules).total);
@@ -296,7 +296,6 @@ test("a workout saved under a type that was removed is an Other sport, unless it
   const [a] = scorePlayer(me, [old], rules).workouts, [b] = scorePlayer(me, [{ ...old, kind_override: "yoga" }], rules).workouts;
   assert.deepEqual([a.kind, a.points, b.kind, b.points], ["sport", 20, "yoga", 30]);
 });
-test("fires add nothing to a workout that was worth nothing", () => {
-  assert.equal(scorePlayer(me, [{ ...w(MON, { [EASY]: 3600 }), fires: 5 }], rules).total, 0);
-  assert.equal(scorePlayer(me, [{ ...w(MON, { 140: 600 }), fires: 5 }], rules).total, 15);
+test("fires add nothing", () => {
+  assert.equal(scorePlayer(me, [{ ...w(MON, { 140: 600 }), fires: 5 }], rules).total, 10);
 });

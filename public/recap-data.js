@@ -106,7 +106,8 @@ function reactionAwards(players, me, workouts) {
 }
 
 /** workouts: everyone's, from the feed, for this week. skip: how many times they asked for different goals. */
-export function recap({ players, rules: r, me }, workouts, index, skip = 0) {
+export function recap({ players, rules: r, me }, feed, index, skip = 0) {
+  const workouts = feed.filter((x) => !x.pro); // pros are in the feed, but not in the competition
   const all = weeks(r), { name, start, end } = all[index], dates = dateRange(start, end);
   const prevWeek = all[index - 1], earlier = prevWeek && dateRange(r.start, prevWeek.end), prevDates = prevWeek && dateRange(prevWeek.start, prevWeek.end);
   const T = new Map(players.map((p) => [p.id, { w: tally(p, dates), prev: prevDates && tally(p, prevDates), before: earlier && tally(p, earlier), streak: streak(p, start, end, r.start) }]));

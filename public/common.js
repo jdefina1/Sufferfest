@@ -169,7 +169,6 @@ function math(w, r) {
     why.push(`Flat rate instead of heart rate points, which would be ${fmt(hr)}.`);
   }
   line("none", "No heart rate", w.silent, w.silent, 0);
-  if (w.bonus) lines.push(el("tr", {}, el("td", {}, "🔥 Kudos"), el("td", {}, `${w.fires} × ${r.firePoints}`), el("td", {}, fmt(w.bonus))));
   const lost = w.z2 + w.z3 - w.count2 - w.count3, lostFlat = w.control ? Math.max(0, Math.min(recorded, r.flatMinutes) - (w.flat || hr)) : 0;
   const cap = `${capFor(w.date, r) / 60}-hour daily cap`, limit = `${r.flatMinutes}-a-day flat rate limit`;
   if (lost) why.push(`${lost} min over the ${cap}.`);
@@ -200,7 +199,7 @@ export function workoutItem(w, r, { who, extra, test, reacts } = {}) {
   return el("li", { class: w.voided || w.duplicate ? "off" : null },
     el("details", { open: expanded.has(key), ontoggle: (e) => (e.target.open ? expanded.add(key) : expanded.delete(key)) },
       el("summary", { class: who ? "pic" : null }, who && avatar(w),
-        el("strong", {}, who || w.type, w.manual && pencil()),
+        el("strong", {}, who || w.type, who && w.pro && [" ", proTag()], w.manual && pencil()),
         el("span", { class: "num" }, fmt(w.points), el("span", { class: "sr" }, w.points === 1 ? " point" : " points")),
         el("span", { class: "facts" }, facts.join(" · ")), reacts?.tally),
       el("div", { class: "why" }, math(w, r), reacts?.picker,

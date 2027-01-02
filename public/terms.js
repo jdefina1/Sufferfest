@@ -49,7 +49,7 @@ export function termsText(r) {
 - At most ${wd / 60} hours a day count on Weekdays, and ${we / 60} hours on Saturdays and Sundays. If you go over, your best minutes are the ones that count.
 - The zones are your own. They come from your resting and maximum heart rate, not from your watch's settings.
 - A workout you log yourself needs a screenshot of its heart rate chart. Everyone can see it.
-- Kudos 🔥 from someone else add ${pts(r.firePoints)} each to a workout.
+- Kudos 🔥 and the other reactions are just for fun. They add no Points.
 - Everything must be finished and on the Site before ${close}.
 - Most Points wins.
 - [short] This article, and the "In short" line at the top of each article below, are here to help. They leave things out. The numbered clauses are the actual rules, and they win if the two ever seem to differ.
@@ -180,7 +180,7 @@ export function termsText(r) {
 - An Easy Minute that earns nothing uses up none of the Daily Cap.
 - [examples] Examples, each as the only Workout that day:
 ${EXAMPLES.map((x, i) => { const w = workOut(x, r); return `  * ${x.what}: ${w.sum} = ${w.points === 1 ? "1 Point" : w.points + " Points"}${i === EXAMPLES.length - 1 ? "." : ";"}`; }).join("\n")}
-- The only bonus is for kudos, under {{kudos}}. There is no bonus for distance, elevation, speed, streaks, weather, early mornings, personal records, races or suffering. The name of the Challenge does not create an entitlement.
+- Nothing earns bonus Points, including kudos, distance, elevation, speed, streaks, weather, early mornings, personal records, races or suffering. The name of the Challenge does not create an entitlement.
 - Because each minute is scored on its average, very short efforts may average into a lower zone. This affects everyone equally.
 
 # Strength & Control
@@ -216,7 +216,7 @@ ${others.map(([g, list], i) => `  * ${g}: ${and(list.map(name))}${i === others.l
 # The Daily Cap
 > ${wd / 60} hours on weekdays, ${we / 60} on weekends. Go over, and your best minutes are kept.
 - [cap] No more than ${hrs(wd)} (${wd} minutes) can count on a Weekday, and no more than ${hrs(we)} (${we} minutes) on a Weekend Day. The cap limits minutes, not Points.
-- It follows that, before any kudos, the most anyone can score is ${(wd * z3).toLocaleString("en-US")} Points on a Weekday, ${(we * z3).toLocaleString("en-US")} on a Weekend Day, and ${best.toLocaleString("en-US")} over the Contest Period's ${week} Weekdays and ${ends} Weekend Days. Please do not try.
+- It follows that the most anyone can score is ${(wd * z3).toLocaleString("en-US")} Points on a Weekday, ${(we * z3).toLocaleString("en-US")} on a Weekend Day, and ${best.toLocaleString("en-US")} over the Contest Period's ${week} Weekdays and ${ends} Weekend Days. Please do not try.
 - [holidays] ${extra}
 - The Daily Cap applies to the whole day, with every Workout pooled together. Splitting a session up, or joining sessions together, makes no difference to the cap.
 - [order] If a day's minutes exceed the Daily Cap, they count in this order until it is full:
@@ -251,16 +251,10 @@ ${others.map(([g, list], i) => `  * ${g}: ${and(list.map(name))}${i === others.l
 - If a Workout first added manually later syncs, the Synced Workout takes over under {{dupes}}, even if it scores less, as long as it scores Points.
 
 # Kudos and other reactions
-> Kudos from someone else add ${pts(r.firePoints)} each. The cap and the skull are jokes and change nothing.
-- [kudos] "Kudos" means tapping the fire 🔥 on a Workout in the Feed. Kudos from another Participant add ${pts(r.firePoints)} to that Workout. In detail:
-  * each person can give a Workout kudos once, and can take them back, which takes the Point back too;
-  * kudos on your own Workout add nothing;
-  * a Workout that was worth no Points of its own gets nothing from kudos; and
-  * Points from kudos are on top of the Daily Cap and do not use it up.
-- Kudos belong to the copy of the Workout they were put on. If that copy is removed or replaced by another under {{dupes}}, its kudos do not move over.
-- Splitting one session into several Workouts to collect more kudos is not allowed. The Organizer may Void the extra ones. Agreeing to trade kudos, whatever the Workout, is unsporting.
-- Kudos lock at the entry deadline in {{deadline}}. After that none can be added or taken back.
-- The cap 🧢 and the skull 💀 are only for fun. However many a Workout gets, its Points do not change.
+> Reactions are just for fun. None of them change Points.
+- "Kudos" means tapping the fire 🔥 on a Workout in the Feed.
+- Kudos, the cap 🧢 and the skull 💀 are only for fun. However many a Workout gets, its Points do not change.
+- Reactions belong to the copy of the Workout they were put on. If that copy is removed or replaced by another under {{dupes}}, they do not move over.
 
 # Activity types
 > Pick what you actually did. It matters because Strength & Control has a flat rate and nothing else does.
@@ -291,6 +285,7 @@ ${r.groups.map(([g, list], i, all) => `  * ${g}: ${and(list.map(name))}${i === a
   * then, fewer Manual Entries counted; and
   * if still tied, they share the win and must be gracious about it.
 - Ties for any other place are shared. The Leaderboard shows tied Participants in the same place and does not apply {{ties}} itself. The Organizer does.
+- [pros] The Organizer may mark a Participant as a pro. A pro's Workouts are scored and shown like anyone else's, and the Leaderboard lists them by Points, but they have no place, cannot win, and do not affect anyone else's place.
 - If the winner is removed or disqualified, everyone below moves up.
 - [prizes] There is no prize, entry fee, pot or stake unless the Organizer announced one in the Group Chat before the Contest Period began, including how it is paid out. Otherwise the reward is winning.
 
